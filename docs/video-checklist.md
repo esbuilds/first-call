@@ -1,0 +1,34 @@
+# Demo video checklist (spec section 10)
+
+For Eric, recording day. Target 1:50. Every number said aloud must match the shipped store that day, so do the re-run list at the bottom first.
+
+## Beats, with each spoken number bound to where it comes from
+
+| Time | Screen | Voice | Numbers, and what backs them |
+|---|---|---|---|
+| 0:00 | DEQ release, July 22, 2026: 2,010 ppb, safe level 22 ppb, ten names highlighted | "In July, this plant discharged a likely carcinogen at ninety times the safe level. The state notified ten water systems." | 2,010 ppb, 22 ppb, ten names: the release itself (link in README). "Ninety times" is 2,010 / 22 = 91.4. Say "the notice names ten," never that the state called only ten. |
+| 0:12 | Radius circle around Asheboro | "Every tool draws a circle. Water doesn't flow in circles." | On screen: 51 intakes in the 50-mile circle, 2 downstream, 2 of the 10 notice systems. Query `radius_contrast`; test "reachCheck: no path to Raleigh... radiusContrast numbers" in tests/web/calllist.test.mjs; docs/decisions/numbers.md. |
+| 0:22 | River lights downstream; intakes switch on in order with km and hours | "First Call walks the river. Same ten systems, in arrival order, with how long each has." | Ten systems, same PWSIDs as the notice: query `call_list_river`; `test_asheboro_river_only`. Farthest is 368.7 river km (Global Cellulose Fiber-Riegelwood, named in the notice as International Paper Co.). Hours are at mean annual flow. |
+| 0:40 | Lines leave the river to buyer towns; counter climbs to 77 systems, 1,322,885 people | "Then it follows the pipe. Sixty-seven more systems buy this water and never appear on a river map." | 77 systems, 1,322,885 people: `call_list_river` + `call_list_buyers`; `test_asheboro_with_buyers` and JS "Asheboro: 77 systems..." "Sixty-seven" is 77 minus the 10 river systems. "1.3 million" rounds 1,322,885. If you mention the conservative figure, it is 47 / 1,069,372 (same tests). |
+| 0:58 | The Cypher panel with query time in ms, switching between the `call_list_river` and `call_list_buyers` tabs | Recommended: "Two Cypher patterns in Relate: one walks the river to every intake, one follows the sales chain to every buyer." | The ms on screen is live (about 20 ms for `call_list_river`, 4 ms for `call_list_buyers` in Chrome on 2026-11-13). Do not use the spec's line "One path in Relate: river, intake, utility, buyer": the call list runs two patterns, so "one path" overclaims. (Only `reach_check` crosses both networks in one statement; Eric can override if he shows that query instead.) |
+| 1:08 | Kings Bluff rows show "no estimate, tidal" | "Where the math stops holding, it says so." | Tidal from km 327.6 (the store's number; the spec's 329.7 is outdated, do not say it). Brunswick County, CFPUA, Pender County and Global Cellulose Fiber-Riegelwood are refused; Bladen Bluffs shows "at least 188 hours" (lock pools). `test_clock_rules`. |
+| 1:15 | Address bar and Wi-Fi-off icon | "This is a browser tab. The database is one file, running offline." | Do this with Wi-Fi actually off, after the page has loaded from `make demo`. The tab rebuilds the graph from web/data/graph.json, made from the same build as store/first-call.rl; "one file" refers to the committed store. |
+| 1:23 | Agent: call sheet with breadcrumbs; "Will it reach Raleigh?" returns no path with the query | "The agent drafts the calls and only answers from paths it can show. It runs in the page or in Claude through Relate's MCP server." | Needs your real key (Ask panel) or Claude Desktop via `make agent`. "No path" to Raleigh: `test_no_path_to_raleigh`, `explain_path` test in tests/web/agent.test.mjs. Wi-Fi must be back on for this beat. |
+| 1:45 | Repo URL, title | "First Call. Built on Relate." | Repo URL is not set yet (Eric's repo name and push). |
+
+Words to avoid on camera: never call the Asheboro plant (or any facility) "the source" of anything; say "this outfall" or "this plant." Do not say "people drinking Cape Fear water" for 1.3 million; say "people served by these systems."
+
+## Re-run on recording day, then check these
+
+1. `make store` (rebuilds from the cached data/raw), then `.venv/bin/pytest -q` and `npm test`. All must pass. `git status` should show no change under web/data/ or agent/. store/first-call.rl always shows as modified after a rebuild (its bytes differ every build even when the graph is the same); the tests are the check on its contents. `git checkout store` puts the committed file back.
+2. To catch upstream changes in ECHO's files, move data/raw aside, run `make data` and `make store` again, then the tests. If any of these differ, the voiceover must follow the store, and the README and this file need the new numbers:
+   - river walk: 10 systems, 806,849 people
+   - headline: 77 systems, 1,322,885 people (67 more than the river ten)
+   - conservative: 47 systems, 1,069,372 people
+   - emergency: 114 systems, 2,319,049 people
+   - radius: 51 / 2 / 2 of 10
+   - tidal line: km 327.6
+   - Bladen Bluffs: at least 188 hours
+   - farthest notice system: 368.7 river km
+3. Load the page with `make demo` and watch the counter end on the same 77 and 1,322,885.
+4. Put things back: if step 2 changed nothing you want to keep, `git checkout store web/data agent/queries.json` and restore the original data/raw.

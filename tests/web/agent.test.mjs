@@ -1,0 +1,285 @@
+import test, { before } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { openDb } from "../../web/db.js";
+import { callList } from "../../web/calllist.js";
+import { ask, runTool, buildSystem } from "../../web/agent/tools.js";
+
+const ASHEBORO = "NC0026123001";
+const KEY = "sk-ant-test-0123456789-SECRET";
+const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url));
+const promptMd = read("agent/prompt.md").toString();
+
+let db;
+before(async () => {
+  db = await openDb({
+    wasm: read("web/vendor/relate-wasm/relate_bg.wasm"),
+    graph: JSON.parse(read("web/data/graph.json")),
+    queries: JSON.parse(read("agent/queries.json")),
+  });
+});
+
+// A fetch stub that replays canned responses and records every request.
+function mockFetch(...replies) {
+  const calls = [];
+  const fn = async (url, init) => {
+    calls.push({ url, init, body: JSON.parse(init.body) });
+    const r = replies.shift();
+    return { ok: r.status === undefined || r.status < 400, status: r.status ?? 200, json: async () => r.body };
+  };
+  fn.calls = calls;
+  return fn;
+}
+const msg = (content, stop_reason = "end_turn", extra = {}) => ({ body: { type: "message", role: "assistant", content, stop_reason, ...extra } });
+const toolUse = (id, name, input) => ({ type: "tool_use", id, name, input });
+const text = (t) => ({ type: "text", text: t });
+// Recording fakes for every place a page could persist a key.
+function recordStorage() {
+  const writes = [];
+  const fake = { setItem: (k, v) => writes.push(`${k}=${v}`), getItem: () => null, removeItem() {}, clear() {} };
+  const saved = {};
+  for (const n of ["localStorage", "sessionStorage", "document"]) saved[n] = Object.getOwnPropertyDescriptor(globalThis, n);
+  Object.defineProperty(globalThis, "localStorage", { value: fake, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "sessionStorage", { value: { ...fake }, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "document", { value: { set cookie(v) { writes.push(`cookie=${v}`); } }, configurable: true, writable: true });
+  globalThis.sessionStorage.setItem = (k, v) => writes.push(`${k}=${v}`);
+  const restore = () => { for (const [n, d] of Object.entries(saved)) d ? Object.defineProperty(globalThis, n, d) : delete globalThis[n]; };
+  return { writes, restore, fake };
+}
+
+test("system prompt keeps prompt.md's rules and drops the raw-Cypher parts", () => {
+  const s = buildSystem(promptMd);
+  for (const keep of ["## The call sheet", "## When the graph says no", "## When asked about safety"]) {
+    assert.ok(s.includes(keep), keep);
+  }
+  assert.ok(s.includes("the notice names ten"));
+  assert.ok(s.includes("The human sends every notice"));
+  assert.ok(!s.includes("CALL db.index"), "no raw Cypher");
+  assert.ok(!s.includes("read_cypher`, passing"), "no MCP tool instructions");
+  assert.ok(!s.includes("write_cypher"), "this surface writes no Run nodes");
+  assert.ok(!s.includes("—"));
+});
+
+test("test_tool_dispatch: tool_use runs runTool, 77 systems go back, second request carries the assistant content", async () => {
+  const assistant = [
+    { type: "thinking", thinking: "plan", signature: "sig-abc" },
+    text("Looking that up."),
+    toolUse("toolu_1", "downstream_call_list", { start_id: ASHEBORO }),
+  ];
+  const f = mockFetch(msg(assistant, "tool_use"), msg([text("Call sheet: 77 systems.")]));
+  const out = await ask("Who do I call for Asheboro?", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+  assert.equal(out.error, undefined);
+  assert.equal(out.text, "Call sheet: 77 systems.");
+  assert.equal(f.calls.length, 2);
+  assert.equal(out.toolCalls.length, 1);
+  assert.equal(out.toolCalls[0].name, "downstream_call_list");
+
+  const second = f.calls[1].body.messages;
+  assert.equal(second.length, 3);
+  assert.deepEqual(second[1], { role: "assistant", content: assistant }, "full assistant content, thinking block included");
+  assert.equal(second[2].role, "user");
+  assert.equal(second[2].content.length, 1);
+  const [tr] = second[2].content;
+  assert.equal(tr.type, "tool_result");
+  assert.equal(tr.tool_use_id, "toolu_1");
+  assert.notEqual(tr.is_error, true);
+  const result = JSON.parse(tr.content);
+  assert.equal(result.systems, 77);
+  assert.equal(result.people, 1_322_885);
+  assert.equal(result.systems_conservative, 47);
+  assert.equal(result.rows.length, 77);
+  assert.equal(result.rows[0].breadcrumb.length > 0, true);
+
+  assert.equal(out.run.source, "page");
+  assert.ok(out.run.query.includes("call_list_river"));
+});
+
+test("request shape: headers, model settings, tools", async () => {
+  const f = mockFetch(msg([text("ok")]));
+  await ask("hi", { apiKey: KEY, model: "claude-haiku-5-5", fetchImpl: f, db, prompt: promptMd });
+  const [{ url, init, body }] = f.calls;
+  assert.equal(url, "https://api.anthropic.com/v1/messages");
+  assert.equal(init.method, "POST");
+  assert.deepEqual(Object.keys(init.headers).sort(), ["anthropic-beta", "anthropic-dangerous-direct-browser-access", "anthropic-version", "content-type", "x-api-key"]);
+  assert.equal(init.headers["anthropic-version"], "2023-06-01");
+  assert.equal(init.headers["anthropic-dangerous-direct-browser-access"], "true");
+  assert.equal(init.headers["anthropic-beta"], "server-side-fallback-2026-07-01");
+  assert.equal(body.model, "claude-haiku-5-5");
+  assert.equal(body.max_tokens, 16000);
+  assert.equal(body.fallbacks, "default");
+  assert.deepEqual(body.output_config, { effort: "low" });
+  assert.equal("thinking" in body, false);
+  assert.equal("stream" in body, false);
+  assert.deepEqual(body.tool_choice, { type: "auto" });
+  assert.deepEqual(body.tools.map((t) => t.name), ["find_start", "downstream_call_list", "explain_path"]);
+  for (const t of body.tools) {
+    assert.equal(t.strict, true);
+    assert.equal(t.input_schema.additionalProperties, false);
+    assert.ok(t.input_schema.required.length > 0);
+  }
+  assert.ok(init.signal, "AbortController signal");
+  assert.ok(!url.includes(KEY));
+});
+
+test("tool errors come back as is_error results, and unknown tools too", async () => {
+  const f = mockFetch(
+    msg([toolUse("a", "explain_path", { utility_pwsid: "NC0000000", start_id: ASHEBORO }), toolUse("b", "nope", {})], "tool_use"),
+    msg([text("done")]),
+  );
+  const out = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+  const results = f.calls[1].body.messages[2].content;
+  assert.deepEqual(results.map((r) => r.tool_use_id), ["a", "b"]);
+  assert.equal(results[1].is_error, true);
+  assert.equal(out.text, "done");
+});
+
+test("explain_path: Raleigh is no path, an Asheboro buyer has a path", async () => {
+  const none = await runTool(db, "explain_path", { utility_pwsid: "NC0392010", start_id: ASHEBORO });
+  assert.equal(none.path, false);
+  assert.match(none.message, /^No path/);
+  const al = await callList(db, ASHEBORO);
+  const buyer = al.rows.find((r) => r.kind === "buyer");
+  const yes = await runTool(db, "explain_path", { utility_pwsid: buyer.pwsid, start_id: ASHEBORO });
+  assert.equal(yes.path, true);
+  assert.equal(yes.row.pwsid, buyer.pwsid);
+  assert.ok(yes.row.breadcrumb.length > 0);
+});
+
+test("find_start resolves Asheboro to an outfall", async () => {
+  const r = await runTool(db, "find_start", { text: ASHEBORO });
+  assert.equal(r.matches[0].id, ASHEBORO);
+  assert.equal(r.matches[0].kind, "outfall");
+});
+
+test("test_bad_key: a 401 returns one line, and the call list still works", async () => {
+  const f = mockFetch({ status: 401, body: { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } } });
+  const out = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+  assert.deepEqual(Object.keys(out), ["error"]);
+  assert.equal(out.error, "authentication_error: invalid x-api-key");
+  assert.ok(!out.error.includes("\n"));
+  const cl = await callList(db, ASHEBORO);
+  assert.equal(cl.systems, 77);
+});
+
+test("no network: a rejected fetch is one line and never carries the key", async () => {
+  const f = async () => { throw new TypeError(`Failed to fetch ${KEY}`); };
+  const out = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+  assert.match(out.error, /^Could not reach api\.anthropic\.com/);
+  assert.ok(!out.error.includes(KEY));
+  assert.ok(!out.error.includes("\n"));
+});
+
+test("test_key_not_persisted: no storage write, no console output, and the key only goes in x-api-key (storage, cookies and console recorded)", async () => {
+  const rec = recordStorage();
+  const logged = [];
+  const orig = {};
+  for (const m of ["log", "info", "warn", "error", "debug"]) {
+    orig[m] = console[m];
+    console[m] = (...a) => logged.push(a.map(String).join(" "));
+  }
+  let f;
+  try {
+    f = mockFetch(msg([toolUse("t", "find_start", { text: "asheboro" })], "tool_use"), msg([text("done")]));
+    await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+    await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: mockFetch({ status: 401, body: { error: { type: "authentication_error", message: "invalid x-api-key" } } }), db, prompt: promptMd });
+    // a tool failure and a refusal too
+    await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: mockFetch(msg([toolUse("x", "find_start", {})], "tool_use"), msg([], "refusal")), db, prompt: promptMd });
+    // prove the fakes record: a write through them is seen
+    globalThis.localStorage.setItem("probe", "1");
+  } finally {
+    Object.assign(console, orig);
+    rec.restore();
+  }
+  assert.deepEqual(rec.writes, ["probe=1"], "ask wrote nothing to localStorage, sessionStorage or cookies");
+  assert.equal(rec.writes.filter((w) => w.includes(KEY)).length, 0);
+  assert.equal(logged.filter((l) => l.includes(KEY)).length, 0);
+  for (const c of f.calls) {
+    const { "x-api-key": k, ...rest } = c.init.headers;
+    assert.equal(k, KEY);
+    assert.ok(!JSON.stringify(rest).includes(KEY) && !c.init.body.includes(KEY) && !c.url.includes(KEY));
+  }
+});
+
+test("refusal: one line, category when present", async () => {
+  const f = mockFetch(msg([], "refusal", { stop_details: { category: "cyber" } }));
+  const out = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+  assert.equal(out.error, "The model declined to answer (cyber).");
+  const f2 = mockFetch(msg([], "refusal"));
+  assert.equal((await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f2, db, prompt: promptMd })).error, "The model declined to answer.");
+});
+
+test("max_tokens: one line", async () => {
+  const f = mockFetch(msg([text("partial")], "max_tokens"));
+  const out = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+  assert.match(out.error, /^The answer ran past the length limit/);
+});
+
+test("the loop stops at 6 tool calls with a one-line note", async () => {
+  const again = (i) => msg([toolUse(`t${i}`, "find_start", { text: "asheboro" })], "tool_use");
+  const f = mockFetch(again(1), again(2), again(3), again(4), again(5), again(6), again(7));
+  const out = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+  assert.equal(out.toolCalls.length, 6);
+  assert.equal(f.calls.length, 7);
+  assert.match(out.text, /Stopped after 6 tool calls/);
+  assert.ok(!out.text.includes("\n"));
+});
+
+test("web/data/prompt.md is byte-identical to agent/prompt.md", () => {
+  assert.ok(read("web/data/prompt.md").equals(read("agent/prompt.md")));
+});
+
+test("the page preamble defines the conservative figure, the lake warning and the off-topic decline", () => {
+  const s = buildSystem(promptMd);
+  assert.ok(s.includes("the river systems plus the direct buyers whose every permanent seller is one of the river systems"));
+  assert.ok(s.includes("km of lake or reservoir have no NHDPlus velocity"));
+  assert.ok(s.includes("more than 5 km"));
+  assert.match(s, /Decline anything else in one line/);
+  assert.ok(s.includes("## Questions outside the graph"), "prompt.md's own rule reaches the page too");
+});
+
+test("an answer with no text (thinking only) is a one-line fallback, not a silent success", async () => {
+  const f = mockFetch(msg([{ type: "thinking", thinking: "hmm", signature: "s" }]));
+  const out = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: f, db, prompt: promptMd });
+  assert.deepEqual(out, { error: "No answer text came back; try asking again." });
+  const blank = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: mockFetch(msg([text("  \n")])), db, prompt: promptMd });
+  assert.equal(blank.error, "No answer text came back; try asking again.");
+});
+
+// A minimal DOM for the Ask panel: just the elements and events initPanel touches.
+function fakePanelDom() {
+  const el = (extra = {}) => {
+    const handlers = {};
+    return { value: "", textContent: "", innerHTML: "", hidden: false, disabled: false,
+      classList: { add() {}, remove() {} }, replaceChildren() {},
+      addEventListener(type, fn) { handlers[type] = fn; }, fire(type, e = {}) { return handlers[type]?.({ preventDefault() {}, ...e }); },
+      ...extra };
+  };
+  const els = Object.fromEntries(["ask-model", "ask-out", "ask-msg", "ask-go", "ask-runs", "ask-q", "ask-key"].map((id) => [id, el()]));
+  return { els, doc: { getElementById: (id) => els[id], createElement: () => ({}) } };
+}
+
+test("Enter while a question is pending does not send a second request", async () => {
+  const { initPanel } = await import("../../web/agent/panel.js");
+  const { els, doc } = fakePanelDom();
+  let calls = 0, release;
+  const askFn = () => { calls += 1; return new Promise((r) => { release = r; }); };
+  initPanel({ db, doc, askFn, getPrompt: async () => promptMd });
+  els["ask-q"].value = "Who do I call?";
+  els["ask-key"].value = KEY;
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  els["ask-q"].fire("keydown", { key: "Enter" });
+  await tick();
+  els["ask-q"].fire("keydown", { key: "Enter" });
+  els["ask-go"].fire("click");
+  await tick();
+  assert.equal(calls, 1);
+  release({ text: "done", toolCalls: [], run: { started_at: "2026-11-13T00:00:00Z", question: "q", query: "none", result_summary: "" } });
+  await tick();
+  assert.equal(els["ask-out"].textContent, "done");
+  els["ask-q"].fire("keydown", { key: "Enter" });
+  await tick();
+  assert.equal(calls, 2, "a new question goes through once the first has finished");
+  release({ error: "stopped" }); // let the second request finish so its elapsed-time timer stops
+  await tick();
+  assert.equal(els["ask-msg"].textContent, "stopped");
+});
