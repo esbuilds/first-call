@@ -90,8 +90,8 @@ function showQuery(name, flash = false) {
   const run = runs.get(name);
   if (!run) return;
   shownQuery = name;
-  $("qtitle").textContent = `Cypher: ${name}`;
-  $("qms").textContent = `${run.rows} rows in ${run.ms.toFixed(1)} ms, in this tab`;
+  $("qtitle").textContent = `Cypher · ${name}`;
+  $("qms").textContent = `${run.rows} rows · ${run.ms.toFixed(1)} ms`;
   $("qparams").textContent = `params ${JSON.stringify(run.params)}`;
   $("qtext").innerHTML = highlight(db.queries[name]);
   renderQueryTabs();
@@ -109,6 +109,12 @@ document.addEventListener("click", (e) => {
   if (tab) showQuery(tab.dataset.show);
 });
 const riverQuery = () => (runs.has("call_list_river_seg") && view?.kind === "pin" ? "call_list_river_seg" : "call_list_river");
+// The drawer starts closed, so opening or closing it changes the map's height after a beat has
+// fit; refit to whatever the beat last fit so the start and the lit river stay in view.
+let lastFit = null;
+const fitMap = map.fit;
+map.fit = (points, animate) => fitMap((lastFit = points), animate);
+$("cypher").addEventListener("toggle", () => lastFit && map.fit(lastFit));
 
 // ---------------------------------------------------------------- status
 function status(text, error = false) {
@@ -154,31 +160,57 @@ const isAsheboro = () => view?.start === ASHEBORO;
 
 // A warning's reason names lock pools, lake or reservoir km with no velocity, or both.
 const POOL = /lock pools/, LAKE = /km of lake or reservoir/;
+const warnWhy = (r) => [POOL.test(r.reason) && "lock pools", LAKE.test(r.reason) && "lakes"].filter(Boolean).join(", ");
 function clockCell(r) {
   if (r.clock === "refused") return num("river", "no estimate, tidal", r.reason);
   const h = toFixedEven(r.hours, 0);
-  if (r.clock === "warning") {
-    const why = [POOL.test(r.reason) && "lock pools", LAKE.test(r.reason) && "lakes"].filter(Boolean).join(", ");
-    return num("river", `at least ${h} hours, ${why}`, r.reason);
-  }
+  if (r.clock === "warning") return num("river", `at least ${h} hours, ${warnWhy(r)}`, r.reason);
   return num("river", `${h} h`, `${h} hours at mean annual flow`);
+}
+// A reason line shows under the first row of each kind (tidal, or a warning's "lock pools" /
+// "lakes") whose clock cell doesn't already say it; every other reason is the clock cell's title.
+// Warning cells name their kind, so in practice only the first tidal row keeps a visible line.
+const kindOf = (r) => (r.clock === "refused" ? "tidal" : warnWhy(r));
+function showsWhy(r, rank) {
+  if (r.clock === "ok" || (r.clock === "warning" && warnWhy(r))) return false;
+  return !view.river.slice(0, rank - 1).some((p) => p.clock === r.clock && kindOf(p) === kindOf(r));
 }
 const peopleCell = (r, q) => (r.people == null ? `<span class="na">not reported</span>` : num(q, int(r.people)));
 
+// A river row shows its name and numbers; the intake name moves to the name's tooltip, and the
+// buyers sit in a collapsed list behind a "+N buyers" toggle that counts as rows arrive.
 function riverItem(r, rank) {
   const intake = intakeById.get(r.path.at(-2));
-  const notes = [];
-  if (intake) notes.push(`intake: ${esc(intake.name)}`);
-  if (r.pwsid === INTERNATIONAL_PAPER && isAsheboro()) notes.push("named in the notice as International Paper Co.");
-  const why = r.clock === "ok" ? "" : `<div class="why clock-${r.clock}">${num("river", esc(r.reason))}</div>`;
+  const note = r.pwsid === INTERNATIONAL_PAPER && isAsheboro() ? `<small>named in the notice as International Paper Co.</small>` : "";
+  const why = showsWhy(r, rank) ? `<div class="why clock-${r.clock}">${num("river", esc(r.reason))}</div>` : "";
+  const title = r.clock === "ok" ? "" : ` title="${esc(r.reason)}"`;
+  const id = `buyers-${r.pwsid}`;
   const li = document.createElement("li");
   li.className = "sys arrive";
   li.dataset.pwsid = r.pwsid;
   li.innerHTML = `<div class="rowline"><span class="rank">${rank}</span>
-    <div class="who"><b>${esc(r.name)}</b>${notes.map((n) => `<small>${n}</small>`).join("")}</div>
-    ${num("river", km1(r.riverKm))}<span class="clock-${r.clock}">${clockCell(r)}</span>${peopleCell(r, "river")}</div>${why}`;
+    <div class="who"><b${intake ? ` title="intake: ${esc(intake.name)}"` : ""}>${esc(r.name)}</b>${note}
+    <button class="bt" data-buyers aria-expanded="false" aria-controls="${id}" hidden></button></div>
+    ${num("river", km1(r.riverKm))}<span class="clock-${r.clock}"${title}>${clockCell(r)}</span>${peopleCell(r, "river")}</div>${why}
+    <ul class="buyers" id="${id}" hidden></ul>`;
   return li;
 }
+
+// Expand or collapse one river system's buyers, or all of them.
+function setGroup(btn, open) {
+  btn.setAttribute("aria-expanded", String(open));
+  $(btn.getAttribute("aria-controls")).hidden = !open;
+}
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-buyers]");
+  if (btn) setGroup(btn, btn.getAttribute("aria-expanded") !== "true");
+  if (e.target.closest("#expandall")) {
+    const open = $("expandall").getAttribute("aria-expanded") !== "true";
+    $("expandall").setAttribute("aria-expanded", String(open));
+    $("expandall").textContent = open ? "Collapse all" : "Expand all";
+    $("sheet").querySelectorAll("[data-buyers]").forEach((b) => setGroup(b, open));
+  }
+});
 
 function buyerItem(r, sellerName) {
   const li = document.createElement("li");
@@ -201,12 +233,30 @@ function appendRow(r, rank) {
     parent.append(ul);
   }
   ul.append(buyerItem(r, view.names.get(r.via)));
+  // The toggle counts every buyer under its river system, nested ones included.
+  const sys = parent.closest(".sys");
+  const n = sys.querySelectorAll(".buyers li").length;
+  const btn = sys.querySelector("[data-buyers]");
+  btn.textContent = `+${n} buyer${n === 1 ? "" : "s"}`;
+  btn.hidden = false;
+  if (n === 1 && $("expandall").getAttribute("aria-expanded") === "true") setGroup(btn, true); // a group that appears after "Expand all"
+  $("expandall").hidden = false;
 }
 
 // ---------------------------------------------------------------- captions and notes
 const beats = (on) => `<ol class="beats">${[["circle", "Radius search"], ["river", "River"], ["pipe", "Pipe"]]
   .filter(([k]) => k !== "circle" || view.rc).map(([k, label]) => `<li class="${k}" data-on="${k === on}">${label}</li>`).join("")}</ol>`;
 const skipBtn = `<button class="btn" data-skip>Skip to the full list</button>`;
+const head = (on, skip = true) => `<div class="caphead">${beats(on)}${skip ? skipBtn : ""}</div>`;
+
+// The "*" on PEOPLE in the done card shows or hides the counting note under it.
+document.addEventListener("click", (e) => {
+  const star = e.target.closest("#caption .star");
+  if (!star) return;
+  const open = star.getAttribute("aria-expanded") !== "true";
+  star.setAttribute("aria-expanded", String(open));
+  $("capnote").hidden = !open;
+});
 
 // Each beat renders its caption once (setCaption); the river and pipe beats then change only the
 // counter text, so the Skip button keeps focus and clicks, and the live region is marked busy
@@ -223,41 +273,29 @@ const setCount = (key, text) => {
 };
 const counter = (q, key, text) => `<button class="num" data-q="${q}" data-count="${key}">${text}</button>`;
 
-// The radius beat's sentences, with singular, plural and zero cases spelled out.
+// The radius beat's one line (the intake counts are the big numbers), with singular and zero cases spelled out.
 function radiusText(rc) {
-  const n = rc.intakesInRadius, d = rc.downstreamInRadius, s = rc.riverSystems, k = rc.riverSystemsInRadius;
-  const intakes = (x) => `drinking-water intake${x === 1 ? "" : "s"}`;
-  const out = [n === 0
-    ? `A radius search around the outfall finds no ${intakes(0)}.`
-    : `A radius search around the outfall finds ${num("radius_contrast", int(n))} ${intakes(n)}.`];
-  if (n === 1) out.push(d === 1 ? "It is downstream." : "It is not downstream.");
-  else if (n > 1) {
-    out.push(d === 0 ? "None of them are downstream."
-      : d === n ? `All ${num("river", int(d))} are downstream.`
-        : `Only ${num("river", int(d))} of them ${d === 1 ? "is" : "are"} downstream.`);
-  }
+  const s = rc.riverSystems, k = rc.riverSystemsInRadius;
   const whose = isAsheboro() ? "the notice names" : "the river reaches";
-  if (s === 0) out.push("The river reaches no water system with an intake.");
-  else if (s === 1) out.push(`The one system ${whose} is ${k === 1 ? "inside" : "outside"} the circle.`);
-  else out.push(`The circle holds ${k === 0 ? "none" : num("river", int(k))} of the ${num("river", int(s))} systems ${whose}.`);
-  return out.join(" ");
+  if (s === 0) return "The river reaches no water system with an intake.";
+  if (s === 1) return `The one system ${whose} is ${k === 1 ? "inside" : "outside"} the circle.`;
+  return `The circle holds ${k === 0 ? "none" : num("river", int(k))} of the ${num("river", int(s))} systems ${whose}.`;
 }
 
 function captionRadius() {
   const rc = view.rc;
-  setCaption("circle", `${beats("circle")}
-    <div class="counter"><span class="big">${num("radius_contrast", int(rc.intakesInRadius))}</span><span class="unit">${rc.intakesInRadius === 1 ? "intake" : "intakes"} inside ${num("radius_contrast", RADIUS_MILES)} miles</span></div>
-    <p>${radiusText(rc)}</p>
-    <p>${skipBtn}</p>`);
+  setCaption("circle", `${head("circle")}
+    <div class="counter"><span class="big">${num("radius_contrast", int(rc.intakesInRadius))}</span><span class="unit">${rc.intakesInRadius === 1 ? "intake" : "intakes"} inside ${num("radius_contrast", RADIUS_MILES)} miles</span>
+    <span class="big">${num("river", int(rc.downstreamInRadius))}</span><span class="unit">downstream</span></div>
+    <p class="line">${radiusText(rc)}</p>`);
 }
 
 function captionRiver(km, reached) {
   if ($("caption").dataset.beat !== "river") {
-    setCaption("river", `${beats("river")}
+    setCaption("river", `${head("river")}
       <div class="counter"><span class="big">${counter("river", "km", km1(km))}</span><span class="unit">river km</span>
       <span class="big">${counter("river", "reached", reached)}</span><span class="unit">of ${num("river", view.river.length)} systems with an intake</span></div>
-      <p class="small">Walking downstream from ${view.kind === "pin" ? "the pin" : "the outfall"}, segment by segment. Intakes turn blue as the water reaches them.</p>
-      <p>${skipBtn}</p>`, true);
+      <p class="line">Intakes turn blue as the water reaches them.</p>`, true);
     return;
   }
   setCount("km", km1(km));
@@ -266,11 +304,10 @@ function captionRiver(km, reached) {
 
 function captionPipe(systems, people) {
   if ($("caption").dataset.beat !== "pipe") {
-    setCaption("pipe", `${beats("pipe")}
+    setCaption("pipe", `${head("pipe")}
       <div class="counter"><span class="big">${counter("call_list_buyers", "systems", int(systems))}</span><span class="unit">systems</span>
       <span class="big">${counter("call_list_buyers", "people", int(people))}</span><span class="unit">people</span></div>
-      <p class="small">Then the pipe: systems that buy water from those intakes, up to three sales deep.</p>
-      <p>${skipBtn}</p>`, true);
+      <p class="line">Then the pipe: buyers, up to three sales deep.</p>`, true);
     return;
   }
   setCount("systems", int(systems));
@@ -280,18 +317,19 @@ function captionPipe(systems, people) {
 function captionDone() {
   const { cl } = view;
   if (!cl.rows.length) {
-    setCaption("done", `${beats("river")}<p>${esc(cl.emptyMessage)}.</p>`);
+    setCaption("done", `${head("river", false)}<p class="line">${esc(cl.emptyMessage)}.</p>`);
     return;
   }
   const added = cl.systems - view.river.length;
-  const lead = isAsheboro()
-    ? `<p>${deq("The notice names ten.")} The river walk finds ${num("river", view.river.length)} systems with intakes below the outfall, and the systems that buy from them add ${num("call_list_buyers", int(added))} more.</p>`
-    : `<p>${num("river", view.river.length)} systems draw from the river below this point, and the systems that buy from them add ${num("call_list_buyers", int(added))} more.</p>`;
-  setCaption("done", `${beats("pipe")}
+  // Asheboro's line is the notice, so its river/pipe split moves behind the "*" with the counting note.
+  const line = isAsheboro() ? deq("The notice names ten.")
+    : `${num("river", view.river.length)} from the river, ${num("call_list_buyers", int(added))} more through the pipe.`;
+  const split = isAsheboro() ? `The river walk finds ${num("river", view.river.length)} systems with intakes below the outfall, and the systems that buy from them add ${num("call_list_buyers", int(added))} more. ` : "";
+  setCaption("done", `${head("pipe", false)}
     <div class="counter"><span class="big">${num("call_list_buyers", int(cl.systems))}</span><span class="unit">systems</span>
-    <span class="big">${num("call_list_buyers", int(cl.people))}</span><span class="unit">people<sup>*</sup></span></div>
-    ${lead}
-    <p class="small"><sup>*</sup>Counting only the ${view.river.length === 1 ? "river system" : `${int(view.river.length)} river systems`} and the direct buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is ${view.river.length === 1 ? "that system" : "one of those river systems"}:
+    <span class="big">${num("call_list_buyers", int(cl.people))}</span><span class="unit">people<button class="star" aria-expanded="false" aria-controls="capnote" aria-label="How people are counted">*</button></span></div>
+    <p class="line">${line}</p>
+    <p class="small" id="capnote" hidden>${split}<sup>*</sup>Counting only the ${view.river.length === 1 ? "river system" : `${int(view.river.length)} river systems`} and the direct buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is ${view.river.length === 1 ? "that system" : "one of those river systems"}:
     ${num("call_list_buyers", int(cl.systemsConservative))} systems, ${num("call_list_buyers", int(cl.peopleConservative))} people.
     Some buyers also have their own intakes or other sellers.</p>`);
 }
@@ -315,7 +353,8 @@ function renderNotes() {
   if (unplaced) p.push(`Buyer dots sit at the center of each system's EPA service area. ${num("call_list_buyers", unplaced)} ${unplaced === 1 ? "buyer has" : "buyers have"} no service area in that layer and ${unplaced === 1 ? "is" : "are"} listed without a line.`);
   p.push(`Data: NHDPlus V2.1, NC DEQ surface water intakes, EPA SDWIS 2026 Q3 and ECHO permits, USGS NLDI, EPA service areas, US Census state outline${isAsheboro() ? `, and the ${deq("NC DEQ release of July 22, 2026")}` : ""}.
     The graph runs in this tab with relate-wasm; loading it took ${int(db.loadMs)} ms.`);
-  $("notes").innerHTML = p.map((t) => (t.startsWith("<ul") ? t : `<p>${t}</p>`)).join("");
+  const [legend, ...text] = p;
+  $("notes").innerHTML = `${legend}<details class="more"><summary>Notes and sources</summary>${text.map((t) => `<p>${t}</p>`).join("")}</details>`;
 }
 
 function renderHead() {
@@ -323,9 +362,11 @@ function renderHead() {
   if (isAsheboro()) {
     inc.hidden = false;
     inc.innerHTML = `<h2>Asheboro WWTP, Hasketts Creek</h2>
+      <p class="lede">${deq("2,010 ppb")} of 1,4-dioxane · safe level ${deq("22 ppb")}</p>
+      <details class="more"><summary>Details</summary>
       <p>On July 10, 2026, the City of Asheboro's wastewater plant measured ${deq("2,010 ppb")} of 1,4-dioxane, a likely carcinogen.
       The safe level downstream is ${deq("22 ppb")}. NC DEQ notified downstream water systems on July 22; ${deq("the notice names ten")}.</p>
-      <p class="meta">Permit NC0026123, outfall ${ASHEBORO}. ${deq("NC DEQ release, July 22, 2026")}</p>`;
+      <p class="meta">Permit NC0026123, outfall ${ASHEBORO}. ${deq("NC DEQ release, July 22, 2026")}</p></details>`;
   } else if (view.kind === "pin") {
     inc.hidden = false;
     inc.innerHTML = `<h2>Pin on ${esc(segs.get(view.start.seg).name ?? "an unnamed stream")}</h2>
@@ -337,6 +378,9 @@ function renderHead() {
   }
   $("sheettitle").textContent = "Call list, in arrival order";
   $("sheetsub").innerHTML = `Numbers open the query that produced them.`;
+  $("expandall").hidden = true; // until the pipe beat adds a buyer
+  $("expandall").setAttribute("aria-expanded", "false");
+  $("expandall").textContent = "Expand all";
   $("asheboro").setAttribute("aria-pressed", String(isAsheboro()));
 }
 
