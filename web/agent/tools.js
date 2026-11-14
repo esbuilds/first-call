@@ -303,9 +303,7 @@ export async function ask(question, { apiKey, model = MODELS[0], fetchImpl = fet
 
       const uses = content.filter((b) => b.type === "tool_use");
       if (reply.stop_reason !== "tool_use" || !uses.length) {
-        const text = content.filter((b) => b.type === "text").map((b) => b.text).join("")
-          // ponytail: the panel shows plain text, and the model sometimes HTML-escapes "&" anyway.
-          .replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[e]);
+        const text = unescapeHtml(content.filter((b) => b.type === "text").map((b) => b.text).join(""));
         if (!text.trim()) return { error: EMPTY_ANSWER }; // e.g. a turn that ended after thinking only
         return { text, toolCalls, run: makeRun(question, toolCalls, text) };
       }
@@ -331,6 +329,16 @@ export async function ask(question, { apiKey, model = MODELS[0], fetchImpl = fet
   } catch (err) {
     return { error: oneLine(err.message, apiKey) };
   }
+}
+
+// ponytail: the panel shows plain text, and the model sometimes HTML-escapes "&" anyway, even
+// twice ("&amp;amp;"), so decode until nothing changes.
+function unescapeHtml(s) {
+  for (let prev = null; prev !== s;) {
+    prev = s;
+    s = s.replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[e]);
+  }
+  return s;
 }
 
 // A run lives in the panel's memory for this tab. Nothing is written to the database.

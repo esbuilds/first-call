@@ -285,8 +285,8 @@ test("Enter while a question is pending does not send a second request", async (
 });
 
 test("ask decodes HTML entities the model adds to plain text", async () => {
-  const r = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: mockFetch(msg([text("Woodlake W&amp;S &gt; 1 &#39;x&#39;")])), db, prompt: promptMd });
-  assert.equal(r.text, "Woodlake W&S > 1 'x'");
+  const r = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: mockFetch(msg([text("Woodlake W&amp;S &gt; 1 &#39;x&#39; &amp;amp;")])), db, prompt: promptMd });
+  assert.equal(r.text, "Woodlake W&S > 1 'x' &");
 });
 
 const HARNETT = "NC0343045";
