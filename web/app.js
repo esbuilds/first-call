@@ -396,16 +396,16 @@ async function show(start, { animate = true, at } = {}) {
     const inside = (await traced.query(db.queries.radius_contrast, { start_id: start, radius_m: m })).rows.map((r) => r.intake);
     map.showCircle(lat, lon, m);
     map.ringIntakes(inside, new Set(view.river.map((r) => r.path.at(-2))));
+    captionRadius(); // before the fit, so the fit measures this beat's caption
     map.fit(circleBounds(lat, lon, m));
-    captionRadius();
     for (let t = 0; t < (isAsheboro() ? 5000 : 2500) && !skip; t += 100) await wait(100);
     if (my !== gen) return;
-    map.resetIntakes();
   }
 
   // Beat 2: the river, lit in order of river km, with intakes turning on as they are reached.
   document.body.dataset.stage = "river";
   showQuery(riverQuery());
+  map.quietIntakes();
   const pts = reaches.flatMap((r) => [segGeom.get(r.sid)[r.i][0]]).map(([x, y]) => [y, x]);
   map.fit([...pts, [lat, lon]]);
   const endKm = view.river.length ? view.river.at(-1).riverKm : (reaches.at(-1)?.b ?? 0);

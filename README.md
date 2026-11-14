@@ -182,6 +182,10 @@ Vendored code:
 |---|---|---|---|
 | relate-wasm (`@relate/relate-wasm`) | 1.0.1 | Apache-2.0 | `web/vendor/relate-wasm/LICENSE` |
 | Leaflet | 1.9.4 | BSD-2-Clause | `web/vendor/leaflet/LICENSE` |
+| Archivo (variable, width and weight axes) | 2.001 | OFL-1.1 | `web/vendor/fonts/OFL-Archivo.txt` |
+| JetBrains Mono (variable, weight axis) | 2.304 | OFL-1.1 | `web/vendor/fonts/OFL-JetBrainsMono.txt` |
+
+The fonts are served from `web/vendor/fonts/`, so the page looks the same on any OS and fetches nothing at runtime. Archivo is `ofl/archivo/Archivo[wdth,wght].ttf` from github.com/google/fonts at commit 95f4904; JetBrains Mono is `fonts/variable/JetBrainsMono[wght].ttf` from the v2.304 release at github.com/JetBrains/JetBrainsMono. Both were cut to a Latin subset and converted to woff2 with fontTools `pyftsubset`, keeping every OpenType feature. OFL-1.1 allows bundling them with software under any license, provided the license file travels with them.
 
 The npm package for relate-wasm ships no LICENSE or NOTICE file, so the Apache-2.0 text beside it is copied from the same project's `relate-db` 1.0.1 Python package (Relate Authors, github.com/relatedb/relate). There is no NOTICE file upstream to carry.
 

@@ -16,9 +16,11 @@ export function createMap(el, { nc, rivers, intakes }) {
   const allLines = rivers.features.flatMap((f) => f.geometry.coordinates.map((line) => line.map(ll)));
   map.fitBounds(L.latLngBounds(allLines.flat())); // the view is the rivers' own extent, so no second bounding box lives here
 
-  L.geoJSON(nc, { renderer, interactive: false, style: { color: c.line, weight: 1, fillColor: c.land, fillOpacity: 1 } }).addTo(map);
+  // The NC outline is drawn darker than --line (a UI border color) so the state reads as a shape on video.
+  L.geoJSON(nc, { renderer, interactive: false, style: { color: c.tidal, weight: 1.2, fillColor: c.land, fillOpacity: 1 } }).addTo(map);
   // Every reach in one polyline: one canvas path is far cheaper to draw than 6,521 layers, one per segment.
-  L.polyline(allLines, { renderer, interactive: false, color: c.hydro, weight: 0.5, opacity: 0.55 }).addTo(map);
+  // 0.8 px at low opacity: a 0.5 px hairline shimmers after H.264 compression.
+  L.polyline(allLines, { renderer, interactive: false, color: c.hydro, weight: 0.8, opacity: 0.4 }).addTo(map);
 
   const intakeMarks = new Map();
   for (const f of intakes.features) {
@@ -35,8 +37,9 @@ export function createMap(el, { nc, rivers, intakes }) {
   const top = L.layerGroup().addTo(map); // start marker above everything
 
   const resetIntakes = () => {
-    for (const m of intakeMarks.values()) m.setStyle({ radius: 3.5, color: c.muted, fillColor: c.land, weight: 1.5 });
+    for (const m of intakeMarks.values()) m.setStyle({ radius: 3.5, color: c.muted, fillColor: c.land, fillOpacity: 1, weight: 1.5 });
   };
+  const caption = el.parentElement.querySelector(".caption");
 
   return {
     leaflet: map,
@@ -64,8 +67,17 @@ export function createMap(el, { nc, rivers, intakes }) {
       }
     },
     resetIntakes,
+    /** After the radius beat: every intake stays on the map, but small and gray until the river reaches it. */
+    quietIntakes() {
+      for (const m of intakeMarks.values()) m.setStyle({ radius: 2.2, weight: 1, color: c.tidal, fillColor: c.tidal, fillOpacity: 0.5 });
+    },
     lightReach(coords, tidal) {
-      L.polyline(coords.map(ll), { renderer, interactive: false, color: tidal ? c.tidal : c.sewer, weight: 3.2,
+      const line = coords.map(ll);
+      // A wide faint underlay so the lit river reads at a glance on compressed video. Butt caps: adjacent
+      // reaches share endpoints, and round caps would stack the opacity into beads at every joint.
+      // Tidal reaches get no glow, so they keep their own (no estimate) look.
+      if (!tidal) L.polyline(line, { renderer, interactive: false, color: c.sewer, weight: 11, opacity: 0.16, lineCap: "butt", lineJoin: "round" }).addTo(lit);
+      L.polyline(line, { renderer, interactive: false, color: tidal ? c.tidal : c.sewer, weight: 3.2,
         dashArray: tidal ? "2 5" : null, lineCap: "round" }).addTo(lit);
     },
     lightIntake(id) {
@@ -80,12 +92,24 @@ export function createMap(el, { nc, rivers, intakes }) {
       L.circleMarker(to, { renderer, radius: 4, weight: 1.5, color: c.water, fillColor: "#fff", fillOpacity: 1 })
         .bindTooltip(lines.map(esc).join("<br>")).addTo(pipes);
     },
-    /** Fit the map to points (the caption sits bottom left, which a NW-to-SE river leaves empty). */
+    /** Fit the map to points, keeping them out from under the caption card (bottom left, over the map).
+     *  The card is cleared either by reserving a strip under it or a column beside it, whichever zooms in more. */
     fit(points, animate = true) {
       if (!points.length) return;
-      const opts = { padding: [28, 28], maxZoom: 11 };
-      if (animate) map.flyToBounds(L.latLngBounds(points), { ...opts, duration: 0.8 });
-      else map.fitBounds(L.latLngBounds(points), opts);
+      map.invalidateSize({ pan: false }); // the Cypher drawer may have just resized the map; the ResizeObserver fires later
+      const bounds = L.latLngBounds(points);
+      const box = el.getBoundingClientRect(), card = caption?.getBoundingClientRect();
+      const pad = 28;
+      // ponytail: the card's height changes per beat and is measured before the new beat's text lands, so floor it.
+      const below = card ? Math.max(box.bottom - card.top, 220) : 0, beside = card ? card.right - box.left : 0;
+      const options = [
+        { paddingTopLeft: [pad, pad], paddingBottomRight: [pad, pad + below] },
+        { paddingTopLeft: [pad + beside, pad], paddingBottomRight: [pad, pad] },
+      ];
+      const zoomOf = (o) => map.getBoundsZoom(bounds, false, L.point(o.paddingTopLeft).add(o.paddingBottomRight));
+      const opts = { ...(zoomOf(options[1]) > zoomOf(options[0]) ? options[1] : options[0]), maxZoom: 11 };
+      if (animate) map.flyToBounds(bounds, { ...opts, duration: 0.8 });
+      else map.fitBounds(bounds, opts);
     },
     intakeLatLng(id) {
       return intakeMarks.get(id)?.getLatLng() ?? null;
