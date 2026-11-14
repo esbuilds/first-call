@@ -34,7 +34,7 @@ def load_utilities(pws_csv: Path) -> dict[str, Utility]:
         return {
             r["PWSID"]: {
                 "pwsid": r["PWSID"],
-                "name": r["PWS_NAME"],
+                "name": r["PWS_NAME"].replace("`", "'"),  # SDWIS spells apostrophes as backticks
                 "population": int(r["POPULATION_SERVED_COUNT"] or 0) or None,
                 "active": r["PWS_ACTIVITY_CODE"] == "A",
                 "cws": r["PWS_TYPE_CODE"] == "CWS",

@@ -30,3 +30,9 @@ def test_bladen_population_not_reported(sdwa):
     assert bladen["population"] is None
     assert bladen["active"] is True
     assert utilities["NC0353010"]["population"] == 48350  # Sanford
+
+
+def test_backtick_apostrophes_normalized(sdwa):
+    utilities, _ = sdwa
+    assert utilities["NC0353130"]["name"] == "PILGRIM'S PRIDE WATER SYSTEM"
+    assert not any("`" in u["name"] for u in utilities.values())
