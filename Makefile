@@ -44,4 +44,5 @@ agent:
 	print('Work copy: store/first-call.work.rl. Paste this into claude_desktop_config.json:'); \
 	print(json.dumps({'mcpServers': {'first-call': {'command': r, 'args': ['serve', '-d', os.path.abspath('store/first-call.work.rl'), '--read-only', '--mcp', 'stdio']}}}, indent=2)); \
 	print('Then paste agent/prompt.md into the instructions of a Claude Desktop Project.'); \
+	print('After every make store, quit and reopen Claude Desktop: a --read-only server keeps the store it opened.'); \
 	print('Claude Code: run it in this repo (.mcp.json) with --append-system-prompt-file agent/prompt.md.')"
