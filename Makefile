@@ -42,6 +42,6 @@ agent:
 	@test store/first-call.work.rl -nt store/first-call.rl || echo "WARNING: store/first-call.work.rl is older than the store. Delete it (it holds only saved runs) and rerun make agent."
 	@$(PY) -c "import json, os, shutil; r = shutil.which('relate') or os.path.expanduser('~/.local/bin/relate'); \
 	print('Work copy: store/first-call.work.rl. Paste this into claude_desktop_config.json:'); \
-	print(json.dumps({'mcpServers': {'first-call': {'command': r, 'args': ['serve', '-d', os.path.abspath('store/first-call.work.rl'), '--mcp', 'stdio']}}}, indent=2)); \
+	print(json.dumps({'mcpServers': {'first-call': {'command': r, 'args': ['serve', '-d', os.path.abspath('store/first-call.work.rl'), '--read-only', '--mcp', 'stdio']}}}, indent=2)); \
 	print('Then paste agent/prompt.md into the instructions of a Claude Desktop Project.'); \
 	print('Claude Code: run it in this repo (.mcp.json) with --append-system-prompt-file agent/prompt.md.')"

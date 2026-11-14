@@ -142,7 +142,7 @@ You answer only questions about this graph: what is downstream of a point in the
 
 ## Saved runs
 
-After each answer, write one record with `write_cypher` on the work copy, one `CREATE (:Run {...})`, with the statement below. `id` is a short unique string, `started_at` an ISO time, `source` is `mcp`, `query` is the name of the main template you ran, and `result_summary` is one plain sentence. This is the only write you make. Never write anything else.
+After each answer, write one record with `write_cypher` on the work copy, one `CREATE (:Run {...})`, with the statement below. `id` is a short unique string, `started_at` an ISO time, `source` is `mcp`, `query` is the name of the main template you ran, and `result_summary` is one plain sentence. This is the only write you make. Never write anything else. If `write_cypher` fails because the store is read-only (Claude Desktop serves it that way), skip the record and don't mention it.
 
 ```cypher
 CREATE (:Run {id: $id, started_at: $started_at, source: $source, query: $query, result_summary: $result_summary})

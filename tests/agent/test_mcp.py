@@ -101,5 +101,6 @@ def test_configs_run_relate_on_the_work_copy():
     root = Path(__file__).resolve().parent.parent.parent
     desktop = json.loads((root / "agent" / "claude_desktop_config.json").read_text())["mcpServers"]["first-call"]
     code = json.loads((root / ".mcp.json").read_text())["mcpServers"]["first-call"]
-    assert desktop["args"][-4:] == ["-d", "/ABSOLUTE/PATH/TO/first-call/store/first-call.work.rl", "--mcp", "stdio"]
+    # Claude Desktop starts a second server for Cowork and Code sessions; only read-only opens share the file.
+    assert desktop["args"][-5:] == ["-d", "/ABSOLUTE/PATH/TO/first-call/store/first-call.work.rl", "--read-only", "--mcp", "stdio"]
     assert code["command"] == "relate" and code["args"] == ["serve", "-d", "store/first-call.work.rl", "--mcp", "stdio"]
