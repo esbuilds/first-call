@@ -162,9 +162,10 @@ const isAsheboro = () => view?.start === ASHEBORO;
 const POOL = /lock pools/, LAKE = /km of lake or reservoir/;
 const warnWhy = (r) => [POOL.test(r.reason) && "lock pools", LAKE.test(r.reason) && "lakes"].filter(Boolean).join(", ");
 function clockCell(r) {
-  if (r.clock === "refused") return num("river", "no estimate, tidal", r.reason);
+  // Short cell plus a kind tag; the full reason stays in the cell's title and aria-label.
+  if (r.clock === "refused") return num("river", `no estimate,<span class="ktag">tidal</span>`, r.reason);
   const h = toFixedEven(r.hours, 0);
-  if (r.clock === "warning") return num("river", `at least ${h} hours, ${warnWhy(r)}`, r.reason);
+  if (r.clock === "warning") return num("river", `at least ${h} h<span class="ktag">${esc(warnWhy(r))}</span>`, r.reason);
   return num("river", `${h} h`, `${h} hours at mean annual flow`);
 }
 // A reason line shows under the first row of each kind (tidal, or a warning's "lock pools" /

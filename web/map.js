@@ -34,6 +34,7 @@ export function createMap(el, { nc, rivers, intakes }) {
   const result = L.layerGroup().addTo(map); // everything one start draws
   const lit = L.layerGroup().addTo(result);
   const pipes = L.layerGroup().addTo(result);
+  let circle = null; // the radius beat's circle, faded once the river beat starts
   const top = L.layerGroup().addTo(map); // start marker above everything
 
   const resetIntakes = () => {
@@ -58,7 +59,7 @@ export function createMap(el, { nc, rivers, intakes }) {
         .addTo(top);
     },
     showCircle(lat, lon, meters) {
-      L.circle([lat, lon], { renderer, radius: meters, color: c.ink, weight: 1.5, dashArray: "6 5", fill: true, fillColor: c.ink, fillOpacity: 0.04, interactive: false }).addTo(result);
+      circle = L.circle([lat, lon], { renderer, radius: meters, color: c.ink, weight: 1.5, dashArray: "6 5", fill: true, fillColor: c.ink, fillOpacity: 0.04, interactive: false }).addTo(result);
     },
     /** Intakes a radius search finds: ringed, and filled when the river also reaches them. */
     ringIntakes(ids, reached) {
@@ -69,6 +70,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     resetIntakes,
     /** After the radius beat: every intake stays on the map, but small and gray until the river reaches it. */
     quietIntakes() {
+      circle?.setStyle({ opacity: 0.3, fillOpacity: 0.012 });
       for (const m of intakeMarks.values()) m.setStyle({ radius: 2.2, weight: 1, color: c.tidal, fillColor: c.tidal, fillOpacity: 0.5 });
     },
     lightReach(coords, tidal) {
@@ -88,7 +90,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     },
     /** lines are plain text (buyer name, "buys from" seller), escaped and shown one per line. */
     pipe(from, to, lines) {
-      L.polyline([from, to], { renderer, interactive: false, color: c.water, weight: 1.6, opacity: 0.85, dashArray: "5 4" }).addTo(pipes);
+      L.polyline([from, to], { renderer, interactive: false, color: c.water, weight: 1.2, opacity: 0.6, dashArray: "5 4" }).addTo(pipes);
       L.circleMarker(to, { renderer, radius: 4, weight: 1.5, color: c.water, fillColor: "#fff", fillOpacity: 1 })
         .bindTooltip(lines.map(esc).join("<br>")).addTo(pipes);
     },
