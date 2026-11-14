@@ -66,6 +66,37 @@ RETURN seller.pwsid AS seller, buyer.pwsid AS pwsid, buyer.name AS name, buyer.p
 ORDER BY seller, pwsid
 ```
 
+**From a utility's intake (a withdrawal).** When the question is about water taken out of the river (a new or bigger withdrawal, or an interbasin transfer through a utility), start at that utility's intake instead of an outfall. Run `intake_start`, params `pwsid`; rows come most upstream first, so use the first one.
+
+```cypher
+MATCH (u:Utility {pwsid: $pwsid})-[:OPERATES]->(i:Intake)-[d:DRAWS_FROM]->(s:Seg)
+RETURN i.id AS intake, i.name AS source, s.id AS seg_id, d.km AS km, d.hours AS hours,
+       d.velocity_missing AS velocity_missing, d.missing_km AS missing_km
+ORDER BY s.river_km_to_mouth DESC, intake
+```
+
+Then run `call_list_river_seg` with `seg_id`, `km`, `hours`, `velocity_missing` and `missing_km` from that row, and post-process its rows exactly like `call_list_river` rows, except: drop that utility's own rows before you run `call_list_buyers`, and never list it or a buyer whose only sellers are it. Everyone left is downstream of the withdrawal. The hours only say how far downstream each system is; nothing is travelling, so don't present them as a warning clock and draft no notice unless asked. The graph holds no withdrawal volumes and no water quality: say so when it matters, and never say a withdrawal will harm anyone. A point on a map (a proposed site) is not a start here: say that the page's Drop a pin does it.
+
+```cypher
+MATCH (s0:Seg {id: $seg_id})
+WITH s0, {km: $km, hours: $hours, tidal: s0.tidal, velocity_missing: $velocity_missing,
+          missing_km: $missing_km} AS d
+MATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)
+MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+RETURN u.pwsid AS pwsid, u.name AS name, u.population AS people, i.id AS intake,
+       [n IN nodes(p) | n.id] AS segs,
+       d.km + reduce(k = 0.0, f IN relationships(p) | k + f.km) AS river_km,
+       d.hours + reduce(h = 0.0, f IN relationships(p) | h + f.hours) AS hours,
+       d.missing_km + reduce(m = 0.0, f IN relationships(p) | m + f.missing_km) AS missing_km,
+       d.tidal OR any(f IN relationships(p) WHERE f.tidal) AS tidal,
+       any(f IN relationships(p) WHERE f.pool) AS pool,
+       reduce(t = CASE WHEN d.tidal THEN {km: 0.0, done: true} ELSE {km: d.km, done: false} END,
+              f IN relationships(p) |
+              CASE WHEN t.done OR f.tidal THEN {km: t.km, done: true}
+                   ELSE {km: t.km + f.km, done: false} END).km AS tidal_from_km
+ORDER BY river_km, pwsid, intake
+```
+
 **explain_path**, params `start_id`, `pwsid`, `include_emergency`. Runs `reach_check`: the one connection from the outfall to a utility, by river and up to three sales, or no rows. `sales` lists the river utility first and the asked-for utility last. The other columns follow `call_list_river`.
 
 ```cypher

@@ -553,7 +553,7 @@ show(ASHEBORO);
 // because an error could carry text the user typed.
 try {
   const { initPanel } = await import("./agent/panel.js");
-  initPanel({ db });
+  initPanel({ db: Object.assign(db, { rivers }) }); // rivers: the agent's lat/lon starts snap like Drop a pin
 } catch {
   $("ask").hidden = true;
 }

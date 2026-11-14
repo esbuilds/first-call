@@ -98,6 +98,13 @@ MATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)
 MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
 RETURN """ + _RIVER_FIELDS + """
 ORDER BY river_km, pwsid, intake""",
+    # Where a utility draws from the river: its snapped intakes, most upstream first, each with the
+    # offset to the end of its segment (the DRAWS_FROM edge). Pass seg_id, km, hours,
+    # velocity_missing and missing_km to call_list_river_seg to list what is downstream of the intake.
+    "intake_start": """MATCH (u:Utility {pwsid: $pwsid})-[:OPERATES]->(i:Intake)-[d:DRAWS_FROM]->(s:Seg)
+RETURN i.id AS intake, i.name AS source, s.id AS seg_id, d.km AS km, d.hours AS hours,
+       d.velocity_missing AS velocity_missing, d.missing_km AS missing_km
+ORDER BY s.river_km_to_mouth DESC, intake""",
     # Every sale within 3 hops of the river systems, with each buyer's sellers.
     "call_list_buyers": """MATCH chain = (root:Utility)<-[:BUYS_FROM]-{1,3}(:Utility)
 WHERE root.pwsid IN $sellers

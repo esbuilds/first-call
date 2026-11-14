@@ -2,7 +2,7 @@ import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { openDb } from "../../web/db.js";
-import { callList } from "../../web/calllist.js";
+import { callList, toFixedEven } from "../../web/calllist.js";
 import { ask, runTool, buildSystem } from "../../web/agent/tools.js";
 
 const ASHEBORO = "NC0026123001";
@@ -287,4 +287,33 @@ test("Enter while a question is pending does not send a second request", async (
 test("ask decodes HTML entities the model adds to plain text", async () => {
   const r = await ask("q", { apiKey: KEY, model: "claude-opus-5-5", fetchImpl: mockFetch(msg([text("Woodlake W&amp;S &gt; 1 &#39;x&#39;")])), db, prompt: promptMd });
   assert.equal(r.text, "Woodlake W&S > 1 'x'");
+});
+
+const HARNETT = "NC0343045";
+test("downstream from a utility's intake: everyone below the withdrawal, not the utility or its sole buyers", async () => {
+  const r = await runTool(db, "downstream_call_list", { from: "utility", utility_pwsid: HARNETT });
+  assert.equal(r.start.kind, "intake");
+  assert.deepEqual(r.queries.slice(0, 2), ["intake_start", "call_list_river_seg"]);
+  const river = r.rows.filter((x) => x.kind === "intake").map((x) => x.pwsid);
+  // Dunn, Fayetteville PWC, Bladen Bluffs, then the three Kings Bluff systems, then Riegelwood.
+  assert.deepEqual(river, ["NC0343010", "NC0326010", "NC5009012", "NC0410045", "NC0465010", "NC7071011", "NC0424820"]);
+  const all = new Set(r.rows.map((x) => x.pwsid));
+  assert.ok(!all.has(HARNETT));
+  assert.ok(!all.has("NC0392055"), "Fuquay-Varina buys only from Harnett and Raleigh");
+  assert.ok(all.has("NC5082022"), "Sampson Co Water District II buys from Dunn");
+  // The intake offset in the store matches a pin dropped on the intake's reach (rivers.geojson).
+  const rivers = (await import("../../web/calllist.js")).riverSegments(JSON.parse(read("web/data/rivers.geojson")));
+  const pin = await callList(db, { seg: "s8846871", comid: 8846889 }, { rivers, exclude: HARNETT });
+  assert.deepEqual(r.rows.map((x) => [x.pwsid, x.river_km]), pin.rows.map((x) => [x.pwsid, Number(toFixedEven(x.riverKm, 1))]));
+});
+
+test("downstream from a point snaps to the nearest stream; bad or mixed starts are refused", async () => {
+  const withRivers = Object.assign(Object.create(db), { rivers: JSON.parse(read("web/data/rivers.geojson")) });
+  const r = await runTool(withRivers, "downstream_call_list", { from: "point", lat: 35.4091610379223, lon: -78.8189346163579 });
+  assert.equal(r.start.kind, "point");
+  assert.ok(r.rows.some((x) => x.pwsid === "NC0343010"), "Dunn is below a point at Harnett's intake");
+  await assert.rejects(runTool(db, "downstream_call_list", { from: "point", lat: 35.4, lon: -78.8 }), /river map/);
+  await assert.rejects(runTool(db, "downstream_call_list", { from: "utility", start_id: ASHEBORO }), /exactly one start/);
+  await assert.rejects(runTool(db, "downstream_call_list", { from: "outfall", start_id: ASHEBORO, lat: 1, lon: 2 }), /exactly one start/);
+  await assert.rejects(runTool(db, "downstream_call_list", { from: "utility", utility_pwsid: "NC0392010" }), /no intake on the Cape Fear/);
 });

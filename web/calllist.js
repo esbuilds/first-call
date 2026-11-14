@@ -69,19 +69,28 @@ export function pinOffset(seg, comid) {
 // [start id for paths, call_list_river rows] for an outfall id or a pin {seg, comid}.
 async function riverPaths(db, start, rivers) {
   if (typeof start === "string") return [start, await fetchRows(db, "call_list_river", { start_id: start })];
+  if ("km" in start) {
+    const { seg, ...off } = start;
+    return [`intake:${seg}`, await fetchRows(db, "call_list_river_seg", { seg_id: seg, ...off })];
+  }
   if (!rivers) throw new Error("a pin start needs opts.rivers (riverSegments of rivers.geojson)");
   const off = pinOffset(rivers.get(start.seg), start.comid);
   return [`pin:${start.comid}`, await fetchRows(db, "call_list_river_seg", { seg_id: start.seg, ...off })];
 }
 
-/** start: an outfall id, or a pin {seg, comid} (then opts.rivers is riverSegments(rivers.geojson)). */
-export async function callList(db, start, { includeEmergency = false, rivers = null } = {}) {
+/**
+ * start: an outfall id, or a pin {seg, comid} (then opts.rivers is riverSegments(rivers.geojson)),
+ * or {seg, km, hours, velocity_missing, missing_km} from intake_start. opts.exclude: a pwsid left
+ * off the river rows (the utility whose intake is the start), so its own buyers appear only
+ * through another seller.
+ */
+export async function callList(db, start, { includeEmergency = false, rivers = null, exclude = null } = {}) {
   const [startId, paths] = await riverPaths(db, start, rivers);
   paths.sort((a, b) => cmp(a.river_km, b.river_km) || cmp(a.pwsid, b.pwsid) || cmp(a.intake, b.intake) || cmpList(a.segs, b.segs));
   const rows = [];
   const river = new Set();
   for (const r of paths) {
-    if (!river.has(r.pwsid)) {
+    if (!river.has(r.pwsid) && r.pwsid !== exclude) {
       river.add(r.pwsid);
       rows.push(riverRow(r, startId));
     }
@@ -96,7 +105,7 @@ export async function callList(db, start, { includeEmergency = false, rivers = n
       buyers.get(s.seller).push(s);
       sellersOf.set(s.pwsid, s.sellers);
     }
-    const seen = new Set(river);
+    const seen = new Set([...river, ...(exclude ? [exclude] : [])]);
     for (const depth of [1, 2, 3]) {
       for (const parent of rows.filter((r) => r.salesDeep === depth - 1)) {
         for (const b of [...(buyers.get(parent.pwsid) ?? [])].sort((x, y) => cmp(x.pwsid, y.pwsid))) {

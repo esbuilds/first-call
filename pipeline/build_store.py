@@ -52,7 +52,7 @@ from pipeline.fetch import (fetch_flowlines, fetch_icis_nc, fetch_intakes, fetch
 from pipeline.intakes import load_intakes, snap_intakes
 from pipeline.nhd import basin, bridge_gaps, downstream_edges, load_reaches
 from pipeline.permits import load_outfalls
-from pipeline.queries import QUERIES, radius_contrast
+from pipeline.queries import QUERIES, pin_offset, radius_contrast
 from pipeline.sdwa import load_sales, load_utilities
 from pipeline.segments import merge_segments
 
@@ -241,6 +241,15 @@ def assemble(bbox=BBOX) -> tuple[dict, dict, dict]:
         return {"km": _r(r["length_km"]), "hours": _r(r["hours"] or 0.0), "tidal": r["tidal"],
                 "velocity_missing": r["hours"] is None, "missing_km": _r(r["length_km"] if r["hours"] is None else 0.0)}
 
+    def intake_reach(iid, c):
+        # The intake's offset to the end of its segment, from the same rounded per-reach values as
+        # rivers.geojson, so an intake start matches a pin dropped on the intake's reach.
+        s = segs[owner[c]]
+        off = pin_offset({"id": owner[c], "comids": s["comids"], "km": [_r(reaches[x]["length_km"]) for x in s["comids"]],
+                          "hours": [_r(reaches[x]["hours"]) for x in s["comids"]]}, c)
+        return {"km": _r(off["km"]), "hours": _r(off["hours"]), "velocity_missing": off["velocity_missing"],
+                "missing_km": _r(off["missing_km"])}
+
     rels = {
         "HOLDS": [{"a": p["uin"], "b": n} for n, p in sorted(permits.items()) if p["uin"]],
         "HAS_OUTFALL": [{"a": o["npdes_id"], "b": o["id"]} for o in outfalls],
@@ -250,7 +259,7 @@ def assemble(bbox=BBOX) -> tuple[dict, dict, dict]:
                             "velocity_missing": e["velocity_missing"], "missing_km": _r(e["missing_km"]),
                             "entry": e["entry"]}}
                      for e in sorted(seg_edges, key=lambda e: (e["a"], e["b"]))],
-        "DRAWS_FROM": [{"a": iid, "b": owner[c]} for iid, c in sorted(snapped.items())],
+        "DRAWS_FROM": [{"a": iid, "b": owner[c], "p": intake_reach(iid, c)} for iid, c in sorted(snapped.items())],
         "OPERATES": [{"a": i["pwsid"], "b": i["id"]} for i in sorted(intakes, key=lambda i: i["id"])],
         "BUYS_FROM": [{"a": s["buyer"], "b": s["seller"], "p": {"availability": s["availability"]}}
                       for s in sorted(sales, key=lambda s: (s["buyer"], s["seller"]))],

@@ -275,3 +275,14 @@ def test_seg_names(con):
     segs = _rows(con, "call_list_river", {"start_id": ASHEBORO})[0]["segs"]
     names = {r["id"]: r["name"] for r in _rows(con, "seg_names", {"ids": segs})}
     assert set(names) == set(segs) and all(names.values())
+
+
+def test_intake_start_offset_matches_a_pin_on_the_intake_reach(con):
+    from pipeline.queries import pin_offset
+    rows = _rows(con, "intake_start", {"pwsid": "NC0343045"})  # Harnett Regional
+    assert [r["seg_id"] for r in rows] == ["s8846871"]
+    off = pin_offset(river_segments()["s8846871"], 8846889)
+    for k in ("km", "hours", "missing_km"):
+        assert rows[0][k] == pytest.approx(off[k], abs=1e-3)
+    assert rows[0]["velocity_missing"] == off["velocity_missing"]
+    assert _rows(con, "intake_start", {"pwsid": "NC0392010"}) == []  # Raleigh: no Cape Fear intake

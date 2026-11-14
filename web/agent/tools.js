@@ -1,7 +1,8 @@
 // The in-page agent: three tools over the in-tab relate-wasm database, and the Messages API loop.
 // The tools call web/calllist.js and the templates in db.queries (agent/queries.json), so the page
 // and the MCP surface answer from the same Cypher. No Cypher is written here.
-import { callList, reachCheck, toFixedEven } from "../calllist.js";
+import { callList, reachCheck, riverSegments, toFixedEven } from "../calllist.js";
+import { buildSegIndex, snapPin } from "../snap.js";
 
 const API_URL = "https://api.anthropic.com/v1/messages";
 export const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
@@ -23,7 +24,8 @@ const PREAMBLE = `## How you run on this page
 You run inside the First Call page, in a browser tab. You have three tools in place of the MCP query tools: find_start, downstream_call_list and explain_path. They run the same templates as the Claude Desktop surface, against the graph in this tab, and they return finished results. Ignore any mention of the MCP query tools, raw rows or Cypher you would run yourself. Where the call sheet says to show the statement you ran, name the tool and its input instead (each result lists the templates it ran under "queries").
 
 - find_start(text) resolves a place, a facility, a permit id or an outfall id. Take the highest scores. kind "outfall" is usable as start_id, kind "utility" as a pwsid. Outfall matches carry major and stormwater. A spill or spike comes from a plant, so if exactly one major, non-stormwater outfall fits, use it, name it in one line so the user can correct you, and carry on. Ask which one only when that still leaves several.
-- downstream_call_list(start_id, include_emergency) returns the whole call list already worked out: systems, people, systems_conservative, people_conservative, and rows in arrival order. Each row has pwsid, name, kind ("intake" for a system on the river, "buyer" for one that buys water), via_name (the seller, for buyers), river_km, clock_text, people and breadcrumb. Use these as given. Do not reorder, recompute or add to them.
+- downstream_call_list takes from and exactly one start. from outfall, start_id: an outfall, a discharge, and the question is who to call. from utility, utility_pwsid: that utility's river intake, a withdrawal (a new or bigger draw, or an interbasin transfer through that utility), and the list is everyone downstream of it, leaving out the utility itself and anyone who buys only from it. from point, lat and lon: any point on a stream, such as a proposed site: say which stream it snapped to (start.stream). For a withdrawal the hours only say how far downstream each system is; nothing is travelling, so don't present them as a warning clock and draft no notice unless asked. The graph holds no withdrawal volumes, no permits for proposed sites and no water quality: say so when it matters, and never say a site or a transfer will harm anyone.
+- downstream_call_list returns the whole call list already worked out: systems, people, systems_conservative, people_conservative, and rows in arrival order. Each row has pwsid, name, kind ("intake" for a system on the river, "buyer" for one that buys water), via_name (the seller, for buyers), river_km, clock_text, people and breadcrumb. Use these as given. Do not reorder, recompute or add to them.
 - explain_path(utility_pwsid, start_id) returns the one connection from the outfall to a utility, or path false with "No path". reach_check in the rules below is what it runs.
 
 How to use the results:
@@ -60,15 +62,19 @@ export const TOOLS = [
   },
   {
     name: "downstream_call_list",
-    description: "Every drinking-water system downstream of an outfall, in the order the water reaches them, including systems that buy from them, with people served, the clock wording and a breadcrumb for each.",
+    description: "Every drinking-water system downstream of a starting point, in the order the water reaches them, including systems that buy from them, with people served, the clock wording and a breadcrumb for each. Set from, then give that start: from outfall with start_id (a discharge), from utility with utility_pwsid (that utility's river intake: a withdrawal, the utility itself and its own buyers left out), or from point with lat and lon (any point on a stream, such as a proposed site).",
     strict: true,
     input_schema: {
       type: "object",
       properties: {
+        from: { type: "string", enum: ["outfall", "utility", "point"], description: "Which kind of start the other fields give." },
         start_id: { type: "string", description: "An outfall id from find_start." },
+        utility_pwsid: { type: "string", description: "A utility pwsid from find_start: start at its most upstream river intake." },
+        lat: { type: "number", description: "Latitude of a point, with lon. Snaps to the nearest stream within 2 km." },
+        lon: { type: "number", description: "Longitude of a point, with lat." },
         include_emergency: { type: "boolean", description: "Follow emergency connections too. False unless the user asks." },
       },
-      required: ["start_id"],
+      required: ["from"],
       additionalProperties: false,
     },
   },
@@ -109,6 +115,40 @@ function clockText(r) {
   return `${toFixedEven(r.hours, 0)} hours at mean annual flow`;
 }
 
+// The pin index over rivers.geojson, built once per db (the page and ask.mjs attach db.rivers).
+const pinIndex = new WeakMap();
+function pins(db) {
+  if (!db.rivers) throw new Error("A lat/lon start needs the river map, which is not loaded here. Use an outfall or a utility.");
+  if (!pinIndex.has(db)) pinIndex.set(db, { segs: riverSegments(db.rivers), index: buildSegIndex(db.rivers) });
+  return pinIndex.get(db);
+}
+
+// [callList start, callList opts, a description of the start] for exactly one kind of start.
+async function resolveStart(db, { from = "outfall", start_id, utility_pwsid, lat, lon }) {
+  const given = { outfall: start_id != null, utility: utility_pwsid != null, point: lat != null || lon != null };
+  if (!given[from] || Object.values(given).filter(Boolean).length !== 1) {
+    throw new Error("Give exactly one start, matching from: outfall with start_id, utility with utility_pwsid, or point with lat and lon.");
+  }
+  if (from === "outfall") {
+    await requireOutfall(db, start_id);
+    return [start_id, {}, { kind: "outfall", start_id }];
+  }
+  if (from === "utility") {
+    const [i] = await rows(db, "intake_start", { pwsid: utility_pwsid });
+    if (!i) throw new Error(`${utility_pwsid} has no intake on the Cape Fear network. Use find_start to get a pwsid.`);
+    const { seg_id, km, hours, velocity_missing, missing_km } = i;
+    return [{ seg: seg_id, km, hours, velocity_missing, missing_km }, { exclude: utility_pwsid },
+      { kind: "intake", utility_pwsid, intake: i.intake, source: i.source }];
+  }
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error("A point start needs both lat and lon.");
+  const { segs, index } = pins(db);
+  const hit = snapPin(lat, lon, index);
+  if (hit.error) throw new Error(`${hit.error}.`);
+  const [named] = await rows(db, "seg_names", { ids: [hit.segId] });
+  return [{ seg: hit.segId, comid: hit.comid }, { rivers: segs },
+    { kind: "point", lat, lon, stream: named?.name ?? "an unnamed stream" }];
+}
+
 async function requireOutfall(db, id) {
   const found = await rows(db, "find_start", { text: id });
   if (!found.some((m) => m.kind === "outfall" && m.id === id)) throw new Error(`Unknown start_id ${id}. Use find_start to get an outfall id.`);
@@ -127,9 +167,9 @@ const impl = {
     return { queries: ["find_start"], matches };
   },
 
-  async downstream_call_list(db, { start_id, include_emergency = false }) {
-    await requireOutfall(db, start_id);
-    const cl = await callList(db, start_id, { includeEmergency: include_emergency });
+  async downstream_call_list(db, { include_emergency = false, ...where }) {
+    const [start, opts, from] = await resolveStart(db, where);
+    const cl = await callList(db, start, { includeEmergency: include_emergency, ...opts });
     const river = cl.rows.filter((r) => r.kind === "intake");
     const names = new Map(); // seg id -> stream name, one seg_names query for the whole list
     const segIds = [...new Set(river.flatMap((r) => r.path.slice(1)))];
@@ -152,8 +192,9 @@ const impl = {
       };
     });
     return {
-      queries: ["call_list_river", "call_list_buyers", "seg_names"],
-      start_id, include_emergency,
+      queries: [...(from.kind === "intake" ? ["intake_start"] : []), from.kind === "outfall" ? "call_list_river" : "call_list_river_seg",
+        "call_list_buyers", "seg_names"],
+      start: from, include_emergency,
       systems: cl.systems, people: cl.people,
       systems_conservative: cl.systemsConservative, people_conservative: cl.peopleConservative,
       rows: out,
