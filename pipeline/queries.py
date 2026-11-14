@@ -142,20 +142,20 @@ RETURN s.id AS id, s.name AS name""",
     # kind 'outfall' is a valid $start_id; kind 'utility' is a valid $pwsid for reach_check.
     # Rows arrive unsorted across the branches: take the highest score first.
     "find_start": """CALL db.index.fulltext.queryNodes('outfall_name_ft', $text) YIELD node, score
-RETURN node.id AS id, 'outfall' AS kind, node.name AS name, score
+RETURN node.id AS id, 'outfall' AS kind, node.name AS name, score, node.major AS major, node.stormwater AS stormwater
 UNION ALL
 CALL db.index.fulltext.queryNodes('facility_name_ft', $text) YIELD node, score
 MATCH (node)-[:HOLDS]->(:Permit)-[:HAS_OUTFALL]->(o:Outfall)
-RETURN o.id AS id, 'outfall' AS kind, o.name AS name, score
+RETURN o.id AS id, 'outfall' AS kind, o.name AS name, score, o.major AS major, o.stormwater AS stormwater
 UNION ALL
 CALL db.index.fulltext.queryNodes('utility_name_ft', $text) YIELD node, score
-RETURN node.pwsid AS id, 'utility' AS kind, node.name AS name, score
+RETURN node.pwsid AS id, 'utility' AS kind, node.name AS name, score, null AS major, null AS stormwater
 UNION ALL
 MATCH (o:Outfall) WHERE o.id = $text
-RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score
+RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score, o.major AS major, o.stormwater AS stormwater
 UNION ALL
 MATCH (:Permit {npdes_id: $text})-[:HAS_OUTFALL]->(o:Outfall)
-RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score""",
+RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score, o.major AS major, o.stormwater AS stormwater""",
 }
 
 

@@ -10,24 +10,24 @@ The server reads the work copy `store/first-call.work.rl`. Run `make agent` once
 
 Each tool is a named Cypher template. Run it with `read_cypher`, passing the text below as `statement` exactly as written and the values as `parameters` (an object whose keys are the `$names`). Do not edit the Cypher. `get_schema` shows the graph if you need it. `write_cypher` is only for saving a run (see Saved runs).
 
-**find_start**, params `text`. Resolves "the Asheboro plant", a permit id or an outfall id. Rows are `id, kind, name, score`, unsorted across kinds: take the highest scores. `kind` is `outfall` (usable as `start_id`) or `utility` (usable as `pwsid`). If several outfalls fit, show the top few and ask which one. An exact id match scores 100.
+**find_start**, params `text`. Resolves "the Asheboro plant", a permit id or an outfall id. Rows are `id, kind, name, score, major, stormwater`, unsorted across kinds: take the highest scores. `kind` is `outfall` (usable as `start_id`) or `utility` (usable as `pwsid`; `major` and `stormwater` are null). A spill or spike comes from a plant, so if exactly one major, non-stormwater outfall fits, use it, name it in one line so the user can correct you, and carry on. Ask which one only when that still leaves several. An exact id match scores 100.
 
 ```cypher
 CALL db.index.fulltext.queryNodes('outfall_name_ft', $text) YIELD node, score
-RETURN node.id AS id, 'outfall' AS kind, node.name AS name, score
+RETURN node.id AS id, 'outfall' AS kind, node.name AS name, score, node.major AS major, node.stormwater AS stormwater
 UNION ALL
 CALL db.index.fulltext.queryNodes('facility_name_ft', $text) YIELD node, score
 MATCH (node)-[:HOLDS]->(:Permit)-[:HAS_OUTFALL]->(o:Outfall)
-RETURN o.id AS id, 'outfall' AS kind, o.name AS name, score
+RETURN o.id AS id, 'outfall' AS kind, o.name AS name, score, o.major AS major, o.stormwater AS stormwater
 UNION ALL
 CALL db.index.fulltext.queryNodes('utility_name_ft', $text) YIELD node, score
-RETURN node.pwsid AS id, 'utility' AS kind, node.name AS name, score
+RETURN node.pwsid AS id, 'utility' AS kind, node.name AS name, score, null AS major, null AS stormwater
 UNION ALL
 MATCH (o:Outfall) WHERE o.id = $text
-RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score
+RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score, o.major AS major, o.stormwater AS stormwater
 UNION ALL
 MATCH (:Permit {npdes_id: $text})-[:HAS_OUTFALL]->(o:Outfall)
-RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score
+RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score, o.major AS major, o.stormwater AS stormwater
 ```
 
 **downstream_call_list**, params `start_id`, `include_emergency` (false unless the user asks). It is two templates, then the post-processing below.

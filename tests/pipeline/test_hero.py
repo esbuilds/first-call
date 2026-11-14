@@ -245,7 +245,10 @@ def test_find_start_by_name_and_exact_id(con):
     by_name = _rows(con, "find_start", {"text": "asheboro"})
     assert any(r["id"] == ASHEBORO and r["kind"] == "outfall" and r["name"] == "ASHEBORO WWTP" for r in by_name)
     assert {r["kind"] for r in by_name} >= {"outfall", "utility"}
-    assert all(set(r) == {"id", "kind", "name", "score"} for r in by_name)
+    assert all(set(r) == {"id", "kind", "name", "score", "major", "stormwater"} for r in by_name)
+    # The agent auto-picks when exactly one major, non-stormwater outfall fits: Asheboro must be it.
+    plants = {r["id"] for r in by_name if r["kind"] == "outfall" and r["major"] and not r["stormwater"]}
+    assert plants == {ASHEBORO}
     exact = _rows(con, "find_start", {"text": ASHEBORO})
     assert exact[0]["id"] == ASHEBORO and exact[0]["kind"] == "outfall"
     assert _rows(con, "find_start", {"text": "NC0026123"})[0]["id"] == ASHEBORO  # permit id

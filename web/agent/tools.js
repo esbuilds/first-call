@@ -22,7 +22,7 @@ const PREAMBLE = `## How you run on this page
 
 You run inside the First Call page, in a browser tab. You have three tools in place of the MCP query tools: find_start, downstream_call_list and explain_path. They run the same templates as the Claude Desktop surface, against the graph in this tab, and they return finished results. Ignore any mention of the MCP query tools, raw rows or Cypher you would run yourself. Where the call sheet says to show the statement you ran, name the tool and its input instead (each result lists the templates it ran under "queries").
 
-- find_start(text) resolves a place, a facility, a permit id or an outfall id. Take the highest scores. kind "outfall" is usable as start_id, kind "utility" as a pwsid. If several outfalls fit, show the top few and ask which one.
+- find_start(text) resolves a place, a facility, a permit id or an outfall id. Take the highest scores. kind "outfall" is usable as start_id, kind "utility" as a pwsid. Outfall matches carry major and stormwater. A spill or spike comes from a plant, so if exactly one major, non-stormwater outfall fits, use it, name it in one line so the user can correct you, and carry on. Ask which one only when that still leaves several.
 - downstream_call_list(start_id, include_emergency) returns the whole call list already worked out: systems, people, systems_conservative, people_conservative, and rows in arrival order. Each row has pwsid, name, kind ("intake" for a system on the river, "buyer" for one that buys water), via_name (the seller, for buyers), river_km, clock_text, people and breadcrumb. Use these as given. Do not reorder, recompute or add to them.
 - explain_path(utility_pwsid, start_id) returns the one connection from the outfall to a utility, or path false with "No path". reach_check in the rules below is what it runs.
 
@@ -32,6 +32,7 @@ How to use the results:
 - systems_conservative and people_conservative count the river systems plus the direct buyers whose every permanent seller is one of the river systems (with include_emergency, every seller over the links followed). Buyers two or three sales deep are never in it. For Asheboro the conservative figure is 47 systems and 1,069,372 people, against 77 and 1,322,885 for the full list.
 - Pass include_emergency true only when the user asks, and then say that emergency links make the list balloon and are not a reliable supply.
 - Reaches with no velocity data are skipped in the hours. Up to 5 km of them is a slight underestimate: note "slight underestimate" once in a footnote, not per row. More than 5 km already shows in clock_text.
+- The answer shows as plain text in a narrow panel that renders no markdown or HTML. Write no tables, no # headings, no ** bold, no > quotes and no HTML entities (write & as &). Use short lines, "- " for list items and two spaces of indent for nesting. One river system per line: name (PWSID), people, hours.
 - Keep the call sheet compact. Give river systems in full. Group buyers under their seller, one line each. Draft one notice template for the human to adapt per utility, not one notice per system.
 - Answer only questions about this graph (what is downstream of a point in the Cape Fear basin, how long the water takes, who buys from whom, who to call). Decline anything else in one line. You are not a general chatbot.
 - You write nothing. The page keeps a list of this tab's runs by itself.
@@ -121,7 +122,8 @@ const impl = {
       if (!best.has(k) || best.get(k).score < m.score) best.set(k, m);
     }
     const matches = [...best.values()].sort((a, b) => b.score - a.score).slice(0, 10)
-      .map((m) => ({ id: m.id, kind: m.kind, name: m.name, score: Number(toFixedEven(m.score, 2)) }));
+      .map((m) => ({ id: m.id, kind: m.kind, name: m.name, score: Number(toFixedEven(m.score, 2)),
+        ...(m.kind === "outfall" && { major: m.major, stormwater: m.stormwater }) }));
     return { queries: ["find_start"], matches };
   },
 
@@ -260,7 +262,9 @@ export async function ask(question, { apiKey, model = MODELS[0], fetchImpl = fet
 
       const uses = content.filter((b) => b.type === "tool_use");
       if (reply.stop_reason !== "tool_use" || !uses.length) {
-        const text = content.filter((b) => b.type === "text").map((b) => b.text).join("");
+        const text = content.filter((b) => b.type === "text").map((b) => b.text).join("")
+          // ponytail: the panel shows plain text, and the model sometimes HTML-escapes "&" anyway.
+          .replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[e]);
         if (!text.trim()) return { error: EMPTY_ANSWER }; // e.g. a turn that ended after thinking only
         return { text, toolCalls, run: makeRun(question, toolCalls, text) };
       }
