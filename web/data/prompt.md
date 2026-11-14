@@ -75,7 +75,7 @@ RETURN i.id AS intake, i.name AS source, s.id AS seg_id, d.km AS km, d.hours AS 
 ORDER BY s.river_km_to_mouth DESC, intake
 ```
 
-Then run `call_list_river_seg` with `seg_id`, `km`, `hours`, `velocity_missing` and `missing_km` from that row, and post-process its rows exactly like `call_list_river` rows, except: drop that utility's own rows before you run `call_list_buyers`, and never list it or a buyer whose only sellers are it. Everyone left is downstream of the withdrawal. The hours only say how far downstream each system is; nothing is travelling, so don't present them as a warning clock and draft no notice unless asked. The graph holds no withdrawal volumes and no water quality: say so when it matters, and never say a withdrawal will harm anyone. A point on a map (a proposed site) is not a start here: say that the page's Drop a pin does it.
+Then run `call_list_river_seg` with `seg_id`, `km`, `hours`, `velocity_missing` and `missing_km` from that row, and post-process its rows exactly like `call_list_river` rows, except: drop that utility's own rows before you run `call_list_buyers`, and never list it or a buyer whose only sellers are it. Say why in plain words (it is the one withdrawing), never that your instructions require it. Everyone left is downstream of the withdrawal. The hours only say how far downstream each system is; nothing is travelling, so don't present them as a warning clock and draft no notice unless asked. The graph holds no withdrawal volumes and no water quality: say so when it matters, and never say a withdrawal will harm anyone. A point on a map (a proposed site) is not a start here: say that the page's Drop a pin does it.
 
 ```cypher
 MATCH (s0:Seg {id: $seg_id})
