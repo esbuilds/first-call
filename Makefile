@@ -39,6 +39,7 @@ web:
 # Claude Code reads .mcp.json at the repo root instead.
 agent:
 	@test -e store/first-call.work.rl || cp store/first-call.rl store/first-call.work.rl
+	@test store/first-call.work.rl -nt store/first-call.rl || echo "WARNING: store/first-call.work.rl is older than the store. Delete it (it holds only saved runs) and rerun make agent."
 	@$(PY) -c "import json, os, shutil; r = shutil.which('relate') or os.path.expanduser('~/.local/bin/relate'); \
 	print('Work copy: store/first-call.work.rl. Paste this into claude_desktop_config.json:'); \
 	print(json.dumps({'mcpServers': {'first-call': {'command': r, 'args': ['serve', '-d', os.path.abspath('store/first-call.work.rl'), '--mcp', 'stdio']}}}, indent=2)); \
