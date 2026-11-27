@@ -1,8 +1,10 @@
 """SDWIS utilities and the seller-to-buyer chain, from the NC rows of the SDWA bulk files.
 
-Utility: {pwsid, name, population, active, cws}. population is None when SDWIS reports 0
-(Bladen Bluffs does). active is PWS_ACTIVITY_CODE == "A"; cws is PWS_TYPE_CODE == "CWS"
-(community water system).
+Utility: {pwsid, name, population, active, cws, phone, phone_ext}. population is None when SDWIS
+reports 0 (Bladen Bluffs does). active is PWS_ACTIVITY_CODE == "A"; cws is PWS_TYPE_CODE == "CWS"
+(community water system). phone is PHONE_NUMBER as "(919) 777-1800" when it has exactly 10
+digits, else None; phone_ext is PHONE_EXT_NUMBER stripped, or None. These are SDWIS administrative
+contacts, not duty lines, and many systems share one operator's number.
 Sale: {buyer, seller, availability}. A sale is a facility row of type CC (consecutive
 connection) with a SELLER_PWSID, where the facility row is active and the buyer is an active
 utility. Rows are deduplicated per (seller, buyer) pair; availability is the best one on any
@@ -11,6 +13,7 @@ default) the buyer must also be a community water system, which gives 864 edges;
 879 (active buyers of any type), 452 P / 424 E / 3 S.
 """
 import csv
+import re
 from pathlib import Path
 from typing import TypedDict
 
@@ -21,12 +24,26 @@ class Utility(TypedDict):
     population: int | None
     active: bool
     cws: bool
+    phone: str | None
+    phone_ext: str | None
 
 
 class Sale(TypedDict):
     buyer: str
     seller: str
     availability: str
+
+
+def _phone(raw: str | None) -> str | None:
+    """PHONE_NUMBER as (919) 777-1800, or None unless it holds exactly ten digits."""
+    digits = re.sub(r"\D", "", raw or "")
+    if len(digits) != 10:
+        return None
+    return f"({digits[:3]}) {digits[3:6]}-{digits[6:]}"
+
+
+def _ext(raw: str | None) -> str | None:
+    return (raw or "").strip() or None
 
 
 def load_utilities(pws_csv: Path) -> dict[str, Utility]:
@@ -38,6 +55,8 @@ def load_utilities(pws_csv: Path) -> dict[str, Utility]:
                 "population": int(r["POPULATION_SERVED_COUNT"] or 0) or None,
                 "active": r["PWS_ACTIVITY_CODE"] == "A",
                 "cws": r["PWS_TYPE_CODE"] == "CWS",
+                "phone": _phone(r["PHONE_NUMBER"]),
+                "phone_ext": _ext(r["PHONE_EXT_NUMBER"]),
             }
             for r in csv.DictReader(f)
         }

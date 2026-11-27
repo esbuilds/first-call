@@ -1,6 +1,16 @@
-import relate
+import json
 
-from pipeline.build_store import simplify, write_store
+import pytest
+import relate
+from test_intakes import NOTICE as NOTICE_INTAKES
+
+from pipeline.build_store import NOTICE, NOTICE_PWSIDS, STORE, WEB_DATA, simplify, write_store
+from pipeline.queries import call_list
+
+ASHEBORO = "NC0026123001"
+# Node and relationship totals of the built store. Notice adds 1 node and 11 relationships
+# (10 NAMED, 1 ABOUT) to the 11,850 / 12,987 that the store had before Wave 1.
+NODES, RELS = 12_874, 19_042
 
 TINY = {
     "load": {"indexes": [], "nodes": {"Seg": "UNWIND $rows AS r CREATE (n:Seg) SET n = r"}, "rels": {}},
@@ -31,3 +41,65 @@ def test_simplify_keeps_ends_and_corners():
     assert simplify(line, 0.0) == line[:4] + line[5:]
     assert simplify([[0, 0], [1, 1]], 5) == [[0, 0], [1, 1]]
     assert simplify([[0, 0], [1, 5], [0, 0]], 0.1) == [[0, 0], [1, 5], [0, 0]]  # closed loop keeps its far point
+
+
+@pytest.fixture(scope="module")
+def con():
+    c = relate.connect(str(STORE), read_only=True)
+    yield c
+    c.close()
+
+
+def count(con, q):
+    return con.execute(q).fetchone()["n"]
+
+
+def test_notice_node_and_edges(con):
+    row = con.execute("MATCH (n:Notice {id: 'deq-2026-07-22-asheboro'}) RETURN n.date AS date, n.title AS title, "
+                      "n.url AS url").fetchone()
+    assert row["date"] == "2026-07-22"
+    assert row["title"] == "DEQ notifies water systems of elevated 1,4-dioxane levels in Asheboro's wastewater"
+    assert row["url"] == ("https://www.deq.nc.gov/news/press-releases/2026/07/22/"
+                          "deq-notifies-water-systems-elevated-14-dioxane-levels-asheboros-wastewater")
+    named = {r["pwsid"] for r in con.execute("MATCH (:Notice)-[:NAMED]->(u:Utility) RETURN u.pwsid AS pwsid").fetchall()}
+    assert named == set(NOTICE_PWSIDS) and len(NOTICE_PWSIDS) == 10
+    about = con.execute("MATCH (:Notice)-[:ABOUT]->(o:Outfall) RETURN o.id AS id").fetchall()
+    assert [r["id"] for r in about] == [ASHEBORO]
+    assert count(con, "MATCH (n:Notice) RETURN count(n) AS n") == 1
+
+
+def test_notice_pwsids_are_the_intake_notice_systems():
+    intake_pwsids = {iid.split("-")[0] for iid in NOTICE_INTAKES.values()}
+    assert set(NOTICE_PWSIDS) == intake_pwsids
+    assert NOTICE["id"] == "deq-2026-07-22-asheboro"
+
+
+def test_notice_index_in_graph_load():
+    graph = json.loads((WEB_DATA / "graph.json").read_text())
+    assert "CREATE INDEX notice_id IF NOT EXISTS FOR (n:Notice) ON (n.id)" in graph["load"]["indexes"]
+
+
+def test_counts_in_graph_json_match_the_store(con):
+    graph = json.loads((WEB_DATA / "graph.json").read_text())
+    labels = graph["schema"]["nodes"]
+    rel_types = graph["schema"]["rels"]
+    expected_nodes = sum(count(con, f"MATCH (n:{label}) RETURN count(n) AS n") for label in labels)
+    expected_rels = sum(count(con, f"MATCH ()-[r:{t}]->() RETURN count(r) AS n") for t in rel_types)
+    assert graph["counts"] == {"nodes": expected_nodes, "relationships": expected_rels}
+    assert graph["counts"] == {"nodes": NODES, "relationships": RELS}
+
+
+def test_every_asheboro_call_list_system_has_a_phone(con):
+    rows = call_list(con, ASHEBORO)["rows"]
+    assert len(rows) == 77
+    missing = [r["pwsid"] for r in rows
+               if not con.execute("MATCH (u:Utility {pwsid: $p}) RETURN u.phone AS phone", {"p": r["pwsid"]})
+               .fetchone()["phone"]]
+    assert missing == []
+
+
+def test_sanford_phone_in_store_and_utilities_json(con):
+    assert con.execute("MATCH (u:Utility {pwsid: 'NC0353010'}) RETURN u.phone AS phone").fetchone()["phone"] \
+        == "(919) 777-1800"
+    utilities = {u["pwsid"]: u for u in json.loads((WEB_DATA / "utilities.json").read_text())}
+    assert utilities["NC0353010"]["phone"] == "(919) 777-1800"

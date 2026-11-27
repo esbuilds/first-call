@@ -130,8 +130,99 @@ export async function callList(db, start, { includeEmergency = false, rivers = n
   };
 }
 
-export async function reachCheck(db, startId, pwsid, includeEmergency = false) {
-  const found = await fetchRows(db, "reach_check", { start_id: startId, pwsid, include_emergency: includeEmergency });
+/**
+ * The page's call list in one statement: call_list_one for an outfall id, call_list_one_seg for a pin
+ * {seg, comid}, then the SDWIS phones for the rows. Same rows, in the same order, as callList (the
+ * parity tests hold it to that); the Cypher drawer shows the statement that ran.
+ */
+// maxSales caps the sales hops (0 to 3): 3 is the full list, 0 the river systems alone ("River only").
+export async function callListOne(db, start, { includeEmergency = false, rivers = null, maxSales = 3 } = {}) {
+  let rows;
+  if (typeof start === "string") {
+    rows = await fetchRows(db, "call_list_one", { start_id: start, include_emergency: includeEmergency, max_sales: maxSales });
+  } else {
+    if (!rivers) throw new Error("a pin start needs opts.rivers (riverSegments of rivers.geojson)");
+    const startId = `pin:${start.comid}`;
+    const off = pinOffset(rivers.get(start.seg), start.comid);
+    rows = await fetchRows(db, "call_list_one_seg", { start_id: startId, seg_id: start.seg, include_emergency: includeEmergency, max_sales: maxSales, ...off });
+  }
+  return finishList(db, rows);
+}
+
+/**
+ * The flow clock (clock_at, clock_at_seg): hours to each intake operator at the flows the gauges recorded
+ * from date (YYYY-MM-DD), stepped day by day; a date past the last reading holds that reading. Map of
+ * pwsid -> {hours (mean flow), hoursAt (null where a timed segment has no gauge), gauges (names crossed)}.
+ */
+export async function clockAt(db, start, date, { rivers = null } = {}) {
+  let rows;
+  if (typeof start === "string") {
+    rows = await fetchRows(db, "clock_at", { start_id: start, date });
+  } else {
+    if (!rivers) throw new Error("a pin start needs opts.rivers (riverSegments of rivers.geojson)");
+    const off = pinOffset(rivers.get(start.seg), start.comid);
+    rows = await fetchRows(db, "clock_at_seg", { seg_id: start.seg, km: off.km, hours: off.hours, date });
+  }
+  return new Map(rows.map((r) => [r.pwsid, { hours: r.hours, hoursAt: r.hours_at, gauges: r.gauges }]));
+}
+
+/** Storm mode's cap: call_list_many refuses more sources than this (the page takes major outfalls only). */
+export const STORM_MAX = 100;
+
+/**
+ * Storm mode: the call list from many outfalls at once (call_list_many). The same shape as callListOne,
+ * and each row also carries source (the outfall its nearest path starts at) and sources (how many of
+ * the ids reach its river system). With one id the rows are callListOne's.
+ */
+export async function callListMany(db, ids, { includeEmergency = false, maxSales = 3 } = {}) {
+  if (!ids.length || ids.length > STORM_MAX) throw new Error(`storm mode takes 1 to ${STORM_MAX} outfalls, not ${ids.length}`);
+  return finishList(db, await fetchRows(db, "call_list_many", { ids, include_emergency: includeEmergency, max_sales: maxSales }));
+}
+
+// The one-statement rows, with clocks, phones and totals, as the page shows them.
+async function finishList(db, rows) {
+  const phones = await utilityPhones(db, [...new Set(rows.map((r) => r.pwsid))]);
+  const out = rows.map((r) => {
+    const [clk, hours, reason] = clock(r);
+    const ph = phones.get(r.pwsid) ?? { phone: null, phoneExt: null };
+    return { pwsid: r.pwsid, name: r.name, kind: r.kind, via: r.via, salesDeep: r.sales_deep,
+      riverKm: r.river_km, hours, clock: clk, reason, people: r.people, path: r.path,
+      phone: ph.phone, phoneExt: ph.phoneExt, ...("source" in r && { source: r.source, sources: r.sources }) };
+  });
+  const sum = (rs) => rs.reduce((n, r) => n + (r.people ?? 0), 0);
+  const conservative = out.filter((_, i) => rows[i].conservative);
+  return {
+    rows: out,
+    systems: out.length,
+    people: sum(out),
+    systemsConservative: conservative.length,
+    peopleConservative: sum(conservative),
+    emptyMessage: out.length ? null : EMPTY_MESSAGE,
+  };
+}
+
+/** SDWIS administrative contact for each pwsid: Map pwsid -> {phone, phoneExt}. */
+export async function utilityPhones(db, pwsids) {
+  if (!pwsids.length) return new Map();
+  const rows = await fetchRows(db, "utility_phones", { pwsids });
+  return new Map(rows.map((r) => [r.pwsid, { phone: r.phone, phoneExt: r.phone_ext }]));
+}
+
+/** The utility a free-text name points at (best utility_name_ft hit from find_start), or null. */
+export async function findUtility(db, text) {
+  let hits;
+  try {
+    hits = await fetchRows(db, "find_start", { text });
+  } catch {
+    return null; // a full-text query can reject odd input; the page then says no system matched
+  }
+  const best = hits.filter((h) => h.kind === "utility").sort((a, b) => b.score - a.score || cmp(a.id, b.id))[0];
+  return best ? { pwsid: best.id, name: best.name } : null;
+}
+
+// reach_check_row is the path the call list shows for that row: the page's proof and the agent's.
+export async function reachCheck(db, startId, pwsid, includeEmergency = false, template = "reach_check_row") {
+  const found = await fetchRows(db, template, { start_id: startId, pwsid, include_emergency: includeEmergency });
   if (!found.length) return null;
   const r = found[0];
   const row = riverRow(r, startId);
@@ -144,6 +235,42 @@ export async function reachCheck(db, startId, pwsid, includeEmergency = false) {
     Object.assign(row, { name: u.name, people: u.people });
   }
   return row;
+}
+
+/**
+ * Every permitted, non-stormwater outfall upstream of utility pwsid (upstream_of), nearest first, as the
+ * query returns them. Each row's river_km is the km that outfall's call list shows for this utility.
+ * No rows means none of its sources is in this graph.
+ */
+export async function upstreamOf(db, pwsid, includeEmergency = false) {
+  return fetchRows(db, "upstream_of", { pwsid, include_emergency: includeEmergency });
+}
+
+/**
+ * upstream_of's two counts without its paths (upstream_count, about 25 ms where upstream_of takes over a
+ * second): {outfalls, major}, equal to the length and the major rows of upstreamOf for the same pwsid.
+ */
+export async function upstreamCount(db, pwsid, includeEmergency = false) {
+  const [r] = await fetchRows(db, "upstream_count", { pwsid, include_emergency: includeEmergency });
+  return { outfalls: Number(r.outfalls ?? 0), major: Number(r.major ?? 0) };
+}
+
+/** One outfall's row of web/data/sweep.json, run in this db: call_list_one counted as pipeline/sweep.py counts it. */
+export async function sweepRow(db, id) {
+  const rows = await fetchRows(db, "call_list_one", { start_id: id, include_emergency: false, max_sales: 3 });
+  const sum = (rs) => rs.reduce((n, r) => n + (r.people ?? 0), 0);
+  const river = rows.filter((r) => r.kind === "intake"), buyers = rows.filter((r) => r.kind === "buyer");
+  return { id, river: river.length, river_people: sum(river), buyers: buyers.length, buyer_people: sum(buyers) };
+}
+
+/**
+ * The basin sweep in one statement (sweep_all, pipeline/sweep.py's counts): one row per outfall that
+ * reaches an intake, {id, river, river_people, buyers, buyer_people}, sorted by id. An outfall with no
+ * row reaches nothing and counts as zero. The same numbers as sweepRow run over every outfall.
+ */
+export async function sweepAll(db) {
+  return (await fetchRows(db, "sweep_all", {})).map((r) => ({ id: r.id, river: Number(r.river), river_people: Number(r.river_people),
+    buyers: Number(r.buyers), buyer_people: Number(r.buyer_people) }));
 }
 
 export async function radiusContrast(db, startId, miles = 50) {

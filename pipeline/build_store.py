@@ -21,6 +21,12 @@ Graph choices:
 - Outfalls whose NLDI comid is not in the basin reaches are dropped (no DISCHARGES_TO
   is possible). Every intake is kept, snapped or not, so the radius contrast can count
   intakes in a circle; only snapped intakes get DRAWS_FROM.
+- One Notice node (the July 22, 2026 DEQ release) names the ten notice systems (NAMED) and the
+  Asheboro outfall (ABOUT). graph.json carries counts {nodes, relationships} for the page footer.
+- Flow clock (pipeline/flow.py): one Gauge per USGS stream gauge in GAUGES, a Reading per gauge per day
+  of flow.WINDOWS (READ), and every segment GAUGED_BY the first gauge downstream of it (else the nearest
+  upstream). Seg.gix is that gauge's ix, so a statement can index a list of per-gauge daily factors
+  inside a reduce over a path (query clock_at). Gauges do not split segments.
 - Sales are loaded with cws_only=False (active buyers of any system type, 879 edges).
   That is the edge set that reproduces the spike's 77 / 114 totals; see
   docs/decisions/numbers.md. Utilities are every PWSID that operates an intake or appears
@@ -37,6 +43,7 @@ Map files:
 """
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -54,6 +61,7 @@ from pipeline.nhd import basin, bridge_gaps, downstream_edges, load_reaches
 from pipeline.permits import load_outfalls
 from pipeline.queries import QUERIES, pin_offset, radius_contrast
 from pipeline.sdwa import load_sales, load_utilities
+from pipeline.flow import GAUGES, assign as assign_gauges, fetch_gauge, readings
 from pipeline.segments import merge_segments
 
 # Ruling Z: the store covers the Cape Fear basin only, and this is the one place its extent lives.
@@ -69,21 +77,34 @@ AGENT_QUERIES = ROOT / "agent" / "queries.json"
 AGENT_PROMPT = ROOT / "agent" / "prompt.md"
 INTAKE_REVIEW = ROOT / "docs" / "decisions" / "intake-review.md"
 BATCH = 5000
+# The July 22, 2026 NC DEQ release (Asheboro 1,4-dioxane). The ten systems are the ones test_intakes.NOTICE
+# names by intake id; test_build_store checks the two lists agree.
+NOTICE = {"id": "deq-2026-07-22-asheboro", "date": "2026-07-22",
+          "title": "DEQ notifies water systems of elevated 1,4-dioxane levels in Asheboro's wastewater",
+          "url": "https://www.deq.nc.gov/news/press-releases/2026/07/22/"
+                 "deq-notifies-water-systems-elevated-14-dioxane-levels-asheboros-wastewater"}
+NOTICE_PWSIDS = ["NC0353130", "NC0353010", "NC0343045", "NC0343010", "NC0326010", "NC5009012", "NC0410045",
+                 "NC0465010", "NC7071011", "NC0424820"]
+NOTICE_OUTFALL = "NC0026123001"  # Asheboro WWTP outfall 001
 # Douglas-Peucker tolerance for rivers.geojson, in degrees (about 100 m); see docs/decisions/wasm.md.
 RIVER_TOLERANCE = 0.001
 # Douglas-Peucker tolerance for nc.geojson, in degrees (about 500 m); the outline is backdrop only.
 OUTLINE_TOLERANCE = 0.005
 # The relate CLI compacts the store: `relate clone` rewrites it from its checkpoint without the
 # load's write-ahead log (about 20 MB down to about 1 MB). The Python package has no clone call.
-RELATE_CLI = shutil.which("relate") or str(Path.home() / ".local" / "bin" / "relate")
+# The CLI's version must read what the Python package writes: relate-db 1.1.0 stores need CLI 1.1.0 or later
+# (CLI 1.0.1 fails with "Parquet error: Could not parse metadata"). RELATE_CLI in the environment overrides.
+RELATE_CLI = os.environ.get("RELATE_CLI") or shutil.which("relate") or str(Path.home() / ".local" / "bin" / "relate")
 
 # Key property of each node label, and (from label, to label) of each relationship type.
 SCHEMA = {
     "nodes": {"Facility": "uin", "Permit": "npdes_id", "Outfall": "id", "Seg": "id", "Intake": "id",
-              "Utility": "pwsid"},
+              "Utility": "pwsid", "Notice": "id", "Gauge": "site", "Reading": "id"},
     "rels": {"HOLDS": ["Facility", "Permit"], "HAS_OUTFALL": ["Permit", "Outfall"],
              "DISCHARGES_TO": ["Outfall", "Seg"], "FLOWS_TO": ["Seg", "Seg"], "DRAWS_FROM": ["Intake", "Seg"],
-             "OPERATES": ["Utility", "Intake"], "BUYS_FROM": ["Utility", "Utility"]},
+             "OPERATES": ["Utility", "Intake"], "BUYS_FROM": ["Utility", "Utility"],
+             "NAMED": ["Notice", "Utility"], "ABOUT": ["Notice", "Outfall"],
+             "GAUGED_BY": ["Seg", "Gauge"], "READ": ["Gauge", "Reading"]},
     "fulltext": {"Outfall": "name", "Facility": "name", "Utility": "name"},
 }
 
@@ -208,12 +229,17 @@ def assemble(bbox=BBOX) -> tuple[dict, dict, dict]:
     breakpoints = {o["comid"] for o in outfalls} | set(snapped.values())
     segs, seg_edges = merge_segments(reaches, edges, breakpoints)
     owner = {c: sid for sid, s in segs.items() for c in s["comids"]}
+    gauges = [fetch_gauge(site, name) for site, name in GAUGES]
+    off_network = [g["site"] for g in gauges if g["comid"] not in owner]
+    if off_network:
+        raise SystemExit(f"gauges whose NLDI comid is not a basin reach: {off_network}")
+    gix = assign_gauges(seg_edges, owner, gauges)
 
     missing = sorted({i["pwsid"] for i in intakes} - set(sdwis))
     if missing:  # Ruling AD fallback; never fires for the 2026Q3 files, so fail loudly instead of guessing
         raise SystemExit(f"intake PWSIDs not in SDWIS: {missing}")
     pwsids = {i["pwsid"] for i in intakes} | {s["buyer"] for s in sales} | {s["seller"] for s in sales}
-    utilities = [sdwis.get(p) or {"pwsid": p, "name": p} for p in sorted(pwsids)]
+    utilities = [sdwis.get(p) or {"pwsid": p, "name": p, "phone": None, "phone_ext": None} for p in sorted(pwsids)]
 
     facilities, permits = {}, {}
     for o in outfalls:
@@ -229,11 +255,14 @@ def assemble(bbox=BBOX) -> tuple[dict, dict, dict]:
                      "lat": o["lat"], "lon": o["lon"], "major": o["major"], "stormwater": o["stormwater"]}
                     for o in outfalls],
         "Seg": [{"id": sid, "name": s["name"], "river_km_to_mouth": _r(s["km_to_mouth"], 3),
-                 "tidal": reaches[s["comids"][0]]["tidal"]} for sid, s in sorted(segs.items())],
+                 "tidal": reaches[s["comids"][0]]["tidal"], "gix": gix.get(sid)} for sid, s in sorted(segs.items())],
         "Intake": [{"id": i["id"], "name": i["name"], "pwsid": i["pwsid"], "lat": i["lat"], "lon": i["lon"],
                     "availability": i["availability"], "comid": snapped.get(i["id"])}
                    for i in sorted(intakes, key=lambda i: i["id"])],
         "Utility": utilities,
+        "Gauge": [{"site": g["site"], "name": g["name"], "ix": ix, "comid": g["comid"], "lat": g["lat"], "lon": g["lon"],
+                   "qa_cfs": g["qa_cfs"], "da_sqmi": g["da_sqmi"]} for ix, g in enumerate(gauges)],
+        "Reading": [{"id": f'{g["site"]}:{r["date"]}', **r} for g in gauges for r in readings(g)],
     }
 
     def out_reach(o):
@@ -263,9 +292,16 @@ def assemble(bbox=BBOX) -> tuple[dict, dict, dict]:
         "OPERATES": [{"a": i["pwsid"], "b": i["id"]} for i in sorted(intakes, key=lambda i: i["id"])],
         "BUYS_FROM": [{"a": s["buyer"], "b": s["seller"], "p": {"availability": s["availability"]}}
                       for s in sorted(sales, key=lambda s: (s["buyer"], s["seller"]))],
+        "NAMED": [{"a": NOTICE["id"], "b": p} for p in NOTICE_PWSIDS],
+        "ABOUT": [{"a": NOTICE["id"], "b": NOTICE_OUTFALL}],
+        "GAUGED_BY": [{"a": sid, "b": gauges[ix]["site"]} for sid, ix in sorted(gix.items())],
+        "READ": [{"a": g["site"], "b": f'{g["site"]}:{r["date"]}'} for g in gauges for r in readings(g)],
     }
+    nodes["Notice"] = [NOTICE]
     with_props = {t for t, rows in rels.items() if rows and "p" in rows[0]}
-    graph = {"version": 1, "schema": SCHEMA, "load": load_statements(SCHEMA, with_props),
+    counts = {"nodes": sum(len(rows) for rows in nodes.values()),
+              "relationships": sum(len(rows) for rows in rels.values())}
+    graph = {"version": 1, "schema": SCHEMA, "counts": counts, "load": load_statements(SCHEMA, with_props),
              "nodes": nodes, "rels": rels}
 
     def line(geometry):
@@ -320,7 +356,7 @@ def write_store(graph: dict, store: Path = STORE, inspect=None):
     """Load graph into a scratch file in a temp dir, run inspect(con) on it, then compact it to store.
 
     The scratch file never lives beside the store, so the agent's work copy
-    (store/first-call.work.rl, made by `make agent`, holding saved Runs) is never touched.
+    (store/first-call.work.rl, made by `make agent`) is never touched.
     """
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "build.rl"

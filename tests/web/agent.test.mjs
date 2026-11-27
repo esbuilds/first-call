@@ -2,8 +2,8 @@ import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { openDb } from "../../web/db.js";
-import { callList, toFixedEven } from "../../web/calllist.js";
-import { ask, runTool, buildSystem } from "../../web/agent/tools.js";
+import { callList, callListOne, toFixedEven } from "../../web/calllist.js";
+import { ask, runTool, buildSystem, checkClaims, claimStart, MODELS } from "../../web/agent/tools.js";
 
 const ASHEBORO = "NC0026123001";
 const KEY = "sk-ant-test-0123456789-SECRET";
@@ -58,6 +58,10 @@ test("system prompt keeps prompt.md's rules and drops the raw-Cypher parts", () 
   assert.ok(!s.includes("read_cypher`, passing"), "no MCP tool instructions");
   assert.ok(!s.includes("write_cypher"), "this surface writes no Run nodes");
   assert.ok(!s.includes("—"));
+  // The headline numbers are computed from query results, never recited in the prompt.
+  for (const n of ["1,322,885", "1,069,372", "2,319,049", "47 systems", "114 systems"]) {
+    assert.ok(!s.includes(n), `the prompt must not recite ${n}`);
+  }
 });
 
 test("test_tool_dispatch: tool_use runs runTool, 77 systems go back, second request carries the assistant content", async () => {
@@ -91,7 +95,7 @@ test("test_tool_dispatch: tool_use runs runTool, 77 systems go back, second requ
   assert.equal(result.rows[0].breadcrumb.length > 0, true);
 
   assert.equal(out.run.source, "page");
-  assert.ok(out.run.query.includes("call_list_river"));
+  assert.equal(out.run.query, "call_list_one, seg_names");
 });
 
 test("request shape: headers, model settings, tools", async () => {
@@ -111,7 +115,7 @@ test("request shape: headers, model settings, tools", async () => {
   assert.equal("thinking" in body, false);
   assert.equal("stream" in body, false);
   assert.deepEqual(body.tool_choice, { type: "auto" });
-  assert.deepEqual(body.tools.map((t) => t.name), ["find_start", "downstream_call_list", "explain_path"]);
+  assert.deepEqual(body.tools.map((t) => t.name), ["find_start", "downstream_call_list", "explain_path", "upstream_outfalls", "what_if_intake_closed"]);
   for (const t of body.tools) {
     assert.equal(t.strict, true);
     assert.equal(t.input_schema.additionalProperties, false);
@@ -119,6 +123,11 @@ test("request shape: headers, model settings, tools", async () => {
   }
   assert.ok(init.signal, "AbortController signal");
   assert.ok(!url.includes(KEY));
+  // With no model given, ask uses the first of MODELS, which is also the panel's first option.
+  const d = mockFetch(msg([text("ok")]));
+  await ask("hi", { apiKey: KEY, fetchImpl: d, db, prompt: promptMd });
+  assert.equal(d.calls[0].body.model, "claude-sonnet-5-5");
+  assert.equal(MODELS[0], "claude-sonnet-5-5");
 });
 
 test("tool errors come back as is_error results, and unknown tools too", async () => {
@@ -316,4 +325,164 @@ test("downstream from a point snaps to the nearest stream; bad or mixed starts a
   await assert.rejects(runTool(db, "downstream_call_list", { from: "utility", start_id: ASHEBORO }), /exactly one start/);
   await assert.rejects(runTool(db, "downstream_call_list", { from: "outfall", start_id: ASHEBORO, lat: 1, lon: 2 }), /exactly one start/);
   await assert.rejects(runTool(db, "downstream_call_list", { from: "utility", utility_pwsid: "NC0392010" }), /no intake on the Cape Fear/);
+});
+
+test("downstream_call_list for an outfall runs call_list_one and matches the stitched walk row for row", async () => {
+  for (const [include_emergency, systems, people] of [[false, 77, 1_322_885], [true, 114, 2_319_049]]) {
+    const r = await runTool(db, "downstream_call_list", { from: "outfall", start_id: ASHEBORO, include_emergency });
+    assert.deepEqual(r.queries, ["call_list_one", "seg_names"]);
+    const cl = await callList(db, ASHEBORO, { includeEmergency: include_emergency });
+    assert.deepEqual([r.systems, r.people], [systems, people]);
+    assert.deepEqual([r.systems, r.people, r.systems_conservative, r.people_conservative],
+      [cl.systems, cl.people, cl.systemsConservative, cl.peopleConservative]);
+    const nameOf = new Map(cl.rows.map((x) => [x.pwsid, x.name]));
+    assert.deepEqual(
+      r.rows.map((x) => [x.pwsid, x.name, x.kind, x.via_name, x.sales_deep, x.river_km, x.people]),
+      cl.rows.map((x) => [x.pwsid, x.name, x.kind, x.via ? nameOf.get(x.via) : null, x.salesDeep, Number(toFixedEven(x.riverKm, 1)), x.people]),
+    );
+    assert.deepEqual(Object.keys(r.rows[0]), ["pwsid", "name", "kind", "via_name", "sales_deep", "river_km", "clock_text", "people", "breadcrumb"]);
+    for (const x of r.rows) {
+      assert.ok(x.clock_text.length > 0, x.pwsid);
+      assert.ok(x.breadcrumb.endsWith(x.kind === "intake" ? `${x.name} intake` : `sold to ${x.name}`), x.breadcrumb);
+    }
+  }
+});
+
+test("downstream_call_list for a point runs call_list_one_seg and matches the stitched pin walk", async () => {
+  const rivers = JSON.parse(read("web/data/rivers.geojson"));
+  const withRivers = Object.assign(Object.create(db), { rivers });
+  const r = await runTool(withRivers, "downstream_call_list", { from: "point", lat: 35.4091610379223, lon: -78.8189346163579 });
+  assert.deepEqual(r.queries, ["call_list_one_seg", "seg_names"]);
+  const { riverSegments } = await import("../../web/calllist.js");
+  const { buildSegIndex, snapPin } = await import("../../web/snap.js");
+  const hit = snapPin(35.4091610379223, -78.8189346163579, buildSegIndex(rivers));
+  const cl = await callList(db, { seg: hit.segId, comid: hit.comid }, { rivers: riverSegments(rivers) });
+  assert.deepEqual([r.systems, r.people, r.systems_conservative, r.people_conservative],
+    [cl.systems, cl.people, cl.systemsConservative, cl.peopleConservative]);
+  assert.deepEqual(r.rows.map((x) => [x.pwsid, x.river_km, x.people]), cl.rows.map((x) => [x.pwsid, Number(toFixedEven(x.riverKm, 1)), x.people]));
+});
+
+const SANFORD = "NC0353010";
+const SANFORD_STRANDED = ["NC0319025", "NC0353015", "NC0353101", "NC4019010"]; // K9 and the raw-CSV hand check
+const closedFlags = async () => (await db.query("MATCH (i:Intake) WHERE i.closed = true RETURN count(i) AS n")).rows[0].n;
+
+test("explain_path runs reach_check_row, the statement the call list's rows prove", async () => {
+  const r = await runTool(db, "explain_path", { utility_pwsid: SANFORD, start_id: ASHEBORO });
+  assert.deepEqual(r.queries, ["reach_check_row", "seg_names", "utility_by_pwsid"]);
+});
+
+test("what_if_intake_closed: the four direct buyers, read-only, and no closed flag reaches the tab", async () => {
+  const r = await runTool(db, "what_if_intake_closed", { utility_pwsid: SANFORD });
+  assert.ok(r.queries.includes("stranded_buyers"));
+  assert.equal(r.systems, 4);
+  assert.deepEqual(r.buyers.map((b) => b.pwsid).sort(), [...SANFORD_STRANDED].sort());
+  assert.ok(r.buyers.every((b) => b.depth === 1 && b.sellers.includes(SANFORD)));
+  assert.equal(r.people, 1187 + 1783 + 4516 + 1540);
+  assert.equal(await closedFlags(), 0, "the agent's what-if wrote a flag");
+  await assert.rejects(runTool(db, "what_if_intake_closed", { utility_pwsid: "NC0392010" }), /no intake/);
+  await assert.rejects(runTool(db, "what_if_intake_closed", { utility_pwsid: "NC0353015" }), /no intake/, "a buyer with no intake of its own closes nothing");
+});
+
+test("the page's close and undo: the SET and the read run in the tab, and undo puts the flag back", async () => {
+  try {
+    await db.query(db.queries.set_intake_closed, { pwsid: SANFORD, closed: true });
+    assert.equal((await db.query(db.queries.stranded_buyers, { closed: [], use_flags: true })).rows.length, 4);
+  } finally {
+    await db.query(db.queries.set_intake_closed, { pwsid: SANFORD, closed: false });
+  }
+  assert.equal((await db.query(db.queries.stranded_buyers, { closed: [], use_flags: true })).rows.length, 0);
+  assert.equal(await closedFlags(), 0);
+});
+
+test("the page's agent prompt carries the what-if section and no write template", () => {
+  const sys = buildSystem(promptMd);
+  assert.ok(sys.includes("## What if an intake closed"), "the what-if section is missing from the page prompt");
+  assert.ok(sys.includes("no other permanent seller in SDWIS"), "the what-if wording rule is missing");
+  assert.ok(!/\bSET i\.closed/.test(sys) && !sys.includes(db.queries.set_intake_closed), "the page prompt carries the write");
+  assert.ok(!/no water\b/i.test(promptMd.slice(promptMd.indexOf("## What if an intake closed"))), "the what-if section says no water");
+});
+
+test("upstream_outfalls: Oak Island's permitted outfalls upstream, and Raleigh's source outside this graph", async () => {
+  const r = await runTool(db, "upstream_outfalls", { utility_pwsid: "NC0410020" });
+  assert.deepEqual(r.queries, ["utility_by_pwsid", "upstream_of"]);
+  assert.equal(r.outfalls, 609);
+  assert.equal(r.major, 46);
+  assert.equal(r.nearest[0].id, "NC0032913001");
+  assert.equal(r.nearest[0].river_km, 7.8);
+  assert.deepEqual(r.sources.map((s) => s.river_pwsid), ["NC0410045"]);
+  assert.equal(r.major_outfalls.length, 46);
+  const none = await runTool(db, "upstream_outfalls", { utility_pwsid: "NC0392010" });
+  assert.equal(none.outfalls, 0);
+  assert.match(none.message, /outside this basin's graph/);
+  await assert.rejects(runTool(db, "upstream_outfalls", { utility_pwsid: "NC9999999" }), /Unknown utility/);
+});
+
+test("the page's agent prompt carries the upstream section and its wording rule", () => {
+  const sys = buildSystem(promptMd);
+  assert.ok(sys.includes("## Upstream from a tap"));
+  assert.ok(sys.includes("permitted outfalls upstream"));
+  assert.ok(sys.includes("upstream_outfalls"));
+});
+
+// Path-checked answers (Card 3): every system an answer names is run through reach_check_row from the
+// answer's start. No model call; the text is never changed.
+const byPw = (chips) => Object.fromEntries(chips.map((c) => [c.pwsid ?? c.said, c]));
+
+test("checkClaims: Oak Island has a path at river km 357.7 via Brunswick County, Raleigh has none", async () => {
+  const chips = await checkClaims(db, ASHEBORO, "Oak Island (NC0410020) is on the list. Raleigh (NC0392010) is not.");
+  assert.equal(chips.length, 2);
+  const c = byPw(chips);
+  assert.equal(c.NC0410020.status, "path");
+  assert.equal(toFixedEven(c.NC0410020.riverKm, 1), "357.7");
+  assert.equal(c.NC0410020.riverPwsid, "NC0410045");
+  assert.equal(c.NC0410020.riverName, "BRUNSWICK COUNTY WATER SYSTEM");
+  assert.deepEqual(c.NC0410020.run.params, { start_id: ASHEBORO, pwsid: "NC0410020", include_emergency: false });
+  assert.equal(c.NC0410020.run.name, "reach_check_row");
+  assert.equal(c.NC0392010.status, "no path");
+  assert.equal(c.NC0392010.run.rows, 0);
+});
+
+test("checkClaims: names without a PWSID resolve when exactly one system matches, and repeats of one system make one chip", async () => {
+  const raleigh = await checkClaims(db, ASHEBORO, "Raleigh: No path. The walk never reaches RALEIGH, CITY OF.");
+  assert.deepEqual(raleigh.map((c) => [c.pwsid, c.status]), [["NC0392010", "no path"]]);
+  const oak = await checkClaims(db, ASHEBORO, "OAK ISLAND, TOWN OF: Hasketts Creek, Deep River, Cape Fear River, BRUNSWICK COUNTY WATER SYSTEM intake, sold to OAK ISLAND, TOWN OF");
+  assert.deepEqual(oak.map((c) => [c.pwsid, c.status]).sort(), [["NC0410020", "path"], ["NC0410045", "path"]], "streams are not systems");
+});
+
+test("checkClaims: an unknown name and a name several systems share are 'not checked'; the start's own name is no claim", async () => {
+  const unknown = await checkClaims(db, ASHEBORO, "Call the Springfield Water Department first.");
+  assert.deepEqual(unknown.map((c) => [c.said, c.status, c.why]), [["Springfield Water Department", "not checked", "no system by that name in this graph"]]);
+  const several = await checkClaims(db, ASHEBORO, "Fayetteville is on it.");
+  assert.deepEqual(several.map((c) => [c.said, c.status, c.why]), [["Fayetteville", "not checked", "more than one system matches"]]);
+  const own = await checkClaims(db, ASHEBORO, "The City of Asheboro's plant at the Asheboro WWTP discharges; Sanford is first.");
+  assert.deepEqual(own.map((c) => [c.pwsid, c.status]), [["NC0353010", "path"]]);
+  assert.deepEqual(await checkClaims(db, ASHEBORO, "No system is named here."), []);
+  const notHere = await checkClaims(db, ASHEBORO, "NC9999999 is not in the store.");
+  assert.deepEqual(notHere.map((c) => [c.said, c.status, c.why]), [["NC9999999", "not checked", "not in this graph"]]);
+});
+
+test("checkClaims uses the question's include_emergency, and claimStart reads the start from the tool calls", async () => {
+  const plain = new Set((await callListOne(db, ASHEBORO)).rows.map((r) => r.pwsid));
+  const only = (await callListOne(db, ASHEBORO, { includeEmergency: true })).rows.find((r) => !plain.has(r.pwsid)).pwsid;
+  assert.equal((await checkClaims(db, ASHEBORO, `${only} is on it.`))[0].status, "no path");
+  assert.equal((await checkClaims(db, ASHEBORO, `${only} is on it.`, { includeEmergency: true }))[0].status, "path");
+  assert.deepEqual(claimStart([
+    { tool: "find_start", input: { text: "Asheboro" } },
+    { tool: "downstream_call_list", input: { from: "outfall", start_id: ASHEBORO, include_emergency: true } },
+    { tool: "explain_path", input: { utility_pwsid: "NC0392010", start_id: ASHEBORO } },
+  ]), { startId: ASHEBORO, includeEmergency: true });
+  assert.deepEqual(claimStart([{ tool: "explain_path", input: { utility_pwsid: "NC0392010", start_id: ASHEBORO } }]), { startId: ASHEBORO, includeEmergency: false });
+  assert.equal(claimStart([{ tool: "downstream_call_list", input: { from: "point", lat: 35.4, lon: -78.8 } }]), null, "reach_check_row needs an outfall");
+});
+
+test("checkClaims makes no model call and leaves the text alone", async () => {
+  const text = "Oak Island (NC0410020) is on the list.";
+  const saved = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error("no network"); };
+  try {
+    await checkClaims(db, ASHEBORO, text);
+  } finally {
+    globalThis.fetch = saved;
+  }
+  assert.equal(text, "Oak Island (NC0410020) is on the list.");
 });

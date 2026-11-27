@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { openDb } from "../../web/db.js";
-import { callList, reachCheck, radiusContrast, toFixedEven, riverSegments, pinOffset, EMPTY_MESSAGE, MISSING_KM_WARN } from "../../web/calllist.js";
+import { clockAt, callList, callListOne, callListMany, STORM_MAX, findUtility, reachCheck, upstreamOf, upstreamCount, sweepRow, sweepAll, radiusContrast, toFixedEven, riverSegments, pinOffset, EMPTY_MESSAGE, MISSING_KM_WARN } from "../../web/calllist.js";
 
 const ASHEBORO = "NC0026123001";
 const RALEIGH = "NC0392010";
@@ -252,4 +252,272 @@ test("parity with Python call_list: Asheboro, a tidal start, Asheboro with emerg
   assert.deepStrictEqual(await reachCheck(db, ASHEBORO, asheboro.rows.find((r) => r.salesDeep === 3).pwsid), pyReach);
   assert.equal(pyNo, null);
   assert.deepStrictEqual(await radiusContrast(db, ASHEBORO), pyRadius);
+});
+
+// call_list_one (the one statement) against the stitched walk, in relate-wasm.
+async function assertOneMatches(start, includeEmergency) {
+  const ref = await callList(db, start, { includeEmergency });
+  const { rows } = await db.query(db.queries.call_list_one, { start_id: start, include_emergency: includeEmergency, max_sales: 3 });
+  assert.deepEqual(rows.map((r) => r.pwsid), ref.rows.map((r) => r.pwsid), `pwsids for ${start}`);
+  rows.forEach((r, i) => {
+    const want = ref.rows[i];
+    assert.deepEqual([r.kind, r.via, r.sales_deep, r.river_km, r.path],
+      [want.kind, want.via, want.salesDeep, want.riverKm, want.path], `${r.pwsid} in ${start}`);
+  });
+  assert.equal(rows.length, ref.systems);
+  assert.equal(rows.reduce((n, r) => n + (r.people ?? 0), 0), ref.people);
+  const cons = rows.filter((r) => r.conservative);
+  assert.equal(cons.length, ref.systemsConservative);
+  assert.equal(cons.reduce((n, r) => n + (r.people ?? 0), 0), ref.peopleConservative);
+}
+
+test("call_list_one matches callList: Asheboro with and without emergency links, and South Durham", async () => {
+  await assertOneMatches(ASHEBORO, false);
+  await assertOneMatches(ASHEBORO, true);
+  await assertOneMatches(SOUTH_DURHAM, false);
+  const { rows } = await db.query(db.queries.call_list_one, { start_id: ASHEBORO, include_emergency: false, max_sales: 3 });
+  assert.equal(rows.length, 77);
+});
+
+// #sales-mode: one statement, $max_sales caps the BUYS_FROM hops. River only is 0; the full list is 3.
+test("sales mode: Asheboro is 10 systems river only, 77 with water sales, and each cap adds hop by hop", async () => {
+  const counts = {};
+  for (const maxSales of [0, 1, 2, 3]) {
+    const cl = await callListOne(db, ASHEBORO, { maxSales });
+    assert.equal(new Set(cl.rows.map((r) => r.pwsid)).size, cl.systems, `max_sales ${maxSales}: a pwsid twice`);
+    assert.ok(cl.rows.every((r) => r.salesDeep <= maxSales), `max_sales ${maxSales}: a row deeper than the cap`);
+    counts[maxSales] = [cl.systems, cl.people];
+  }
+  assert.deepEqual(counts, { 0: [10, 806849], 1: [50, 1216155], 2: [75, 1322339], 3: [77, 1322885] });
+  const full = await callListOne(db, ASHEBORO);
+  assert.equal(full.systems, 77, "the default is the full list");
+  const river = await callListOne(db, ASHEBORO, { maxSales: 0 });
+  assert.deepEqual(river.rows.map((r) => r.pwsid), full.rows.filter((r) => r.kind === "intake").map((r) => r.pwsid),
+    "river only is the full list's river rows, in the same order");
+});
+
+// #proof shows the "// pattern:" first line of the statement that ran. As a comment it changes nothing in relate-wasm.
+test("the pattern comment changes no row in relate-wasm, and PROFILE and the Edit guard's EXPLAIN accept it", async () => {
+  const params = { start_id: ASHEBORO, include_emergency: false, max_sales: 3 };
+  const q = db.queries.call_list_one;
+  assert.ok(q.startsWith("// pattern: (:Outfall)-[:DISCHARGES_TO]->"), "call_list_one's first line is its pattern");
+  const bare = q.split("\n").slice(1).join("\n");
+  assert.deepEqual((await db.query(q, params)).rows, (await db.query(bare, params)).rows);
+  assert.equal((await db.query(q, params, { profile: true })).rows.length, 77);
+  const edit = await db.editRun(q, params);
+  assert.ok(edit.ok, edit.error);
+  assert.equal(edit.rows.length, 77);
+  const many = { ids: [ASHEBORO, "NC0047384001"], include_emergency: false, max_sales: 3 };
+  assert.deepEqual((await db.query(db.queries.call_list_many, many)).rows,
+    (await db.query(db.queries.call_list_many.split("\n").slice(1).join("\n"), many)).rows);
+  assert.ok(db.queries.call_list_one_seg.startsWith("// pattern: (:Seg)-[:FLOWS_TO]->"));
+});
+
+test("call_list_one matches callList on every tidal outfall with intakes downstream", async () => {
+  const { rows: tidal } = await db.query("MATCH (o:Outfall)-[d:DISCHARGES_TO]->(:Seg) WHERE d.tidal RETURN o.id AS id ORDER BY id");
+  let checked = 0;
+  for (const { id } of tidal) {
+    if ((await callList(db, id)).rows.length) { await assertOneMatches(id, false); checked++; }
+  }
+  assert.ok(checked > 0, "no tidal outfall with downstream intakes");
+});
+
+// callListOne (the page's statement, plus phones) against callList, row for row, in every case the
+// parity test above covers: Asheboro with and without emergency links, a tidal start, a pin, the
+// reservoir warning, and the empty result. The phone fields are the only difference, by design.
+const withoutPhones = (cl) => ({ ...cl, rows: cl.rows.map(({ phone, phoneExt, ...r }) => r) });
+test("callListOne matches callList in full: Asheboro, emergency, a tidal start, pins, a reservoir warning, the empty one", async () => {
+  const { rows: tidalStarts } = await db.query(
+    "MATCH (o:Outfall)-[d:DISCHARGES_TO]->(:Seg) WHERE d.tidal RETURN o.id AS id ORDER BY id");
+  let tidal = null;
+  for (const { id } of tidalStarts) {
+    if ((await callList(db, id)).rows.length) { tidal = id; break; }
+  }
+  const cases = [
+    { start: ASHEBORO },
+    { start: ASHEBORO, emergency: true },
+    { start: tidal },
+    { start: DEEP_RIVER_PIN },
+    { start: { seg: "s8869838", comid: 8869838 } }, // mid segment
+    { start: SOUTH_DURHAM },
+    { start: "NC0066711001" }, // Wilmington Terminal: below every intake
+  ];
+  for (const c of cases) {
+    const ref = await callList(db, c.start, { includeEmergency: !!c.emergency, rivers });
+    const got = await callListOne(db, c.start, { includeEmergency: !!c.emergency, rivers });
+    assert.deepStrictEqual(withoutPhones(got), ref, `callListOne differs from callList for ${JSON.stringify(c)}`);
+  }
+});
+
+test("callListOne rows carry the SDWIS phone: 77 for Asheboro, most with a number, all in the (919) 777-1800 form", async () => {
+  const cl = await callListOne(db, ASHEBORO);
+  assert.equal(cl.rows.length, 77);
+  const numbers = cl.rows.filter((r) => r.phone);
+  assert.ok(numbers.length >= 70, `only ${numbers.length} of 77 have a number`);
+  for (const r of numbers) assert.match(r.phone, /^\(\d{3}\) \d{3}-\d{4}$/);
+  assert.ok(cl.rows.every((r) => r.phoneExt === null || typeof r.phoneExt === "string"));
+});
+
+test("findUtility: Raleigh resolves to City of Raleigh, and Raleigh has no path from Asheboro", async () => {
+  const hit = await findUtility(db, "Raleigh");
+  assert.equal(hit?.pwsid, RALEIGH);
+  assert.equal(await reachCheck(db, ASHEBORO, hit.pwsid, false, "reach_check_row"), null);
+  assert.equal(await findUtility(db, "zzqxvwk"), null);
+});
+
+test("reach_check_row proves every Asheboro row: its path is the row's path, emergency on and off", async () => {
+  for (const includeEmergency of [false, true]) {
+    const cl = await callListOne(db, ASHEBORO, { includeEmergency });
+    for (const r of cl.rows) {
+      const hit = await reachCheck(db, ASHEBORO, r.pwsid, includeEmergency, "reach_check_row");
+      assert.ok(hit, `no path for ${r.pwsid}`);
+      assert.deepStrictEqual(hit.path, r.path, r.pwsid);
+    }
+  }
+});
+
+test("a closed intake in the tab changes no call-list number, and reachCheck defaults to reach_check_row", async () => {
+  const SANFORD = "NC0353010";
+  const before = await callListOne(db, ASHEBORO);
+  try {
+    await db.query(db.queries.set_intake_closed, { pwsid: SANFORD, closed: true });
+    const after = await callListOne(db, ASHEBORO);
+    assert.deepStrictEqual([after.systems, after.people, after.systemsConservative, after.peopleConservative],
+      [before.systems, before.people, before.systemsConservative, before.peopleConservative]);
+    assert.deepStrictEqual(after.rows.map((r) => r.pwsid), before.rows.map((r) => r.pwsid));
+  } finally {
+    await db.query(db.queries.set_intake_closed, { pwsid: SANFORD, closed: false });
+  }
+  const calls = [];
+  const spy = { queries: db.queries, query: (c, p) => { calls.push(c); return db.query(c, p); } };
+  await reachCheck(spy, ASHEBORO, "NC0353015"); // Broadway, a direct buyer of Sanford
+  assert.ok(calls.includes(db.queries.reach_check_row), "reachCheck's default is not reach_check_row");
+  assert.equal(db.queries.reach_check, undefined, "the retired reach_check template is still shipped");
+});
+
+// Upstream from a tap (Card 1). The Python suite proves the symmetry with call_list_one over every outfall.
+const OAK_ISLAND = "NC0410020";
+test("upstreamOf: Oak Island has 609 permitted outfalls upstream, 46 major, nearest 7.8 km above Brunswick County's intake", async () => {
+  const t0 = Date.now();
+  const rows = await upstreamOf(db, OAK_ISLAND);
+  console.log(`# upstream_of Oak Island ${Date.now() - t0} ms`);
+  assert.equal(rows.length, 609);
+  assert.equal(rows.filter((r) => r.major).length, 46);
+  assert.ok(rows.some((r) => r.id === ASHEBORO), "Asheboro's outfall is upstream of Oak Island");
+  assert.equal(rows[0].id, "NC0032913001");
+  assert.equal(rows[0].river_pwsid, "NC0410045");
+  assert.equal(toFixedEven(rows[0].river_km, 1), "7.8");
+  // The km to Oak Island on Asheboro's own call list is the km upstream_of gives Asheboro.
+  const ash = rows.find((r) => r.id === ASHEBORO);
+  const oak = asheboro.rows.find((r) => r.pwsid === OAK_ISLAND);
+  assert.ok(Math.abs(ash.river_km - oak.riverKm) < 1e-9);
+});
+
+test("upstreamOf: Raleigh's source is outside this graph, so no rows", async () => {
+  assert.deepEqual(await upstreamOf(db, RALEIGH), []);
+});
+
+test("upstreamCount: Oak Island 609 outfalls, 46 major, in one statement with no paths", async () => {
+  const t0 = Date.now();
+  const c = await upstreamCount(db, OAK_ISLAND);
+  console.log(`# upstream_count Oak Island ${Date.now() - t0} ms`);
+  assert.deepEqual(c, { outfalls: 609, major: 46 });
+  assert.deepEqual(await upstreamCount(db, RALEIGH), { outfalls: 0, major: 0 });
+  assert.ok(db.queries.upstream_count.includes("ANY SHORTEST") && !db.queries.upstream_count.includes("p ="));
+});
+
+// Basin sweep (Card 2): the page's "Run it in this tab" loops sweepRow over outfall_picker and compares
+// with web/data/sweep.json. Here: the swept ids, and the rows for a sample that covers each case.
+test("sweepRow in relate-wasm matches web/data/sweep.json, and the file sweeps every outfall_picker id", async () => {
+  const sweep = JSON.parse(read("web/data/sweep.json"));
+  const want = new Map(sweep.outfalls.map((r) => [r.id, r]));
+  const picker = (await db.query(db.queries.outfall_picker)).rows.map((r) => r.id).sort();
+  assert.deepEqual([...want.keys()], picker);
+  // Asheboro, the one intake-but-no-buyer outfall, one below every intake, one of the 600k+ group.
+  const top = sweep.outfalls.find((r) => r.buyer_people >= 750_000).id;
+  for (const id of [ASHEBORO, "NC0043796001", WILMINGTON_TERMINAL, top]) {
+    assert.deepEqual(await sweepRow(db, id), want.get(id), id);
+  }
+  assert.deepEqual(want.get(ASHEBORO), { id: ASHEBORO, river: 10, river_people: 806_849, buyers: 67, buyer_people: 516_036 });
+});
+
+// sweep_all: the page's "Run it in this tab" is one statement now. It equals sweep.json on every outfall
+// (an outfall with no row reaches nothing and counts as zero), and it is the sweep the loop above counts.
+test("sweepAll in relate-wasm: one statement that equals web/data/sweep.json for all 759 outfalls", async () => {
+  const sweep = JSON.parse(read("web/data/sweep.json"));
+  const want = new Map(sweep.outfalls.map((r) => [r.id, r]));
+  const t0 = Date.now();
+  const rows = await sweepAll(db);
+  console.log(`# sweep_all ${Date.now() - t0} ms, ${rows.length} rows`);
+  const got = new Map(rows.map((r) => [r.id, r]));
+  assert.equal(got.size, rows.length);
+  const zero = { river: 0, river_people: 0, buyers: 0, buyer_people: 0 };
+  for (const [id, w] of want) assert.deepEqual(got.get(id) ?? { id, ...zero }, w, id);
+  assert.equal(rows.length, 610);
+  assert.deepEqual(got.get(ASHEBORO), want.get(ASHEBORO));
+  assert.ok(db.queries.sweep_all.startsWith("MATCH (i:Intake)") && db.queries.sweep_all.includes("ANY SHORTEST"));
+});
+
+// Storm mode (Card 5): callListMany runs call_list_many from many outfalls at once.
+test("callListMany with one source is callListOne row for row: Asheboro 77 / 1,322,885", async () => {
+  const one = await callListOne(db, ASHEBORO), many = await callListMany(db, [ASHEBORO]);
+  assert.equal(many.systems, 77);
+  assert.equal(many.people, 1_322_885);
+  assert.deepEqual([many.systemsConservative, many.peopleConservative], [47, 1_069_372]);
+  assert.deepEqual(many.rows.map(({ source, sources, ...r }) => r), one.rows);
+  assert.ok(many.rows.every((r) => r.source === ASHEBORO && r.sources === 1));
+});
+
+test("callListMany keeps each river system's nearest source: two sources, each km the smaller of the two runs", async () => {
+  const a = byPwsid(await callListOne(db, ASHEBORO)), b = byPwsid(await callListOne(db, SOUTH_DURHAM));
+  const many = await callListMany(db, [ASHEBORO, SOUTH_DURHAM]);
+  for (const r of many.rows.filter((x) => x.kind === "intake")) {
+    const km = [a[r.pwsid], b[r.pwsid]].filter((x) => x?.kind === "intake").map((x) => x.riverKm);
+    assert.ok(Math.abs(r.riverKm - Math.min(...km)) < 1e-9, r.pwsid);
+    assert.equal(r.sources, km.length, r.pwsid);
+  }
+});
+
+test("storm mode over every major outfall: 63 sources, Sanford first at 7.8 km, reached by 24; the cap is enforced", async () => {
+  const majors = (await db.query(db.queries.outfall_picker)).rows.filter((o) => o.major).map((o) => o.id);
+  assert.equal(majors.length, 63);
+  assert.ok(majors.length <= STORM_MAX);
+  const t0 = Date.now();
+  const cl = await callListMany(db, majors);
+  console.log(`# call_list_many, 63 major outfalls: ${Date.now() - t0} ms`);
+  const first = cl.rows[0];
+  assert.deepEqual([first.pwsid, toFixedEven(first.riverKm, 1), first.sources], ["NC0353010", "7.8", 24]);
+  await assert.rejects(callListMany(db, []), /1 to/);
+  await assert.rejects(callListMany(db, Array.from({ length: STORM_MAX + 1 }, (_, i) => `X${i}`)), /1 to/);
+});
+
+test("the README's storm link, ?start=box:35.5,-80.3,36.4,-78.8: 29 sources, 86 systems, 1,793,911 people, Sanford first, reached by 23", async () => {
+  const [[s, w], [n, e]] = [[35.5, -80.3], [36.4, -78.8]];
+  const ids = (await db.query(db.queries.outfall_picker)).rows
+    .filter((o) => o.major && o.lat >= s && o.lat <= n && o.lon >= w && o.lon <= e).map((o) => o.id).sort(); // as startStorm picks them
+  assert.equal(ids.length, 29);
+  const cl = await callListMany(db, ids);
+  assert.deepEqual([cl.systems, cl.people], [86, 1_793_911]);
+  assert.deepEqual([cl.rows[0].pwsid, toFixedEven(cl.rows[0].riverKm, 1), cl.rows[0].sources, cl.rows[0].source], ["NC0353010", "7.8", 23, "NC0003433008"]);
+});
+
+test("clockAt: Asheboro at the flows from July 10, 2026 puts Sanford at 285 h (mean 110); a pin works too", async () => {
+  const at = await clockAt(db, "NC0026123001", "2026-07-10");
+  const sanford = at.get("NC0353010");
+  assert.ok(Math.abs(sanford.hours - 109.94) < 0.01, `mean ${sanford.hours}`);
+  assert.ok(Math.abs(sanford.hoursAt - 284.5) < 0.5, `at ${sanford.hoursAt}`);
+  assert.deepEqual(sanford.gauges, ["Deep River at Ramseur", "Deep River at Moncure", "Cape Fear River at Lillington"]);
+  const held = await clockAt(db, "NC0026123001", "2026-11-24");
+  assert.ok(held.get("NC0353010").hoursAt > 200 && held.get("NC0353010").hoursAt < sanford.hoursAt);
+  const pin = await clockAt(db, DEEP_RIVER_PIN, "2026-07-10", { rivers });
+  assert.ok(pin.size > 0 && [...pin.values()].every((r) => r.hoursAt == null || r.hoursAt >= r.hours));
+});
+
+test("clockAt: the Greensboro diesel pin at November 24's flow puts Pittsboro at 7.4 days (3.4 at mean flow), the video's numbers", async () => {
+  const { snapPin, buildSegIndex } = await import("../../web/snap.js");
+  const hit = snapPin(36.08587, -79.79704, buildSegIndex(JSON.parse(read("web/data/rivers.geojson"))));
+  const at = (await clockAt(db, { seg: hit.segId, comid: hit.comid }, "2026-11-24", { rivers })).get("NC0319015");
+  assert.equal(toFixedEven(at.hours / 24, 1), "3.4");
+  assert.equal(toFixedEven(at.hoursAt / 24, 1), "7.4");
+  assert.deepEqual(at.gauges, ["Haw River at Haw River", "Haw River near Bynum"]);
 });

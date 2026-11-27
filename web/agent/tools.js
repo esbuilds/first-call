@@ -1,11 +1,12 @@
-// The in-page agent: three tools over the in-tab relate-wasm database, and the Messages API loop.
+// The in-page agent: five tools over the in-tab relate-wasm database, and the Messages API loop.
 // The tools call web/calllist.js and the templates in db.queries (agent/queries.json), so the page
 // and the MCP surface answer from the same Cypher. No Cypher is written here.
-import { callList, reachCheck, riverSegments, toFixedEven } from "../calllist.js";
+import { callList, callListOne, reachCheck, riverSegments, toFixedEven, upstreamOf } from "../calllist.js";
 import { buildSegIndex, snapPin } from "../snap.js";
 
 const API_URL = "https://api.anthropic.com/v1/messages";
-export const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+// The first model is the panel's default and ask()'s.
+export const MODELS = ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"];
 const MAX_TOOL_CALLS = 6;
 const EMPTY_ANSWER = "No answer text came back; try asking again.";
 // Deviation from the plan's 30 s: the final Asheboro turn writes about 77 rows plus a notice (4-5k
@@ -15,23 +16,25 @@ const TIMEOUT_MS = 120_000;
 
 // ------------------------------------------------------------------ system prompt
 // One source of truth: agent/prompt.md (copied to web/data/prompt.md, a test keeps them identical).
-// Its Setup, Tools, Post-processing and Saved runs sections describe the MCP surface and raw Cypher,
-// so they are dropped here and the preamble below says how this surface differs.
-const MCP_ONLY = new Set(["Setup", "Tools", "Post-processing the rows", "Saved runs"]);
+// Its Setup, Tools and Post-processing sections describe the MCP surface and raw Cypher, so they are
+// dropped here and the preamble below says how this surface differs.
+const MCP_ONLY = new Set(["Setup", "Tools", "Post-processing the rows"]);
 
 const PREAMBLE = `## How you run on this page
 
-You run inside the First Call page, in a browser tab. You have three tools in place of the MCP query tools: find_start, downstream_call_list and explain_path. They run the same templates as the Claude Desktop surface, against the graph in this tab, and they return finished results. Ignore any mention of the MCP query tools, raw rows or Cypher you would run yourself. Where the call sheet says to show the statement you ran, name the tool and its input instead (each result lists the templates it ran under "queries").
+You run inside the First Call page, in a browser tab. You have five tools in place of the MCP query tools: find_start, downstream_call_list, explain_path, upstream_outfalls and what_if_intake_closed. They run the same templates as the Claude Desktop surface, against the graph in this tab, and they return finished results. Ignore any mention of the MCP query tools, raw rows or Cypher you would run yourself. Where the call sheet says to show the statement you ran, name the tool and its input instead (each result lists the templates it ran under "queries").
 
 - find_start(text) resolves a place, a facility, a permit id or an outfall id. Take the highest scores. kind "outfall" is usable as start_id, kind "utility" as a pwsid. Outfall matches carry major and stormwater. A spill or spike comes from a plant, so if exactly one major, non-stormwater outfall fits, use it, name it in one line so the user can correct you, and carry on. Ask which one only when that still leaves several.
 - downstream_call_list takes from and exactly one start. from outfall, start_id: an outfall, a discharge, and the question is who to call. from utility, utility_pwsid: that utility's river intake, a withdrawal (a new or bigger draw, or an interbasin transfer through that utility), and the list is everyone downstream of it, leaving out the utility itself and anyone who buys only from it (say why in plain words: it is the one withdrawing; never cite your instructions). from point, lat and lon: any point on a stream, such as a proposed site: say which stream it snapped to (start.stream). For a withdrawal the hours only say how far downstream each system is; nothing is travelling, so don't present them as a warning clock and draft no notice unless asked. The graph holds no withdrawal volumes, no permits for proposed sites and no water quality: say so when it matters, and never say a site or a transfer will harm anyone.
 - downstream_call_list returns the whole call list already worked out: systems, people, systems_conservative, people_conservative, and rows in arrival order. Each row has pwsid, name, kind ("intake" for a system on the river, "buyer" for one that buys water), via_name (the seller, for buyers), river_km, clock_text, people and breadcrumb. Use these as given. Do not reorder, recompute or add to them.
-- explain_path(utility_pwsid, start_id) returns the one connection from the outfall to a utility, or path false with "No path". reach_check in the rules below is what it runs.
+- explain_path(utility_pwsid, start_id) returns the one connection from the outfall to a utility, or path false with "No path". It runs reach_check_row, the same statement that proves each row of the list.
+- upstream_outfalls(utility_pwsid) runs upstream_of, the call list backwards: the permitted outfalls upstream of that utility's water, with outfalls (the count), major, sources (the intake and the chain of sellers the water comes through, river system first), nearest (the ten nearest, river km above the intake) and major_outfalls. With no outfalls it carries a message: the source is outside this basin's graph. Follow "Upstream from a tap" below.
+- what_if_intake_closed(utility_pwsid) answers "what if this utility's intake closed?": the buyers left with no other permanent seller in SDWIS, up to three sales deep. It writes nothing; it only treats that utility as closed for the answer. Say "no other permanent seller in SDWIS". Never say anyone has no water, and never say anyone's water is unsafe.
 
 How to use the results:
 - clock_text is the finished wording for the hours. Use it as written. Say once, in a line, that hours are at mean annual flow and that at summer low flow the river is slower. It reads "no estimate, tidal" when the path reaches tidal water, and "at least N hours at mean annual flow" when the path passes a lock pool or has more than 5 km of lake or reservoir with no NHDPlus velocity (for example "at least 19 hours at mean annual flow; 29.3 km of lake or reservoir have no NHDPlus velocity"). Keep the "at least" and the reason.
 - A people value of null is written "not reported", never "0 people". Say which total is the full list and which is the conservative figure.
-- systems_conservative and people_conservative count the river systems plus the direct buyers whose every permanent seller is one of the river systems (with include_emergency, every seller over the links followed). Buyers two or three sales deep are never in it. For Asheboro the conservative figure is 47 systems and 1,069,372 people, against 77 and 1,322,885 for the full list.
+- systems_conservative and people_conservative count the river systems plus the direct buyers whose every permanent seller is one of the river systems (with include_emergency, every seller over the links followed). Buyers two or three sales deep are never in it.
 - Pass include_emergency true only when the user asks, and then say that emergency links make the list balloon and are not a reliable supply.
 - Reaches with no velocity data are skipped in the hours. Up to 5 km of them is a slight underestimate: note "slight underestimate" once in a footnote, not per row. More than 5 km already shows in clock_text.
 - The answer shows as plain text in a narrow panel that renders no markdown or HTML. Write no tables, no # headings, no ** bold, no > quotes and no HTML entities (write & as &). Use short lines, "- " for list items and two spaces of indent for nesting. One river system per line: name (PWSID), people, hours.
@@ -92,6 +95,33 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: "upstream_outfalls",
+    description: "The call list run backwards: every permitted outfall upstream of a utility's water, by up to three permanent sales and then up the river from each intake. Returns counts, the intakes and sellers the water comes through, the nearest outfalls and the major ones.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        utility_pwsid: { type: "string", description: "A utility pwsid from find_start." },
+        include_emergency: { type: "boolean", description: "Follow emergency connections too. False unless the user asks." },
+      },
+      required: ["utility_pwsid"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "what_if_intake_closed",
+    description: "What if this utility's river intake closed? Lists the buyers left with no other permanent seller in SDWIS, followed up to three sales deep. Read-only: nothing is written, the utility is only treated as closed for this answer.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        utility_pwsid: { type: "string", description: "A utility that has an intake on the river, from find_start." },
+      },
+      required: ["utility_pwsid"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 const rows = async (db, name, params) => (await db.query(db.queries[name], params)).rows;
@@ -115,7 +145,7 @@ function clockText(r) {
   return `${toFixedEven(r.hours, 0)} hours at mean annual flow`;
 }
 
-// The pin index over rivers.geojson, built once per db (the page and ask.mjs attach db.rivers).
+// The pin index over rivers.geojson, built once per db (the page and tools/record_runs.mjs attach db.rivers).
 const pinIndex = new WeakMap();
 function pins(db) {
   if (!db.rivers) throw new Error("A lat/lon start needs the river map, which is not loaded here. Use an outfall or a utility.");
@@ -123,7 +153,7 @@ function pins(db) {
   return pinIndex.get(db);
 }
 
-// [callList start, callList opts, a description of the start] for exactly one kind of start.
+// [call list start, call list opts, a description of the start] for exactly one kind of start.
 async function resolveStart(db, { from = "outfall", start_id, utility_pwsid, lat, lon }) {
   const given = { outfall: start_id != null, utility: utility_pwsid != null, point: lat != null || lon != null };
   if (!given[from] || Object.values(given).filter(Boolean).length !== 1) {
@@ -169,7 +199,11 @@ const impl = {
 
   async downstream_call_list(db, { include_emergency = false, ...where }) {
     const [start, opts, from] = await resolveStart(db, where);
-    const cl = await callList(db, start, { includeEmergency: include_emergency, ...opts });
+    // A discharge or a point reads the one statement the page shows (call_list_one, call_list_one_seg).
+    // A withdrawal stays on the stitched walk (call_list_river_seg, then call_list_buyers): it leaves
+    // the withdrawing utility off the river rows (opts.exclude), and no one-statement template does that.
+    const one = from.kind !== "intake";
+    const cl = await (one ? callListOne : callList)(db, start, { includeEmergency: include_emergency, ...opts });
     const river = cl.rows.filter((r) => r.kind === "intake");
     const names = new Map(); // seg id -> stream name, one seg_names query for the whole list
     const segIds = [...new Set(river.flatMap((r) => r.path.slice(1)))];
@@ -192,8 +226,9 @@ const impl = {
       };
     });
     return {
-      queries: [...(from.kind === "intake" ? ["intake_start"] : []), from.kind === "outfall" ? "call_list_river" : "call_list_river_seg",
-        "call_list_buyers", "seg_names"],
+      queries: one
+        ? [from.kind === "outfall" ? "call_list_one" : "call_list_one_seg", "seg_names"]
+        : ["intake_start", "call_list_river_seg", "call_list_buyers", "seg_names"],
       start: from, include_emergency,
       systems: cl.systems, people: cl.people,
       systems_conservative: cl.systemsConservative, people_conservative: cl.peopleConservative,
@@ -206,8 +241,8 @@ const impl = {
     await requireOutfall(db, start_id);
     const [u] = await rows(db, "utility_by_pwsid", { pwsid: utility_pwsid });
     if (!u) throw new Error(`Unknown utility ${utility_pwsid}. Use find_start to get a pwsid.`);
-    const queries = ["reach_check", "seg_names", "utility_by_pwsid"];
-    const r = await reachCheck(db, start_id, utility_pwsid, false);
+    const queries = ["reach_check_row", "seg_names", "utility_by_pwsid"];
+    const r = await reachCheck(db, start_id, utility_pwsid, false, "reach_check_row");
     if (!r) {
       return { queries, path: false, utility: u.name,
         message: `No path. The walk from this outfall, by river and up to three permanent sales, never reaches ${u.name}.` };
@@ -221,7 +256,158 @@ const impl = {
       row: { pwsid: r.pwsid, name: r.name, kind: r.kind, sales_deep: r.salesDeep, river_km: Number(toFixedEven(r.riverKm, 1)),
         clock_text: clockText(r), people: r.people, breadcrumb } };
   },
+
+  // upstream_of, summarized: 600 rows would swamp the answer, so the model gets counts, the sources, the
+  // ten nearest and the majors. The page draws the full set.
+  async upstream_outfalls(db, { utility_pwsid, include_emergency = false }) {
+    const [u] = await rows(db, "utility_by_pwsid", { pwsid: utility_pwsid });
+    if (!u) throw new Error(`Unknown utility ${utility_pwsid}. Use find_start to get a pwsid.`);
+    const up = await upstreamOf(db, utility_pwsid, include_emergency);
+    const brief = (o) => ({ id: o.id, name: o.name, npdes_id: o.npdes_id, major: o.major, river_km: Number(toFixedEven(o.river_km, 1)) });
+    const sources = new Map();
+    for (const o of up) {
+      const k = `${o.intake}|${o.sales.join(">")}`;
+      if (!sources.has(k)) sources.set(k, { river_pwsid: o.river_pwsid, river_name: o.river_name, intake: o.intake, sales: o.sales, outfalls: 0 });
+      sources.get(k).outfalls += 1;
+    }
+    return {
+      queries: ["utility_by_pwsid", "upstream_of"],
+      utility: { pwsid: utility_pwsid, name: u.name }, include_emergency,
+      outfalls: up.length,
+      major: up.filter((o) => o.major).length,
+      sources: [...sources.values()],
+      nearest: up.slice(0, 10).map(brief),
+      major_outfalls: up.filter((o) => o.major).map(brief),
+      ...(up.length ? {} : { message: `${u.name}'s source is outside this basin's graph: no intake it draws from, or buys from within three permanent sales, is in this store.` }),
+    };
+  },
+
+  // The read behind the page's "What if this intake closed?": stranded_buyers with this utility passed as
+  // closed. Nothing is written; the page's own flags, if a what-if is open on the page, count too.
+  async what_if_intake_closed(db, { utility_pwsid }) {
+    const [u] = await rows(db, "utility_by_pwsid", { pwsid: utility_pwsid });
+    if (!u) throw new Error(`Unknown utility ${utility_pwsid}. Use find_start to get a pwsid.`);
+    const [i] = await rows(db, "intake_start", { pwsid: utility_pwsid });
+    if (!i) throw new Error(`${utility_pwsid} has no intake on the Cape Fear network. Use find_start to get a pwsid.`);
+    const buyers = (await rows(db, "stranded_buyers", { closed: [utility_pwsid], use_flags: false }))
+      .map((b) => ({ pwsid: b.pwsid, name: b.name, people: b.people, depth: b.depth, sellers: b.sellers, seller_names: b.seller_names }));
+    return {
+      queries: ["intake_start", "utility_by_pwsid", "stranded_buyers"],
+      closed: { pwsid: utility_pwsid, name: u.name, intake: i.intake },
+      systems: buyers.length,
+      people: buyers.reduce((n, b) => n + (b.people ?? 0), 0),
+      buyers,
+    };
+  },
 };
+
+// ------------------------------------------------------------------ path-checked answers
+// Once an answer is on screen, every system it names is run through reach_check_row from the answer's
+// start, and the panel shows the graph's verdict beside the text. The text is never changed and no
+// model is called. PWSIDs first. Then capitalized names, checked only when exactly one system's name
+// holds every word: several matches, or a system-sounding name that matches none, is "not checked".
+const PWSID_RE = /\b[A-Z]{2}\d{7}\b/g;
+const NAMED_PWSID = /[^\n(]*\(\s*[A-Z]{2}\d{7}\s*\)/g; // "Oak Island (NC0410020)": the PWSID covers the name before it
+const NAME_RE = /[A-Z][\w'&.-]*(?:(?:[ \t]+|[ \t]*&[ \t]*)(?:(?:of|the)[ \t]+)?[A-Z][\w'&.-]*)*(?:,[ \t]*(?:TOWN|CITY|VILLAGE|COUNTY|Town|City|Village|County)[ \t]+(?:OF|of)\b)?/g;
+const LEAD = new Set(["the", "a", "an", "yes", "no", "and", "or", "but", "if", "it", "this", "that", "these", "those", "does", "do",
+  "will", "is", "are", "both", "neither", "only", "call", "from", "to", "via", "then", "not", "none", "all", "each", "scripted",
+  "sdwis", "epa", "deq", "usgs", "nhdplus", "nc", "hours", "people", "systems"]);
+// Words that say what kind of system a name is, not which one.
+const GENERIC = new Set(["city", "town", "village", "county", "water", "system", "systems", "utilities", "utility", "authority",
+  "district", "department", "works", "public", "commission", "pwc", "wwtp", "plant", "outfall"]);
+const SYSTEM_WORD = /\b(city|town|village|county|water|utilities|utility|authority|district|department|commission|pwc)\b/i;
+const WATER_BODY = /\b(river|creek|lake|branch|basin|reservoir|sound|swamp|run|fork|canal)$/i;
+const wordsOf = (s) => s.toLowerCase().replace(/'s\b/g, "").split(/[^a-z0-9]+/).filter((w) => w && w !== "of" && w !== "the" && w !== "and");
+
+// The systems whose names hold every word of phrase (find_start's utility full-text, then a word check).
+async function systemsNamed(db, phrase) {
+  let hits;
+  try {
+    hits = await rows(db, "find_start", { text: phrase });
+  } catch {
+    return []; // full-text can reject odd input
+  }
+  const want = wordsOf(phrase), found = new Map();
+  for (const h of hits) {
+    if (h.kind !== "utility" || found.has(h.id)) continue;
+    const have = new Set(wordsOf(h.name));
+    if (want.every((w) => have.has(w))) found.set(h.id, h.name);
+  }
+  return [...found].map(([pwsid, name]) => ({ pwsid, name }));
+}
+
+/** The outfall start an answer's tool calls used, for its checks: {startId, includeEmergency}, or null when
+ *  none (a point or a withdrawal: reach_check_row needs an outfall). calls are {name|tool, input}. */
+export function claimStart(calls) {
+  let start = null;
+  for (const c of calls) {
+    const tool = c.tool ?? c.name, i = c.input ?? {};
+    if (tool === "downstream_call_list" && (i.from ?? "outfall") === "outfall" && i.start_id) start = { startId: i.start_id, includeEmergency: !!i.include_emergency };
+    else if (tool === "explain_path" && i.start_id && !start) start = { startId: i.start_id, includeEmergency: false };
+  }
+  return start;
+}
+
+/**
+ * Check every system text names against the graph, from outfall startId. Returns chips, in text order:
+ * {said, pwsid, name, status: "path", riverKm, riverPwsid, riverName, salesDeep, run} |
+ * {said, pwsid, name, status: "no path", run} | {said, status: "not checked", why}.
+ * run is the reach_check_row call that decided it ({name, params, ms, rows}), for the Cypher drawer.
+ */
+export async function checkClaims(db, startId, text, { includeEmergency = false } = {}) {
+  const chips = [], checked = new Map(); // pwsid -> name
+  let last = null;
+  const traced = { queries: db.queries, async query(cypher, params) {
+    const r = await db.query(cypher, params);
+    if (cypher === db.queries.reach_check_row) last = { name: "reach_check_row", params, ms: r.ms, rows: r.rows.length };
+    return r;
+  } };
+  const check = async (pwsid, name, said) => {
+    checked.set(pwsid, name);
+    const row = await reachCheck(traced, startId, pwsid, includeEmergency);
+    if (!row) return chips.push({ said, pwsid, name, status: "no path", run: last });
+    const riverPwsid = row.path.at(-(row.salesDeep + 1));
+    const [river] = await rows(db, "utility_by_pwsid", { pwsid: riverPwsid });
+    chips.push({ said, pwsid, name, status: "path", riverKm: row.riverKm, riverPwsid, riverName: river.name, salesDeep: row.salesDeep, run: last });
+  };
+
+  for (const p of new Set(text.match(PWSID_RE) ?? [])) {
+    const [u] = await rows(db, "utility_by_pwsid", { pwsid: p });
+    if (u) await check(p, u.name, p);
+    else chips.push({ said: p, status: "not checked", why: "not in this graph" });
+  }
+
+  const own = (await rows(db, "find_start", { text: startId })).find((m) => m.kind === "outfall" && m.id === startId);
+  const startWords = new Set(wordsOf(own?.name ?? ""));
+  const seen = new Set();
+  for (const [m] of text.replace(NAMED_PWSID, "\n").matchAll(NAME_RE)) {
+    const tokens = m.replace(/[.'&-]+$/, "").split(/[ \t]+/);
+    while (tokens.length && LEAD.has(tokens[0].toLowerCase().replace(/[^a-z]/g, ""))) tokens.shift();
+    const said = tokens.join(" ");
+    const core = wordsOf(said).filter((w) => !GENERIC.has(w));
+    if (!said || seen.has(said.toLowerCase()) || WATER_BODY.test(said)) continue;
+    seen.add(said.toLowerCase());
+    if (core.length && core.every((w) => startWords.has(w))) continue; // the start's own facility, not a claim
+    if ([...checked.values()].some((n) => { const have = new Set(wordsOf(n)); return wordsOf(said).every((w) => have.has(w)); })) continue;
+    const found = await systemsNamed(db, said);
+    if (found.length === 1) {
+      if (!checked.has(found[0].pwsid)) await check(found[0].pwsid, found[0].name, said);
+    } else if (found.length > 1) {
+      chips.push({ said, status: "not checked", why: "more than one system matches" });
+    } else if (SYSTEM_WORD.test(said)) {
+      chips.push({ said, status: "not checked", why: "no system by that name in this graph" });
+    }
+  }
+  return chips;
+}
+
+/** A chip's words, as the panel shows them. */
+export function chipText(c) {
+  if (c.status === "not checked") return `"${c.said}": not checked, ${c.why}`;
+  if (c.status === "no path") return `${c.name} (${c.pwsid}): no path in the graph`;
+  const how = c.salesDeep === 0 ? "to its own intake" : `via ${c.riverName}`;
+  return `${c.name} (${c.pwsid}): path, ${toFixedEven(c.riverKm, 1)} river km ${how}`;
+}
 
 /** Run one tool against the in-tab db. Throws on bad input; ask() turns that into an is_error result. */
 export async function runTool(db, name, args = {}) {
@@ -270,11 +456,13 @@ async function post(fetchImpl, apiKey, body) {
 }
 
 /**
- * Ask the model, letting it call the three tools. Returns {text, toolCalls, run} or {error}.
+ * Ask the model, letting it call the five tools. Returns {text, toolCalls, run} or {error}.
  * The key is used for the x-api-key header of each request and nowhere else: ask never touches
  * storage, cookies or the console. prompt is the text of prompt.md.
+ * trace is optional and only for tools/record_runs.mjs: an object that collects each tool's full
+ * output (trace.steps) and each reply's model and usage (trace.replies). It never reaches a request.
  */
-export async function ask(question, { apiKey, model = MODELS[0], fetchImpl = fetch, db, prompt } = {}) {
+export async function ask(question, { apiKey, model = MODELS[0], fetchImpl = fetch, db, prompt, trace } = {}) {
   try {
     if (!apiKey) return { error: "Paste an Anthropic API key first." };
     if (!prompt) throw new Error("The system prompt did not load.");
@@ -293,6 +481,7 @@ export async function ask(question, { apiKey, model = MODELS[0], fetchImpl = fet
         tool_choice: { type: "auto" },
         messages,
       }).catch((err) => { throw new Error(oneLine(err.message, apiKey)); });
+      if (trace) (trace.replies ??= []).push({ model: reply.model, usage: reply.usage });
 
       const content = reply.content ?? [];
       if (reply.stop_reason === "refusal") {
@@ -318,9 +507,11 @@ export async function ask(question, { apiKey, model = MODELS[0], fetchImpl = fet
         try {
           const out = await runTool(db, u.name, u.input);
           toolCalls.push({ name: u.name, input: u.input, queries: out.queries });
+          if (trace) (trace.steps ??= []).push({ tool: u.name, input: u.input, output: out });
           results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out) });
         } catch (err) {
           toolCalls.push({ name: u.name, input: u.input, error: oneLine(err.message) });
+          if (trace) (trace.steps ??= []).push({ tool: u.name, input: u.input, output: { error: oneLine(err.message) } });
           results.push({ type: "tool_result", tool_use_id: u.id, is_error: true, content: oneLine(err.message, apiKey) });
         }
       }

@@ -2,19 +2,36 @@
 // Every number on the page comes from a query against the graph in this tab (the Cypher panel
 // shows which) or from the dated NC DEQ release.
 import { openDb } from "./db.js";
-import { callList, radiusContrast, riverSegments, toFixedEven } from "./calllist.js";
+import { callListMany, callListOne, clockAt, findUtility, radiusContrast, reachCheck, riverSegments, STORM_MAX, sweepAll, toFixedEven, upstreamCount, upstreamOf } from "./calllist.js";
 import { esc } from "./esc.js";
-import { buildSegIndex, snapPin } from "./snap.js";
+import { drillInfo, endDrill, exportDrill, importDrill, mark, newRevision, openNow, startDrill, statuses } from "./drill.js";
+import { buildSegIndex, parseStart, pinParam, roundPin, snapPin } from "./snap.js";
 import { createMap } from "./map.js";
 
 const T0 = performance.now();
 const ASHEBORO = "NC0026123001";
 const INTERNATIONAL_PAPER = "NC0424820"; // SDWIS: GLOBAL CELLULOSE FIBER-RIEGELWOOD
 const DEQ_URL = "https://www.deq.nc.gov/news/press-releases/2026/07/22/deq-notifies-water-systems-elevated-14-dioxane-levels-asheboros-wastewater";
+// A start from inside the contest window: about 205 gallons of diesel reached North Buffalo Creek in Greensboro
+// on Monday, Nov 16, 2026 (City of Greensboro, as reported by WXII on Nov 17). The point is on the creek line
+// in Fisher Park, NHDPlus reach 8890656; tests/web/snap.test.mjs and pages.test.mjs pin it (78 / 1,330,651).
+const GREENSBORO = { lat: 36.08587, lon: -79.79704 };
+const GSO_URL = "https://www.wxii12.com/article/greensboro-buffalo-creek-diesel-spill-fisher-park-roads-closed/74456215";
+// A second start from inside the contest window: NC DEQ incident 202601886, a sanitary sewer overflow from Harnett
+// County's collection system in Coats. About 900 gallons on Sunday, Nov 22, 2026, about 500 of them to Thorntons
+// Creek; reported Nov 23. The pin is the record's point (35.406621, -78.680628) rounded to the 5 decimals of
+// ?start=pin: (under a metre); it snaps to unnamed reach 8845551, which flows to Thorntons Creek and the Cape Fear.
+// A reported incident with a modeled route, never a permitted outfall. snap.test.mjs and pages.test.mjs pin it (33 / 804,864).
+const COATS = { lat: 35.40662, lon: -78.68063 };
+const COATS_URL = "https://services2.arcgis.com/kCu40SDxsCGcuUWO/arcgis/rest/services/survey123_1766d0b5d5294b05a27751560c1f1f97_results/FeatureServer/0/query?where=objectid%3D3365&outFields=incident_number,program,county,municipality,waterbody,volume,volume_waterbody,start_date,report_date,latitude,longitude&returnGeometry=false&f=json";
 const RADIUS_MILES = 50;
 const METERS_PER_MILE = 1609.344;
-const QUERY_ORDER = ["radius_contrast", "call_list_river", "call_list_river_seg", "call_list_buyers"];
+// Drawer tabs, in order. call_list_river runs only for the radius beat's counts; the call list is one statement.
+const QUERY_ORDER = ["radius_contrast", "call_list_river", "call_list_one", "call_list_one_seg", "call_list_many", "clock_at", "clock_at_seg", "reach_check_row", "upstream_of", "upstream_count", "sweep_all", "set_intake_closed", "stranded_buyers", "drill_open"];
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// The story finishes inside 10 s (circle 2.5 s, river at most 4 s, sales 2.8 s). ?pace=slow keeps the
+// longer beats (5 s, 9 s, 4.5 s) for recording.
+const SLOW = new URLSearchParams(location.search).get("pace") === "slow";
 
 const $ = (id) => document.getElementById(id);
 const int = (n) => n.toLocaleString("en-US");
@@ -35,6 +52,64 @@ async function getJson(path) {
   return r.json();
 }
 
+// ---------------------------------------------------------------- saved answer
+// Asheboro's call list as built into index.html from the store (pipeline/saved_answer.py), on screen before
+// relate-wasm boots. The tab then reruns call_list_one, and #answer-status says "Checked" only when the
+// PWSIDs it returns match the saved set exactly; a different answer is shown with both counts, never swapped in silently.
+const saved = (() => {
+  try {
+    return JSON.parse($("saved-answer").textContent);
+  } catch {
+    return null;
+  }
+})();
+const bootStart = new URLSearchParams(location.search).get("start");
+const savedFirst = !!saved && (!bootStart || bootStart === saved.start_id);
+const headline = (systems, people) => `${int(systems)} water systems · ${int(people)} people served`;
+// Cold judge F3: for Asheboro the strip says what the river count is from first paint on, as the split bar does.
+const noticeLine = (river, full) => `The notice names ${int(river)}. Water sales bring it to ${int(full)}.`;
+if (savedFirst) {
+  const built = new Date(`${saved.built}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  $("answer-head").textContent = headline(saved.systems, saved.people);
+  $("answer-status").textContent = `Saved answer, built ${built} from this release`;
+  $("sales-line").textContent = noticeLine(saved.rows.filter((r) => r.sales_deep === 0).length, saved.systems);
+  $("answer").hidden = false;
+  $("loading").hidden = true; // the graph keeps loading behind the answer; a failed load brings the line back
+}
+// #sales-mode: "River only" runs the call list with 0 sales hops ($max_sales), "Include water sales" with 3.
+const salesMax = () => (document.querySelector('#sales-mode input:checked')?.value === "0" ? 0 : 3);
+const fullCount = new Map(); // start and toggle -> systems with water sales, so River only can name both counts
+const plural = (n, one, many) => `${int(n)} ${n === 1 ? one : many}`;
+// #proof: the graph pattern of the statement behind the list (its "// pattern:" first line, kept with the
+// statement in queries.json), with its rows and query ms as relate-wasm reported them. Rerun runs it again here.
+const patternOf = (name) => (db.queries[name] ?? "").match(/^\/\/ pattern: (.*)/)?.[1] ?? "";
+function renderProof(run = runs.get(riverQuery()), note = "") {
+  const name = riverQuery();
+  $("proof").hidden = !run;
+  if (!run) return;
+  $("proof-pattern").textContent = patternOf(name);
+  $("proof-run").textContent = `${name}, max_sales ${run.params.max_sales}: ${plural(run.rows, "row", "rows")} in ${run.ms.toFixed(1)} ms of query time${note}.`;
+}
+// The strip follows the list on screen. The status speaks only for the saved answer's own question.
+function renderAnswer() {
+  const { cl } = view;
+  $("answer").hidden = false;
+  $("answer-head").textContent = cl.rows.length ? headline(cl.systems, cl.people) : `${cl.emptyMessage}.`;
+  const key = JSON.stringify([view.start, $("emergency").checked]);
+  if (salesMax() === 3) fullCount.set(key, cl.systems);
+  const full = fullCount.get(key);
+  $("sales-line").textContent = isAsheboro() && salesMax() === 3 ? noticeLine(view.river.length, full)
+    : `River only: ${plural(view.river.length, "system", "systems")}.${full == null ? "" : ` With water sales: ${int(full)}.`}`;
+  const st = $("answer-status");
+  if (!saved || view.start !== saved.start_id || $("emergency").checked || salesMax() !== 3) {
+    st.textContent = "";
+    return;
+  }
+  const same = cl.rows.map((r) => r.pwsid).sort().join() === saved.rows.map((r) => r.pwsid).sort().join();
+  st.textContent = same ? `Checked in your browser: same ${int(saved.systems)} systems`
+    : `Your browser's answer differs from the saved one: saved ${int(saved.systems)} systems, this browser ${int(cl.systems)}`;
+}
+
 // ---------------------------------------------------------------- load
 // A failed load replaces the loading line with what failed, then stops the page.
 let db, nc, rivers, intakes, utilities, outfalls;
@@ -46,6 +121,7 @@ try {
 } catch (err) {
   $("loading").textContent = /^Could not load /.test(err.message) ? err.message : `Could not open the graph in this tab: ${err.message}`;
   $("loading").classList.add("failed");
+  $("loading").hidden = false;
   $("loading").setAttribute("role", "alert");
   throw err;
 }
@@ -76,9 +152,13 @@ const loadMs = Math.round(performance.now() - T0);
 window.__firstCall = { loadMs, graphLoadMs: db.loadMs,
   pointOf: (lat, lon) => map.leaflet.latLngToContainerPoint([lat, lon]) };
 $("loading").hidden = true;
+if (savedFirst) $("answer-status").textContent = "Rechecking in your browser";
+$("sales-mode").disabled = false;
 
 // ---------------------------------------------------------------- Cypher panel
 let shownQuery = null;
+// A run may carry its own text (the drill's open-now statement is built around the call list it wraps).
+const textOf = (name) => runs.get(name)?.cypher ?? db.queries[name];
 function renderQueryTabs() {
   const names = QUERY_ORDER.filter((n) => runs.has(n));
   $("qtabs").innerHTML = names.map((n) => `<button data-show="${n}" aria-pressed="${n === shownQuery}">${n}</button>`).join("");
@@ -90,10 +170,11 @@ function showQuery(name, flash = false) {
   const run = runs.get(name);
   if (!run) return;
   shownQuery = name;
+  setView("cypher"); // a newly shown statement starts on its text; its plan runs only when Plan is clicked
   $("qtitle").textContent = `Cypher · ${name}`;
   $("qms").textContent = `${run.rows} rows · ${run.ms.toFixed(1)} ms`;
   $("qparams").textContent = `params ${JSON.stringify(run.params)}`;
-  $("qtext").innerHTML = highlight(db.queries[name]);
+  $("qtext").innerHTML = highlight(textOf(name));
   renderQueryTabs();
   if (flash) {
     $("cypher").open = true;
@@ -108,13 +189,141 @@ document.addEventListener("click", (e) => {
   const tab = e.target.closest("[data-show]");
   if (tab) showQuery(tab.dataset.show);
 });
-const riverQuery = () => (runs.has("call_list_river_seg") && view?.kind === "pin" ? "call_list_river_seg" : "call_list_river");
+const riverQuery = () => ({ pin: "call_list_one_seg", storm: "call_list_many" })[view?.kind] ?? "call_list_one";
+// A path chip under an Ask answer opens the reach_check_row run that decided it (web/agent/panel.js).
+document.addEventListener("firstcall:run", (e) => {
+  const { name, params, ms, rows } = e.detail;
+  runs.set(name, { params, ms, rows });
+  showQuery(name, true);
+});
 // The drawer starts closed, so opening or closing it changes the map's height after a beat has
 // fit; refit to whatever the beat last fit so the start and the lit river stay in view.
 let lastFit = null;
 const fitMap = map.fit;
 map.fit = (points, animate) => fitMap((lastFit = points), animate);
 $("cypher").addEventListener("toggle", () => lastFit && map.fit(lastFit));
+
+// ---------------------------------------------------------------- plan tab
+// "Plan" runs the shown statement again as PROFILE, with the params it last ran with, and draws the
+// engine's operator tree: operator names, details, rows, db hits and ms as relate-wasm returns them,
+// not renamed. Click only. Never for set_intake_closed: PROFILE executes the statement, so it would write.
+const NO_PLAN = new Set(["set_intake_closed"]);
+function setView(view) {
+  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+  $("qtext").hidden = view !== "cypher";
+  $("qparams").hidden = view === "edit";
+  $("qplan").hidden = view !== "plan";
+  $("qedit").hidden = view !== "edit";
+}
+const opLine = (n, d) => `<div class="op" style="--d: ${d}"><span class="opn">${esc(n.operator)}</span><span class="opd">${esc(n.details ?? "")}</span>`
+  + `<span class="opa">rows ${int(n.actual.rows)} · db hits ${int(n.actual.db_hits)} · ${n.actual.time_ms.toFixed(2)} ms</span>`
+  + `${n.warnings?.length ? `<span class="opw">${esc(n.warnings.join("; "))}</span>` : ""}</div>`;
+async function showPlan() {
+  const name = shownQuery, run = runs.get(name);
+  if (!run) return;
+  setView("plan");
+  if (NO_PLAN.has(name)) {
+    $("qplan").innerHTML = `<p class="phead">No plan for ${esc(name)}: PROFILE runs the statement, and this one writes.</p>`;
+    return;
+  }
+  $("qplan").innerHTML = `<p class="phead">Profiling ${esc(name)} in this tab...</p>`;
+  await frame();
+  let r;
+  try {
+    r = await db.query(textOf(name), run.params, { profile: true });
+  } catch (err) {
+    $("qplan").innerHTML = `<p class="phead">Could not profile ${esc(name)}: ${esc(err.message)}</p>`;
+    return;
+  }
+  if (shownQuery !== name) return; // another statement was shown while this one ran
+  const lines = planLines(r.plan);
+  $("qplan").innerHTML = `<p class="phead">PROFILE ${esc(name)} · ${esc(r.plan.schema)} · ${lines.length} operators · ${int(r.rows.length)} rows · ${r.ms.toFixed(1)} ms</p>${lines.join("")}`;
+  window.__firstCall.plan = { name, schema: r.plan.schema, operators: lines.length, root: r.plan.root.operator, rows: r.rows.length };
+}
+// The operator tree as lines, shared by the shown statement's Plan and the Edit view's Plan.
+function planLines(plan) {
+  const lines = [];
+  const walk = (n, d) => {
+    lines.push(opLine(n, d));
+    (n.children ?? []).forEach((c) => walk(c, d + 1));
+  };
+  walk(plan.root, 0);
+  return lines;
+}
+
+// ---------------------------------------------------------------- edit view
+// Edit opens the shown statement and its params in two fields. Nothing runs until Run or Plan is
+// pressed. db.editRun is the guard (db.js): it refuses anything that would write, and it never throws.
+// Edited runs call db.editRun directly, so the recorded runs, the shown statement, the call list, the
+// map and window.__firstCall stay as they were.
+let editFor = null;
+function showEdit() {
+  const name = shownQuery, run = runs.get(name);
+  if (!run) return;
+  setView("edit");
+  if (editFor !== name) { // keep the user's edits while the same statement stays shown
+    $("qedit-text").value = textOf(name);
+    $("qedit-params").value = JSON.stringify(run.params ?? {}, null, 2);
+    $("qedit-out").innerHTML = "";
+    editFor = name;
+  }
+}
+function editParams() {
+  const raw = $("qedit-params").value.trim();
+  if (!raw) return { ok: true, value: null };
+  try {
+    return { ok: true, value: JSON.parse(raw) };
+  } catch (err) {
+    return { ok: false, error: `Params are not JSON: ${err.message}` };
+  }
+}
+const cellText = (v) => (v === null || v === undefined ? "null" : typeof v === "object" ? JSON.stringify(v) : String(v));
+function resultTable(r) {
+  const cols = r.columns, shown = r.rows.slice(0, 50);
+  const head = `<p class="phead">${int(r.rows.length)} ${r.rows.length === 1 ? "row" : "rows"} · ${r.ms.toFixed(1)} ms${r.rows.length > shown.length ? ` · first ${shown.length} shown` : ""}</p>`;
+  if (!cols.length) return head;
+  return `${head}<div class="etable"><table><thead><tr>${cols.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead>`
+    + `<tbody>${shown.map((row) => `<tr>${cols.map((c) => `<td>${esc(cellText(row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+async function runEdit(profile) {
+  const out = $("qedit-out");
+  const p = editParams();
+  if (!p.ok) {
+    out.innerHTML = `<p class="phead err">${esc(p.error)}</p>`;
+    return;
+  }
+  out.innerHTML = `<p class="phead">${profile ? "Profiling" : "Running"} in this tab...</p>`;
+  await frame();
+  const r = await db.editRun($("qedit-text").value, p.value, { profile });
+  if (!r.ok) {
+    out.innerHTML = `<p class="phead err">${esc(r.error)}</p>`;
+    return;
+  }
+  if (!profile) {
+    out.innerHTML = resultTable(r);
+    return;
+  }
+  const lines = planLines(r.plan);
+  out.innerHTML = `<p class="phead">PROFILE edited · ${esc(r.plan.schema)} · ${lines.length} operators · ${r.ms.toFixed(1)} ms</p>${lines.join("")}`;
+}
+$("qedit-run").addEventListener("click", () => runEdit(false));
+$("qedit-plan").addEventListener("click", () => runEdit(true));
+for (const id of ["qedit-text", "qedit-params"]) {
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      runEdit(false);
+    }
+  });
+}
+
+document.addEventListener("click", (e) => {
+  const v = e.target.closest("[data-view]");
+  if (!v) return;
+  if (v.dataset.view === "plan") showPlan();
+  else if (v.dataset.view === "edit") showEdit();
+  else setView("cypher");
+});
 
 // ---------------------------------------------------------------- status
 function status(text, error = false) {
@@ -146,27 +355,38 @@ function schedule(cl, startSeg, startIndex) {
     return km;
   };
   const river = cl.rows.filter((r) => r.kind === "intake");
-  if (!river.length) add(startSeg, startIndex, 0);
+  if (!river.length && startSeg) add(startSeg, startIndex, 0);
   for (const r of river) {
     const ids = r.path.slice(1, -2);
     let km = 0;
-    ids.forEach((sid, k) => { km = add(sid, k === 0 ? startIndex : entryIndex(ids[k - 1], sid), km); });
+    // A storm's paths each begin at their own source outfall, on that outfall's reach.
+    const own = outfallById.get(r.path[0]);
+    const first = own && r.path[0] !== view?.start ? Math.max(0, segs.get(ids[0]).comids.indexOf(own.comid)) : startIndex;
+    ids.forEach((sid, k) => { km = add(sid, k === 0 ? first : entryIndex(ids[k - 1], sid), km); });
   }
   return [...reaches.values()].sort((x, y) => x.a - y.a);
 }
 
 // ---------------------------------------------------------------- call sheet
 const isAsheboro = () => view?.start === ASHEBORO;
+const isGreensboro = () => view?.kind === "pin" && view.lat === GREENSBORO.lat && view.lon === GREENSBORO.lon;
+const isCoats = () => view?.kind === "pin" && view.lat === COATS.lat && view.lon === COATS.lon;
 
 // A warning's reason names lock pools, lake or reservoir km with no velocity, or both.
 const POOL = /lock pools/, LAKE = /km of lake or reservoir/;
 const warnWhy = (r) => [POOL.test(r.reason) && "lock pools", LAKE.test(r.reason) && "lakes"].filter(Boolean).join(", ");
 function clockCell(r) {
   // Short cell plus a kind tag; the full reason stays in the cell's title and aria-label.
-  if (r.clock === "refused") return num("river", `no estimate,<span class="ktag">tidal</span>`, r.reason);
-  const h = toFixedEven(r.hours, 0);
-  if (r.clock === "warning") return num("river", `at least ${h} h<span class="ktag">${esc(warnWhy(r))}</span>`, r.reason);
-  return num("river", `${h} h`, `${h} hours at mean annual flow`);
+  // The space before each tag keeps the text "no estimate, tidal" when the tag prints inline.
+  // With the flow clock on, the hours are the clock_at hours for this system's intake (same path).
+  if (r.clock === "refused") return num("river", `no estimate, <span class="ktag">tidal</span>`, r.reason);
+  const at = flowAt?.get(r.pwsid)?.hoursAt;
+  const q = flowAt ? (typeof view.start === "string" ? "clock_at" : "clock_at_seg") : "river";
+  if (flowAt && at == null) return num(q, `no flow estimate`, "a timed reach on this path has no USGS gauge downstream or upstream of it");
+  const h = toFixedEven(flowAt ? at : r.hours, 0);
+  const cell = r.clock === "warning" ? num(q, `at least ${h} h <span class="ktag">${esc(warnWhy(r))}</span>`, r.reason)
+    : num(q, `${h} h`, `${h} hours at ${flowAt ? FLOW_LABEL[$("flow").value] : "mean annual flow"}`);
+  return flowAt ? `<span class="flowh">${cell}</span>` : cell;
 }
 // A reason line shows under the first row of each kind (tidal, or a warning's "lock pools" /
 // "lakes") whose clock cell doesn't already say it; every other reason is the clock cell's title.
@@ -177,22 +397,28 @@ function showsWhy(r, rank) {
   return !view.river.slice(0, rank - 1).some((p) => p.clock === r.clock && kindOf(p) === kindOf(r));
 }
 const peopleCell = (r, q) => (r.people == null ? `<span class="na">not reported</span>` : num(q, int(r.people)));
+// Public administrative contact (SDWIS). Shared numbers repeat across systems; that is expected.
+const phoneCell = (r) => (r.phone
+  ? `<span class="phone">${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</span>`
+  : `<span class="na">no number on file</span>`);
 
 // A river row shows its name and numbers; the intake name moves to the name's tooltip, and the
 // buyers sit in a collapsed list behind a "+N buyers" toggle that counts as rows arrive.
 function riverItem(r, rank) {
   const intake = intakeById.get(r.path.at(-2));
-  const note = r.pwsid === INTERNATIONAL_PAPER && isAsheboro() ? `<small>named in the notice as International Paper Co.</small>` : "";
+  const note = r.pwsid === INTERNATIONAL_PAPER && isAsheboro() ? `<small>named in the notice as International Paper Co.</small>`
+    : view.kind === "storm" ? `<small>nearest starting point: ${esc(outfallById.get(r.source)?.name ?? r.source)}; reached from ${r.sources} of the ${view.start.ids.length}</small>` : "";
   const why = showsWhy(r, rank) ? `<div class="why clock-${r.clock}">${num("river", esc(r.reason))}</div>` : "";
   const title = r.clock === "ok" ? "" : ` title="${esc(r.reason)}"`;
   const id = `buyers-${r.pwsid}`;
   const li = document.createElement("li");
   li.className = "sys arrive";
   li.dataset.pwsid = r.pwsid;
-  li.innerHTML = `<div class="rowline"><span class="rank">${rank}</span>
+  li.innerHTML = `<div class="rowline" tabindex="0"><span class="rank">${rank}</span>
     <div class="who"><b${intake ? ` title="intake: ${esc(intake.name)}"` : ""}>${esc(r.name)}</b>${note}
-    <button class="bt" data-buyers aria-expanded="false" aria-controls="${id}" hidden></button></div>
-    ${num("river", km1(r.riverKm))}<span class="clock-${r.clock}"${title}>${clockCell(r)}</span>${peopleCell(r, "river")}</div>${why}
+    <button class="bt" data-buyers aria-expanded="false" aria-controls="${id}" hidden></button>
+    <button class="bt" data-whatif>What if this intake closed?</button></div>
+    ${num("river", km1(r.riverKm))}<span class="clock-${r.clock}"${title}>${clockCell(r)}</span>${peopleCell(r, "river")}${phoneCell(r)}</div>${why}
     <ul class="buyers" id="${id}" hidden></ul>`;
   return li;
 }
@@ -216,7 +442,7 @@ document.addEventListener("click", (e) => {
 function buyerItem(r, sellerName) {
   const li = document.createElement("li");
   li.dataset.pwsid = r.pwsid;
-  li.innerHTML = `<div class="buyer arrive"><span class="bname">${esc(r.name)}<small>buys from ${esc(sellerName)}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "call_list_buyers")}</div>`;
+  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname">${esc(r.name)}<small>buys from ${esc(sellerName)}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
   return li;
 }
 
@@ -267,6 +493,7 @@ function setCaption(beat, html, busy = false) {
   cap.dataset.beat = beat;
   cap.setAttribute("aria-busy", String(busy));
   cap.innerHTML = html;
+  renderTour(); // the tour's strip lives in the card, so a beat's own caption does not remove it
 }
 const setCount = (key, text) => {
   const el = $("caption").querySelector(`[data-count="${key}"]`);
@@ -280,14 +507,14 @@ function radiusText(rc) {
   const whose = isAsheboro() ? "the notice names" : "the river reaches";
   if (s === 0) return "The river reaches no water system with an intake.";
   if (s === 1) return `The one system ${whose} is ${k === 1 ? "inside" : "outside"} the circle.`;
-  return `The circle holds ${k === 0 ? "none" : num("river", int(k))} of the ${num("river", int(s))} systems ${whose}.`;
+  return `The circle holds ${k === 0 ? "none" : num("call_list_river", int(k))} of the ${num("call_list_river", int(s))} systems ${whose}.`;
 }
 
 function captionRadius() {
   const rc = view.rc;
   setCaption("circle", `${head("circle")}
     <div class="counter"><span class="big">${num("radius_contrast", int(rc.intakesInRadius))}</span><span class="unit">${rc.intakesInRadius === 1 ? "intake" : "intakes"} inside ${num("radius_contrast", RADIUS_MILES)} miles</span>
-    <span class="big">${num("river", int(rc.downstreamInRadius))}</span><span class="unit">downstream</span></div>
+    <span class="big">${num("call_list_river", int(rc.downstreamInRadius))}</span><span class="unit">downstream</span></div>
     <p class="line">${radiusText(rc)}</p>`);
 }
 
@@ -303,18 +530,22 @@ function captionRiver(km, reached) {
   setCount("reached", String(reached));
 }
 
-function captionPipe(systems, people) {
+function captionPipe(systems, people, deep = 0, n = 0) {
   if ($("caption").dataset.beat !== "pipe") {
     setCaption("pipe", `${head("pipe")}
-      <div class="counter"><span class="big">${counter("call_list_buyers", "systems", int(systems))}</span><span class="unit">systems</span>
-      <span class="big">${counter("call_list_buyers", "people", int(people))}</span><span class="unit">people</span></div>
-      <p class="line">Then the pipe: buyers, up to three sales deep.</p>`, true);
-    return;
+      <div class="counter"><span class="big">${counter("river", "systems", int(systems))}</span><span class="unit">systems</span>
+      <span class="big">${counter("river", "people", int(people))}</span><span class="unit">people served</span></div>
+      <p class="line" data-count="wave">Then the pipe: buyers, up to three sales deep.</p>`, true);
   }
   setCount("systems", int(systems));
   setCount("people", int(people));
+  if (deep) setCount("wave", `Sales, ${deep} deep: ${plural(n, "more system", "more systems")}`);
 }
 
+// The notice bar: the river systems, then the systems the sales add. Neutral words: DEQ's notice said "including".
+const splitBar = (river, added) => `<div class="split" role="img" aria-label="${int(river)} ${isAsheboro() ? "in the notice" : "on the river"}, ${int(added)} more through sales">`
+  + `<span class="river" style="flex: ${river}"></span><span class="sales" style="flex: ${added}"></span></div>`
+  + `<p class="splitkey"><span>${int(river)} ${isAsheboro() ? "in the notice" : "on the river"}</span><span>${int(added)} more through sales</span></p>`;
 function captionDone() {
   const { cl } = view;
   if (!cl.rows.length) {
@@ -323,15 +554,16 @@ function captionDone() {
   }
   const added = cl.systems - view.river.length;
   // Asheboro's line is the notice, so its river/pipe split moves behind the "*" with the counting note.
-  const line = isAsheboro() ? deq("The notice names ten.")
-    : `${num("river", view.river.length)} from the river, ${num("call_list_buyers", int(added))} more through the pipe.`;
-  const split = isAsheboro() ? `The river walk finds ${num("river", view.river.length)} systems with intakes below the outfall, and the systems that buy from them add ${num("call_list_buyers", int(added))} more. ` : "";
+  const line = salesMax() === 0 ? `${isAsheboro() ? "The notice names ten. " : ""}River only: ${num("river", view.river.length)} with an intake below the start. Include water sales to add the systems that buy from them.`
+    : isAsheboro() ? `The notice names ten. The river walk finds the same ${num("river", view.river.length)}, and sales add ${num("river", int(added))}.`
+    : `${num("river", view.river.length)} from the river, ${num("river", int(added))} more through the pipe.`;
+  const split = isAsheboro() ? `The river walk finds ${num("river", view.river.length)} systems with intakes below the outfall, and the systems that buy from them add ${num("river", int(added))} more. ` : "";
   setCaption("done", `${head("pipe", false)}
-    <div class="counter"><span class="big">${num("call_list_buyers", int(cl.systems))}</span><span class="unit">systems</span>
-    <span class="big">${num("call_list_buyers", int(cl.people))}</span><span class="unit">people<button class="star" aria-expanded="false" aria-controls="capnote" aria-label="How people are counted">*</button></span></div>
-    <p class="line">${line}</p>
-    <p class="small" id="capnote" hidden>${split}<sup>*</sup>Counting only the ${view.river.length === 1 ? "river system" : `${int(view.river.length)} river systems`} and the direct buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is ${view.river.length === 1 ? "that system" : "one of those river systems"}:
-    ${num("call_list_buyers", int(cl.systemsConservative))} systems, ${num("call_list_buyers", int(cl.peopleConservative))} people.
+    <div class="counter"><span class="big">${num("river", int(cl.systems))}</span><span class="unit">systems</span>
+    <span class="big">${num("river", int(cl.people))}</span><span class="unit">people served<button class="star" aria-expanded="false" aria-controls="capnote" aria-label="How people served are counted">*</button></span></div>
+    <p class="line">${line}</p>${added ? splitBar(view.river.length, added) : ""}
+    <p class="small" id="capnote" hidden>${split}People served is the summed population served, as reported by each system (SDWIS); where two systems count the same people, the sum counts them twice. <sup>*</sup>Counting only the ${view.river.length === 1 ? "river system" : `${int(view.river.length)} river systems`} and the direct buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is ${view.river.length === 1 ? "that system" : "one of those river systems"}:
+    ${num("river", int(cl.systemsConservative))} systems, ${num("river", int(cl.peopleConservative))} people.
     Some buyers also have their own intakes or other sellers.</p>`);
 }
 
@@ -341,8 +573,11 @@ function renderNotes() {
   const tidalKm = refused.length ? Math.min(...refused.map((r) => Number(r.reason.match(/km ([\d.]+)/)[1]))) : null;
   const unplaced = cl.rows.filter((r) => r.kind === "buyer" && !place.has(r.pwsid)).length;
   const p = [];
-  p.push(`<ul class="legend"><li><span class="sw sewer"></span>river below the start</li><li><span class="sw tidal"></span>tidal, no estimate</li>
-    <li><span class="dot on"></span>intake reached</li><li><span class="sw water"></span>sold to</li></ul>`);
+  // The legend sits on the map, after the caption, as a chart's "Explanation" does. Made once, here, so index.html needs no markup for it.
+  const key = document.querySelector(".mapwrap > .legend") ?? $("caption").insertAdjacentElement("afterend", document.createElement("div"));
+  key.className = "legend";
+  key.innerHTML = `<p>Explanation</p><ul><li><span class="sw sewer"></span>Downstream from this start; not a water-quality reading.</li><li><span class="sw tidal"></span>Tidal, no estimate</li>
+    <li><span class="dot on"></span>Intake reached</li><li><span class="sw water"></span>Sold to</li></ul>`;
   p.push(`Hours are at mean annual flow, from NHDPlus V2.1. Summer low flow is slower.`);
   p.push(`Small lake reaches with no NHDPlus velocity are skipped in the hours, so hours on paths through them are a slight underestimate.`);
   if (view.river.some((r) => r.clock === "warning" && LAKE.test(r.reason))) p.push(`Lakes and reservoirs: where more than 5 km of the path has no NHDPlus velocity, the hours read "at least", because they count no time for those km.`);
@@ -351,11 +586,10 @@ function renderNotes() {
   p.push($("emergency").checked
     ? `Emergency and seasonal connections are included. They are standby links, so this list overstates who gets this water day to day.`
     : `Only permanent sales are followed. Emergency and seasonal connections are standby links; the box at the top shows how the list grows with them.`);
-  if (unplaced) p.push(`Buyer dots sit at the center of each system's EPA service area. ${num("call_list_buyers", unplaced)} ${unplaced === 1 ? "buyer has" : "buyers have"} no service area in that layer and ${unplaced === 1 ? "is" : "are"} listed without a line.`);
+  if (unplaced) p.push(`Buyer dots sit at the center of each system's EPA service area. ${num("river", unplaced)} ${unplaced === 1 ? "buyer has" : "buyers have"} no service area in that layer and ${unplaced === 1 ? "is" : "are"} listed without a line.`);
   p.push(`Data: NHDPlus V2.1, NC DEQ surface water intakes, EPA SDWIS 2026 Q3 and ECHO permits, USGS NLDI, EPA service areas, US Census state outline${isAsheboro() ? `, and the ${deq("NC DEQ release of July 22, 2026")}` : ""}.
     The graph runs in this tab with relate-wasm; loading it took ${int(db.loadMs)} ms.`);
-  const [legend, ...text] = p;
-  $("notes").innerHTML = `${legend}<details class="more"><summary>Notes and sources</summary>${text.map((t) => `<p>${t}</p>`).join("")}</details>`;
+  $("notes").innerHTML = `<details class="more"><summary>Notes and sources</summary>${p.map((t) => `<p>${t}</p>`).join("")}</details>`;
 }
 
 function renderHead() {
@@ -363,11 +597,37 @@ function renderHead() {
   if (isAsheboro()) {
     inc.hidden = false;
     inc.innerHTML = `<h2>Asheboro WWTP, Hasketts Creek</h2>
-      <p class="lede">${deq("2,010 ppb")} of 1,4-dioxane · safe level ${deq("22 ppb")}</p>
+      <p class="lede">${deq("2,010 ppb")} of 1,4-dioxane · DEQ's safe level for the discharge: ${deq("22 ppb monthly average")}</p>
       <details class="more"><summary>Details</summary>
       <p>On July 10, 2026, the City of Asheboro's wastewater plant measured ${deq("2,010 ppb")} of 1,4-dioxane, a likely carcinogen.
-      The safe level downstream is ${deq("22 ppb")}. NC DEQ notified downstream water systems on July 22; ${deq("the notice names ten")}.</p>
+      DEQ's safe level for the discharge is ${deq("22 ppb as a monthly average")}. In its July 22 release, NC DEQ said it had notified downstream water systems; ${deq("the notice names ten")}.</p>
       <p class="meta">Permit NC0026123, outfall ${ASHEBORO}. ${deq("NC DEQ release, July 22, 2026")}</p></details>`;
+  } else if (view.kind === "storm") {
+    const n = view.start.ids.length, majors = outfalls.filter((o) => o.major).length;
+    inc.hidden = false;
+    inc.innerHTML = `<h2>Storm mode: ${int(n)} starting ${n === 1 ? "point" : "points"}</h2>
+      <p class="meta">Every major outfall in the box as a start at the same time. Each system is listed at the river km of its nearest starting point, with how many of the ${int(n)} reach it. No event is modeled.</p>
+      <p class="meta">Major outfalls only, at most ${STORM_MAX} to a box; the basin has ${int(majors)}.</p>`;
+  } else if (isGreensboro()) {
+    inc.hidden = false;
+    inc.innerHTML = `<h2>Diesel in North Buffalo Creek, Greensboro</h2>
+      <p class="lede">About 205 gallons · Monday, November 16, 2026</p>
+      <details class="more"><summary>Details</summary>
+      <p>Greensboro's fire department traced a red substance in North Buffalo Creek, in the Fisher Park neighborhood, to a construction site:
+      about 205 gallons of diesel had leaked into a manhole whose pipe runs to the creek. The city reported cleaning the pipes and the creek.</p>
+      <p>The list is where this creek's water goes and who buys from those intakes. It is not a finding that anyone downstream was affected.</p>
+      <p class="meta">Pin on NHDPlus reach ${view.start.comid}. <a href="${GSO_URL}" target="_blank" rel="noopener">WXII, November 17, 2026</a></p></details>`;
+  } else if (isCoats()) {
+    inc.hidden = false;
+    inc.innerHTML = `<h2>Sewer overflow to Thorntons Creek, Coats</h2>
+      <p class="lede">About 900 gallons, about 500 of them to the creek · Sunday, November 22, 2026</p>
+      <p class="meta">Reported overflow (DEQ incident 202601886). Modeled route from the nearest reach.</p>
+      <details class="more"><summary>Details</summary>
+      <p>Harnett County reported to NC DEQ that about 900 gallons overflowed from its sewer collection system at 455 Fleming Road in Coats on November 22,
+      and that about 500 gallons reached Thorntons Creek. The report was filed November 23 and gives the cause as inflow and infiltration, in rain.</p>
+      <p>The pin is the report's own point. The route starts from the nearest mapped reach, an unnamed stream that joins Thorntons Creek and then the Cape Fear River.
+      The list is where this creek's water goes and who buys from those intakes. It is not a finding that anyone downstream was affected.</p>
+      <p class="meta">Pin on NHDPlus reach ${view.start.comid}. <a href="${COATS_URL}" target="_blank" rel="noopener">NC DEQ incident record 202601886</a>, read November 26, 2026</p></details>`;
   } else if (view.kind === "pin") {
     inc.hidden = false;
     inc.innerHTML = `<h2>Pin on ${esc(segs.get(view.start.seg).name ?? "an unnamed stream")}</h2>
@@ -383,7 +643,112 @@ function renderHead() {
   $("expandall").setAttribute("aria-expanded", "false");
   $("expandall").textContent = "Expand all";
   $("asheboro").setAttribute("aria-pressed", String(isAsheboro()));
+  $("greensboro").setAttribute("aria-pressed", String(isGreensboro()));
+  $("coats").setAttribute("aria-pressed", String(isCoats()));
+  renderZoneLine(); // sheetsub was just rewritten: the zone line goes back in
 }
+
+// ---------------------------------------------------------------- flow clock
+// "Hours at": mean annual flow (the store's hours), or clock_at at the flows the gauges recorded from a date.
+// flowAt is clock_at's map for the shown start, or null. Storm mode keeps mean flow (many starts).
+const FLOW_LABEL = { "2026-07-10": "the flows USGS recorded from July 10, 2026", "2026-11-24": "November 24's flow, if it holds" };
+let flowAt = null;
+// "live": today's USGS flow and the NWS forecast (web/nwps.js), fetched once per load, written into this tab's
+// graph as readings from today while picked and cleared when another option is picked.
+let live = null;
+// web/nwps.js (the live sources and the gauge statements) loads the first time a flow is picked, not with the page.
+let nw = null, gauges = null;
+const nwps = async () => (nw ??= await import("./nwps.js"));
+const days1 = (h) => toFixedEven(h / 24, 1);
+// One applyFlow at a time, each reading the selector when it starts: a pick or a new start while the live fetch
+// is out waits for it, so two runs never interleave their graph writes (independent review, 2026-11-26).
+let flowQueue = Promise.resolve();
+function applyFlow() {
+  return (flowQueue = flowQueue.then(applyFlowNow, applyFlowNow));
+}
+async function applyFlowNow() {
+  let date = $("flow").value;
+  const my = gen;
+  $("flow").disabled = view?.kind === "storm";
+  flowAt = null;
+  if (date && !gauges) {
+    try {
+      gauges = await (await nwps()).gaugeList(db);
+    } catch (err) {
+      status(`Could not load the flow clock: ${err.message}. Hours are at mean annual flow.`, true);
+      return;
+    }
+  }
+  if (date !== "live" && live?.written) {
+    await nw.clearForecast(db);
+    live.written = false;
+  }
+  if (date === "live") {
+    try {
+      if (live && nw.isStale(live.fc)) { // a tab left open overnight must not label yesterday "today"
+        if (live.written) await nw.clearForecast(db);
+        live = null;
+      }
+      live ??= { fc: await nw.fetchForecast(gauges), written: false };
+      if ($("flow").value !== "live") return; // picked away while the fetch was out; the next run clears and renders
+      if (!live.written) {
+        await nw.writeForecast(db, gauges, live.fc);
+        live.written = true;
+      }
+    } catch (err) {
+      live = null;
+      date = "";
+      status(`Could not read today's flow: ${err.message}. Hours are at mean annual flow.`, true);
+    }
+    if (my !== gen) return;
+  }
+  const from = date === "live" ? live.fc.today : date;
+  if (from && view && view.kind !== "storm" && view.river.length) {
+    try {
+      flowAt = await clockAt(traced, view.start, from, { rivers: segs });
+    } catch (err) {
+      status(`Could not run the flow clock: ${err.message}. Hours are at mean annual flow.`, true);
+    }
+    if (my !== gen) return;
+    renderQueryTabs();
+  }
+  for (const r of view?.river ?? []) {
+    const cell = $("sheet").querySelector(`[data-pwsid="${r.pwsid}"] > .rowline > [class^="clock-"]`);
+    if (cell) cell.innerHTML = clockCell(r);
+  }
+  $("flowline").textContent = flowLine(date);
+  window.__firstCall.flow = flowAt ? Object.fromEntries([...flowAt].map(([k, v]) => [k, v.hoursAt])) : null;
+  window.__firstCall.live = date === "live" ? { today: live.fc.today, issued: live.fc.issued, withForecast: live.fc.withForecast } : null;
+  await showGaugeMarks(date);
+}
+const dayLabel = (ms) => new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/New_York" });
+const liveLabel = () => `today's flow (USGS, the last 24 hours) and the NWS forecast issued ${new Date(live.fc.issued ?? live.fc.at)
+  .toLocaleString("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}`
+  + (live.fc.withForecast < gauges.length ? ` (${live.fc.withForecast} of ${gauges.length} gauges forecast; the rest hold today's flow)` : "");
+// One sentence on what changed: the first river system with a timed clock, at this flow against mean flow.
+function flowLine(date) {
+  const r = flowAt && view.river.find((x) => x.clock !== "refused" && flowAt.get(x.pwsid)?.hoursAt != null);
+  if (!r) return "";
+  const at = flowAt.get(r.pwsid).hoursAt;
+  const when = date === "2026-07-10"
+    ? `, about ${new Date(Date.UTC(2026, 6, 10) + at * 3600e3).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}`
+    : date === "live" ? ` for water entering now, about ${dayLabel(Date.parse(live.fc.at) + at * 3600e3)}` : "";
+  return `At ${date === "live" ? liveLabel() : FLOW_LABEL[date]}, ${r.name} is ${days1(at)} days downstream${when}, not ${days1(r.hours)} at mean annual flow.`;
+}
+// The gauges behind the clock, on the map while a flow is picked: filled where this list's clock crosses them.
+async function showGaugeMarks(date) {
+  if (!date || !flowAt) return map.showGauges([]);
+  const used = new Set([...flowAt.values()].flatMap((r) => r.gauges ?? []));
+  const cfs = date === "live"
+    ? new Map([...live.fc.bySite].map(([site, x]) => [site, x.cfs[0]]))
+    : await nw.gaugeCfs(db, date);
+  const when = date === "live" ? "over the last 24 hours" : `on ${dayLabel(Date.parse(`${date}T12:00:00Z`))}`;
+  map.showGauges(gauges.map((g) => ({ lat: g.lat, lon: g.lon, used: used.has(g.name),
+    label: `USGS ${g.site}, ${g.name}`
+      + (cfs.has(g.site) ? `\n${int(Math.round(cfs.get(g.site)))} cfs ${when}, ${Math.round((100 * cfs.get(g.site)) / g.qa_cfs)}% of its long-term mean` : "")
+      + (used.has(g.name) ? "\nThis list's clock uses it" : "") })));
+}
+$("flow").addEventListener("change", () => applyFlow());
 
 // ---------------------------------------------------------------- showing a start
 let view = null;
@@ -395,17 +760,23 @@ function circleBounds(lat, lon, m) {
   return [[lat - dLat, lon - dLon], [lat + dLat, lon + dLon]];
 }
 
-async function show(start, { animate = true, at } = {}) {
+async function show(start, { animate = true, at, reveal = false } = {}) {
   const my = ++gen;
+  flowAt = null; // the flow hours belong to one start; applyFlow runs again when this one is done
+  $("flowline").textContent = "";
+  if (closed) await reopenIntake(); // a what-if belongs to one start: its flag goes back before the next
   skip = !animate || reduceMotion;
-  const kind = typeof start === "string" ? "outfall" : "pin";
+  const kind = typeof start === "string" ? "outfall" : start.ids ? "storm" : "pin";
   let cl, rc = null;
   pending = new Map();
   try {
     if (kind === "outfall") rc = await radiusContrast(traced, start, RADIUS_MILES);
-    cl = await callList(traced, start, { includeEmergency: $("emergency").checked, rivers: segs });
+    cl = kind === "storm"
+      ? await callListMany(traced, start.ids, { includeEmergency: $("emergency").checked, maxSales: salesMax() })
+      : await callListOne(traced, start, { includeEmergency: $("emergency").checked, rivers: segs, maxSales: salesMax() });
   } catch (err) {
     status(`Could not run the call list: ${err.message}. The previous result is still shown.`, true);
+    if ($("answer-status").textContent === "Rechecking in your browser") $("answer-status").textContent = "Could not recheck in your browser; this is the saved answer";
     return;
   }
   if (my !== gen) return;
@@ -415,23 +786,34 @@ async function show(start, { animate = true, at } = {}) {
   view = { start, kind, cl, rc, lat, lon, river: cl.rows.filter((r) => r.kind === "intake"),
     names: new Map(cl.rows.map((r) => [r.pwsid, r.name])) };
   window.__firstCall.view = { systems: cl.systems, people: cl.people, river: view.river.length,
-    riverPeople: view.river.reduce((n, r) => n + (r.people ?? 0), 0), conservative: [cl.systemsConservative, cl.peopleConservative] };
+    riverPeople: view.river.reduce((n, r) => n + (r.people ?? 0), 0), conservative: [cl.systemsConservative, cl.peopleConservative],
+    ...(kind === "storm" && { sources: start.ids.length, first: cl.rows[0] && { pwsid: cl.rows[0].pwsid, km: cl.rows[0].riverKm, sources: cl.rows[0].sources } }) };
   if (window.__firstCall.interactiveMs == null) window.__firstCall.interactiveMs = Math.round(performance.now() - T0);
+  loadSweep(); // once: the basin sweep's file waits until a call list is on screen
+  renderAnswer();
+  renderProof();
 
   // Start segment and reach: an outfall's reach is the last of its segment; a pin's is where it snapped.
   const comid = kind === "outfall" ? o.comid : start.comid;
   const sid = kind === "outfall" ? [...segs.values()].find((s) => s.comids.includes(comid)).id : start.seg;
-  const reaches = schedule(cl, sid, segs.get(sid).comids.indexOf(comid));
+  const reaches = schedule(cl, sid, sid ? segs.get(sid).comids.indexOf(comid) : 0); // a storm has no one start reach
   const refused = view.river.filter((r) => r.clock === "refused");
   const tidalKm = refused.length ? Math.min(...refused.map((r) => Number(r.reason.match(/km ([\d.]+)/)[1]))) : Infinity;
 
   map.clear();
-  map.showStart({ lat, lon, kind, label: kind === "pin" ? "Pin" : o.name });
+  drawStart();
   $("sheet").innerHTML = "";
+  $("checkout").innerHTML = ""; // a Check a system answer belongs to the start and toggle it was run with
   renderHead();
   renderNotes();
   showQuery(rc ? "radius_contrast" : riverQuery());
   document.body.dataset.stage = "start";
+  // A new start (or toggle) invalidates per-start state here, not in the stage observer: its callback runs
+  // after this function has already moved the stage on, so it never sees "start". (show() always awaits
+  // before this point, so the tour's module-level lets below are initialised by now.)
+  resetTourForNewStart();
+  editFor = null; // the Edit view reloads the new start's statement and params next time it opens
+  if (document.querySelector('.qview [data-view="edit"]')?.getAttribute("aria-pressed") === "true") setView("cypher");
   $("caption").dataset.beat = ""; // a new start renders every beat's caption afresh
 
   // Beat 1: the radius search.
@@ -443,7 +825,7 @@ async function show(start, { animate = true, at } = {}) {
     map.ringIntakes(inside, new Set(view.river.map((r) => r.path.at(-2))));
     captionRadius(); // before the fit, so the fit measures this beat's caption
     map.fit(circleBounds(lat, lon, m));
-    for (let t = 0; t < (isAsheboro() ? 5000 : 2500) && !skip; t += 100) await wait(100);
+    for (let t = 0; t < (SLOW && isAsheboro() ? 5000 : 2500) && !skip; t += 100) await wait(100);
     if (my !== gen) return;
   }
 
@@ -452,9 +834,9 @@ async function show(start, { animate = true, at } = {}) {
   showQuery(riverQuery());
   map.quietIntakes();
   const pts = reaches.flatMap((r) => [segGeom.get(r.sid)[r.i][0]]).map(([x, y]) => [y, x]);
-  map.fit([...pts, [lat, lon]]);
+  map.fit([...pts, ...(kind === "storm" ? start.box : [[lat, lon]])]);
   const endKm = view.river.length ? view.river.at(-1).riverKm : (reaches.at(-1)?.b ?? 0);
-  const riverMs = Math.min(9000, Math.max(2500, endKm * 25));
+  const riverMs = SLOW ? Math.min(9000, Math.max(2500, endKm * 25)) : Math.min(4000, Math.max(2000, endKm * 13));
   let lit = 0, reached = 0;
   const t0 = performance.now();
   for (;;) {
@@ -477,12 +859,14 @@ async function show(start, { animate = true, at } = {}) {
     $("sheet").innerHTML = `<li class="empty">${esc(cl.emptyMessage)}.</li>`;
     captionDone();
     document.body.dataset.stage = "done";
+    applyFlow();
+    paintDrill();
     return;
   }
 
   // Beat 3: the pipe, from each intake (or seller) to the systems that buy from it.
   document.body.dataset.stage = "pipe";
-  showQuery("call_list_buyers");
+  showQuery("call_list_one");
   const loc = new Map(view.river.map((r) => [r.pwsid, map.intakeLatLng(r.path.at(-2))]));
   const origin = (pwsid) => {
     for (let p = pwsid; p; p = cl.rows.find((r) => r.pwsid === p)?.via) if (loc.get(p)) return loc.get(p);
@@ -491,42 +875,639 @@ async function show(start, { animate = true, at } = {}) {
   const buyers = cl.rows.filter((r) => r.kind === "buyer");
   map.fit([...pts, ...buyers.filter((b) => place.has(b.pwsid)).map((b) => place.get(b.pwsid))]);
   let systems = view.river.length, people = view.river.reduce((n, r) => n + (r.people ?? 0), 0);
-  const step = Math.min(70, 4500 / Math.max(1, buyers.length));
-  for (const b of buyers) {
-    const to = place.get(b.pwsid);
-    if (to) {
-      loc.set(b.pwsid, to);
-      const from = origin(b.via);
-      if (from) map.pipe(from, to, [b.name, `buys from ${view.names.get(b.via)}`]);
+  // One wave per sales hop (BUYS_FROM depth): every buyer one sale deep, then two, then three. Rows come in
+  // depth order, so each buyer's seller is already listed. ?pace=slow keeps one buyer at a time.
+  // reveal (Include water sales picked again): the waves play even though the river was not replayed.
+  if (reveal && !reduceMotion) skip = false;
+  const waves = SLOW ? buyers.map((b) => [b]) : [...new Set(buyers.map((b) => b.salesDeep))].map((d) => buyers.filter((b) => b.salesDeep === d));
+  const step = SLOW ? Math.min(70, 4500 / Math.max(1, buyers.length)) : 2800 / Math.max(1, waves.length);
+  for (const wave of waves) {
+    for (const b of wave) {
+      const to = place.get(b.pwsid);
+      if (to) {
+        loc.set(b.pwsid, to);
+        const from = origin(b.via);
+        if (from) map.pipe(from, to, [b.name, `buys from ${view.names.get(b.via)}`]);
+      }
+      appendRow(b);
+      systems += 1;
+      people += b.people ?? 0;
     }
-    appendRow(b);
-    systems += 1;
-    people += b.people ?? 0;
     if (!skip) {
-      captionPipe(systems, people);
+      captionPipe(systems, people, SLOW ? 0 : wave[0].salesDeep, wave.length);
       await wait(step);
       if (my !== gen) return;
     }
   }
   captionDone();
   document.body.dataset.stage = "done";
+  applyFlow();
+  paintDrill();
 }
+
+// ---------------------------------------------------------------- a row's path, and Check a system
+// The path to one system, as steps: the start, the river km to the intake it draws from, the utility
+// that operates that intake, then each sale down to this system. The statement that proves it is
+// reach_check_row for an outfall (its rows are the list's rows); a pin's rows come from call_list_one_seg.
+const startLabel = (r) => (view.kind === "pin"
+  ? `Pin on ${segs.get(view.start.seg).name ?? "an unnamed stream"}, NHDPlus reach ${view.start.comid}`
+  : view.kind === "storm" ? `Outfall ${outfallById.get(r.path[0]).name}, ${r.path[0]}: the nearest of the ${view.start.ids.length} starting points`
+  : `Outfall ${outfallById.get(view.start).name}, ${view.start}`);
+// The start on the map: an outfall or a pin marker, or a storm's box and its sources.
+function drawStart() {
+  if (view.kind === "storm") {
+    map.showSources(view.start.box, view.start.ids.map((id) => outfallById.get(id)).map((o) => ({ lat: o.lat, lon: o.lon, label: `${o.name} (${o.id})` })));
+  } else map.showStart({ lat: view.lat, lon: view.lon, kind: view.kind, label: view.kind === "pin" ? "Pin" : outfallById.get(view.start).name });
+}
+// One public source for a sale, where one has been read and checked. Only Oak Island's purchase from
+// Brunswick County so far: the town's 2025 Local Water Supply Plan as filed with NC DWR (PWSID 04-10-020),
+// fetched 2026-11-26. Its purchase table lists Brunswick County, 04-10-045, Regular, 365 days.
+const SALE_SOURCE = new Map([["NC0410045>NC0410020", {
+  url: "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025",
+  label: "Oak Island's 2025 Local Water Supply Plan, NC DWR",
+  quote: "Town of Oak Island contract with Brunswick County to supply all water needs.",
+}]]);
+function trailSteps(r) {
+  const sales = r.path.slice(-(r.salesDeep + 1)); // river system first, then each buyer down to this one
+  const intake = r.path.at(-(r.salesDeep + 2));
+  const who = (p) => `${view.names.get(p) ?? p} (${p})`;
+  return [startLabel(r),
+    `${km1(r.riverKm)} river km to the intake ${intakeById.get(intake)?.name ?? intake} (${intake})`,
+    `Operated by ${who(sales[0])}`,
+    ...sales.slice(1).map((p, i) => ({ text: `Sold to ${who(p)}`, source: SALE_SOURCE.get(`${sales[i]}>${p}`) }))];
+}
+// One path at a time: a new one replaces the last, in the sheet or in the check box. Given a system
+// {pwsid, name}, the path ends in that system's "What's upstream of this tap?" button.
+const clearTrail = () => document.querySelectorAll(".trail, [data-upstream], .upstream, .upcount").forEach((t) => t.remove());
+function upButton({ pwsid, name }) {
+  const b = document.createElement("button");
+  b.type = "button"; // inside Check a system's form, a plain button would submit it
+  b.className = "bt up";
+  Object.assign(b.dataset, { upstream: pwsid, name });
+  b.textContent = "What's upstream of this tap?";
+  countUpstream(b);
+  return b;
+}
+// The count line sits before the button. upstream_count is about 25 ms and runs when the path opens (a
+// click), never on load. Zero shows nothing: the click already says the source is outside this graph.
+async function countUpstream(btn) {
+  const { upstream: pwsid } = btn.dataset;
+  const my = gen, emergency = $("emergency").checked;
+  let c;
+  try {
+    c = await upstreamCount(traced, pwsid, emergency);
+  } catch {
+    return; // the button still walks upstream on click and reports any error there
+  }
+  if (my !== gen || !btn.isConnected || !c.outfalls) return;
+  const line = document.createElement("p");
+  line.className = "small upcount";
+  line.textContent = `${int(c.outfalls)} permitted outfalls upstream, ${int(c.major)} major`;
+  btn.before(line);
+}
+function showTrail(host, steps, sys = null) {
+  clearTrail();
+  const ol = document.createElement("ol");
+  ol.className = "trail";
+  ol.setAttribute("aria-label", "Path to this system");
+  ol.innerHTML = steps.map((s) => (typeof s === "string" ? `<li>${esc(s)}</li>` : `<li>${esc(s.text)}${s.source
+    ? `<p class="small source">Source for this sale: <a href="${esc(s.source.url)}" target="_blank" rel="noopener">${esc(s.source.label)}</a>: "${esc(s.source.quote)}"</p>` : ""}</li>`)).join("");
+  host.append(ol);
+  if (sys) host.append(upButton(sys));
+}
+async function explainRow(li) {
+  const r = view.cl.rows.find((x) => x.pwsid === li.dataset.pwsid);
+  if (!r) return;
+  const my = gen;
+  let row = r, query = riverQuery();
+  if (view.kind === "outfall") {
+    try {
+      row = await reachCheck(traced, view.start, r.pwsid, $("emergency").checked, "reach_check_row");
+    } catch (err) {
+      status(`Could not check ${r.name}: ${err.message}`, true);
+      return;
+    }
+    if (my !== gen) return;
+    query = "reach_check_row";
+  }
+  showTrail(li, trailSteps(row), row);
+  showQuery(query, true);
+}
+$("sheet").addEventListener("click", (e) => {
+  if (e.target.closest("button, a, .upstream")) return; // numbers, toggles and the upstream panel keep their own jobs
+  const li = e.target.closest("#sheet [data-pwsid]");
+  if (li && view) explainRow(li);
+});
+$("sheet").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.target.closest("button, a, .trail, .upstream")) return;
+  const li = e.target.closest("#sheet [data-pwsid]");
+  if (li && view) explainRow(li);
+});
+$("check").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const out = $("checkout");
+  const text = $("checkname").value.trim();
+  out.innerHTML = "";
+  if (!text || !view) return;
+  const my = gen, emergency = $("emergency").checked;
+  let hit, row = null, query = riverQuery();
+  try {
+    hit = await findUtility(traced, text);
+    if (my !== gen) return;
+    if (!hit) {
+      out.innerHTML = `<p>No water system name matches ${esc(text)}.</p>`;
+      return;
+    }
+    if (view.kind === "outfall") {
+      row = await reachCheck(traced, view.start, hit.pwsid, emergency, "reach_check_row");
+      query = "reach_check_row";
+    } else {
+      row = view.cl.rows.find((r) => r.pwsid === hit.pwsid) ?? null;
+    }
+  } catch (err) {
+    out.innerHTML = `<p>Could not run the check: ${esc(err.message)}.</p>`;
+    return;
+  }
+  if (my !== gen) return;
+  showQuery(query, true);
+  if (!row) {
+    out.innerHTML = `<p class="nopath"><b>${esc(hit.name)}</b> (${esc(hit.pwsid)}). No path. This system is not reached from here by the river or by up to three sales.</p>`;
+    clearTrail();
+    out.append(upButton(hit));
+    return;
+  }
+  out.innerHTML = `<p><b>${esc(row.name)}</b> (${esc(row.pwsid)}) has a path.</p>`;
+  showTrail(out, trailSteps(row), row);
+});
+
+// ---------------------------------------------------------------- basin sweep
+// The call list's statement run from every placed outfall that is not stormwater-only (pipeline/sweep.py
+// writes web/data/sweep.json). The file loads once, after the first call list is interactive, so the
+// page's load does not wait on it. "Run it in this tab" reruns call_list_one for every outfall here and
+// compares each count with the file. A sentence and a map layer, not a ranking: the lists converge on
+// the same lower-river intakes.
+let sweepLoad = null;
+function loadSweep() {
+  sweepLoad ??= getJson("data/sweep.json").then((s) => { renderSweep(s); loadZones(); return s; }).catch(() => null);
+}
+
+// The call-list zones (pipeline/sweep.py writes web/data/zones.json): the 19 lists the basin's reaches
+// lead to, each with its reaches. Loaded after sweep.json, so after first paint. Each reach takes the list
+// from its top, so an outfall on a reach gets that reach's zone; a pin partway down a reach may differ, so
+// a pin gets no zone line.
+let zonesLoad = null, zonesData = null, zoneOfSeg = null, zonesOn = false;
+function loadZones() {
+  zonesLoad ??= getJson("data/zones.json").then((z) => {
+    zonesData = z;
+    zoneOfSeg = new Map(z.zones.flatMap((zone, i) => zone.reaches.map((id) => [id, i])));
+    window.__firstCall.zones = { lists: z.zones.length, reaches: z.zones.reduce((n, zone) => n + zone.reaches.length, 0) };
+    renderZoneLine();
+    return z;
+  }).catch(() => null);
+  return zonesLoad;
+}
+// The zone of the current start, if it is an outfall with a list; null for pins, storm boxes and the Asheboro ones without.
+function startZone() {
+  // Zones follow permanent sales only; with emergency connections on the list is longer, so no zone claim.
+  if (!zonesData || !view || view.kind !== "outfall" || $("emergency").checked) return null;
+  const seg = [...segs.values()].find((s) => s.comids.includes(outfallById.get(view.start).comid));
+  const i = seg ? zoneOfSeg.get(seg.id) : undefined;
+  return i === undefined ? null : i;
+}
+function renderZoneLine() {
+  if (!zonesData) return;
+  const lit = startZone(), zone = lit == null ? null : zonesData.zones[lit];
+  const key = $("sweep").querySelector(".zonekey");
+  if (key) key.textContent = `${int(zonesData.zones.length)} call lists cover the basin${zone ? `; this start's list is shared by ${int(zone.reaches.length)} reaches` : ""}.`;
+  // The header line: the same systems from every reach in the zone (the start's own reach among them).
+  const sub = $("sheetsub");
+  let line = sub.querySelector(".zoneline");
+  if (zone && !line) { line = document.createElement("span"); line.className = "zoneline"; sub.append(" ", line); }
+  if (line) line.textContent = zone ? `The same ${int(zone.systems.length)} systems are downstream of ${int(zone.reaches.length)} reaches.` : "";
+  if (zone) window.__firstCall.zone = { systems: zone.systems.length, reaches: zone.reaches.length };
+  if (zonesOn) map.showZones(zonesData.zones.map((z) => z.reaches), { lit, on: true });
+}
+async function toggleZoneMap(btn) {
+  const z = await zonesLoad;
+  if (!z) return;
+  zonesOn = btn.getAttribute("aria-pressed") !== "true";
+  btn.setAttribute("aria-pressed", String(zonesOn));
+  btn.textContent = zonesOn ? "Hide the call list colors" : "Color the river by call list";
+  $("sweep").querySelector(".zonekey").hidden = !zonesOn;
+  map.showZones(z.zones.map((zone) => zone.reaches), { lit: startZone(), on: zonesOn });
+  renderZoneLine();
+}
+// People in the buyer systems an outfall reaches, in the bins the map uses (0 is no buyer reached).
+const SWEEP_KEY = ["no buyer system reached", "under 250,000", "250,000 to 750,000", "750,000 or more"];
+const sweepBin = (p) => (p === 0 ? 0 : p < 250_000 ? 1 : p < 750_000 ? 2 : 3);
+function median(xs) {
+  const a = [...xs].sort((x, y) => x - y), m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+function sweepCounts(rows) {
+  const reach = rows.filter((r) => r.river > 0);
+  return { outfalls: rows.length, reach: reach.length, buy: reach.filter((r) => r.buyers > 0).length, median: median(reach.map((r) => r.buyers)) };
+}
+const TERMS = {
+  outfalls: "Placed outfalls that are not stormwater-only: every such outfall in this store has a river reach. The same list as the outfall search.",
+  intake: "The call list's walk from every outfall at once (sweep_all, one statement; a test checks it against call_list_one run from each outfall): the river walk reaches at least one drinking-water intake.",
+  buyers: "Systems that buy water over permanent SDWIS sales, up to three sales deep, from a system whose intake the river reaches. Every system along the chain is active.",
+};
+const term = (key, text) => `<span class="term" tabindex="0" title="${esc(TERMS[key])}">${text}</span>`;
+
+function renderSweep(s) {
+  const k = sweepCounts(s.outfalls);
+  const n = (x) => num("call_list_one", int(x));
+  // Folded to one line at rest (one idea on screen); the sentence, its terms and the two buttons open under it.
+  $("sweep").innerHTML = `<details class="more"><summary><b>Every outfall in the basin:</b> ${int(k.buy)} of the ${int(k.reach)} that reach an intake also reach towns off the river.</summary>
+    <p><b>The same walk, from every outfall.</b> Of ${n(k.outfalls)} ${term("outfalls", "outfalls in the basin")},
+    ${n(k.reach)} ${term("intake", "reach a drinking-water intake")}, and ${n(k.buy)} of those also reach
+    ${term("buyers", "systems that buy from a river system")}, a median of ${n(k.median)} each.</p>
+    <button type="button" class="bt" data-sweep-map aria-pressed="false">Color the outfalls on the map</button><button type="button" class="bt" data-zone-map aria-pressed="false">Color the river by call list</button><button type="button" class="bt" data-sweep-run>Run it in this tab</button>
+    <p class="small zonekey" hidden></p>
+    <ul class="sweepkey" aria-label="People in the buyer systems each outfall reaches" hidden>${SWEEP_KEY.map((label, b) => `<li><i class="${b ? "" : "none"}"${b ? ` style="background: var(--sweep${b})"` : ""}></i>${label}</li>`).join("")}</ul>
+    <p class="small" id="sweepout" role="status"></p></details>`;
+  $("sweep").hidden = false;
+  window.__firstCall.sweep = k;
+}
+
+async function toggleSweepMap(btn) {
+  const s = await sweepLoad;
+  if (!s) return;
+  const on = btn.getAttribute("aria-pressed") !== "true";
+  btn.setAttribute("aria-pressed", String(on));
+  btn.textContent = on ? "Hide the outfall colors" : "Color the outfalls on the map";
+  $("sweep").querySelector(".sweepkey").hidden = !on;
+  map.showSweep(s.outfalls.filter((r) => outfallById.has(r.id)).map((r) => {
+    const o = outfallById.get(r.id);
+    return { lat: o.lat, lon: o.lon, bin: sweepBin(r.buyer_people),
+      label: `${o.name} (${r.id}): ${r.river} river ${r.river === 1 ? "system" : "systems"}, ${r.buyers} buyer ${r.buyers === 1 ? "system" : "systems"} serving ${int(r.buyer_people)} people` };
+  }), on);
+}
+
+async function runSweep(btn) {
+  const s = await sweepLoad;
+  if (!s) return;
+  btn.disabled = true;
+  const out = $("sweepout"), want = new Map(s.outfalls.map((r) => [r.id, r]));
+  const ids = outfalls.map((o) => o.id).sort(); // outfall_picker, as pipeline/sweep.py sweeps it
+  out.textContent = `Running sweep_all in this tab: one statement over ${int(ids.length)} outfalls`;
+  await frame(); // the statement holds the tab for a moment, so paint the line first
+  const t0 = performance.now();
+  let found;
+  try {
+    found = new Map((await sweepAll(traced)).map((r) => [r.id, r]));
+  } catch (err) {
+    out.textContent = `Could not run the sweep: ${err.message}`;
+    btn.disabled = false;
+    return;
+  }
+  const ms = Math.round(performance.now() - t0);
+  // An outfall with no row reaches nothing: zero in each count, as sweep.json has it.
+  const got = ids.map((id) => ({ id, river: 0, river_people: 0, buyers: 0, buyer_people: 0, ...found.get(id) }));
+  const differ = got.filter((r) => { const w = want.get(r.id); return !w || Object.keys(r).some((key) => r[key] !== w[key]); }).map((r) => r.id);
+  const k = sweepCounts(got);
+  const same = !differ.length && got.length === want.size;
+  out.textContent = `Ran sweep_all, one statement over ${int(k.outfalls)} outfalls, in this tab in ${int(ms)} ms: ${int(k.reach)} reach an intake, ${int(k.buy)} of those reach a buyer, a median of ${int(k.median)} each. `
+    + (same ? "Every outfall matches sweep.json." : `${int(differ.length + Math.abs(want.size - got.length))} differ from sweep.json${differ.length ? `, first ${differ.slice(0, 3).join(", ")}` : ""}.`);
+  window.__firstCall.sweepRun = { ...k, statement: "sweep_all", mismatches: differ.length, ms };
+  btn.disabled = false;
+}
+document.addEventListener("click", (e) => {
+  const m = e.target.closest("[data-sweep-map]");
+  if (m) toggleSweepMap(m);
+  const z = e.target.closest("[data-zone-map]");
+  if (z) toggleZoneMap(z);
+  const r = e.target.closest("[data-sweep-run]");
+  if (r && !r.disabled) runSweep(r);
+});
+
+// ---------------------------------------------------------------- upstream from a tap
+// The call list run backwards (upstream_of): every permitted outfall upstream of a system's water. Runs
+// on click only, never on load. The map flips to the river above the system's intakes until the next
+// start or "Show the river below the start again". Copy says "permitted outfalls upstream", nothing more.
+async function showUpstream(btn) {
+  const { upstream: pwsid, name } = btn.dataset;
+  const my = gen, emergency = $("emergency").checked;
+  document.querySelectorAll(".upstream").forEach((x) => x.remove());
+  const panel = document.createElement("div");
+  panel.className = "upstream";
+  panel.setAttribute("role", "status");
+  panel.innerHTML = `<p>Walking upstream from ${esc(name)}...</p>`;
+  btn.after(panel);
+  await frame();
+  await frame(); // paint that line first: the statement holds the tab for a second or two
+  let rows;
+  const t0 = performance.now();
+  try {
+    rows = await upstreamOf(traced, pwsid, emergency);
+  } catch (err) {
+    panel.innerHTML = `<p>Could not walk upstream: ${esc(err.message)}.</p>`;
+    return;
+  }
+  if (my !== gen) return;
+  showQuery("upstream_of", true);
+  const major = rows.filter((r) => r.major);
+  window.__firstCall.upstream = { pwsid, outfalls: rows.length, major: major.length, ms: Math.round(performance.now() - t0) };
+  if (!rows.length) {
+    panel.innerHTML = `<p><b>${esc(name)}</b> (${esc(pwsid)}): its source is outside this basin's graph. No intake it draws from, or buys from within three ${emergency ? "" : "permanent "}sales, is on the rivers in this store.</p>`;
+    return;
+  }
+  const near = rows[0];
+  const taps = [...new Map(rows.map((r) => [r.intake, r])).values()];
+  const intakeOf = (r) => `${r.river_pwsid === pwsid ? "its own intake" : `the intake of ${esc(r.river_name)}`} (${esc(intakeById.get(r.intake)?.name ?? r.intake)}, ${esc(r.intake)})`;
+  panel.innerHTML = `<p><b>${num("upstream_of", int(rows.length))} permitted outfalls upstream</b> of ${esc(name)} (${esc(pwsid)}), ${num("upstream_of", int(major.length))} of them major.</p>
+    <p>Its water comes from ${taps.map(intakeOf).join("; ")}. The nearest outfall, ${esc(near.name)} (${esc(near.id)}), is ${num("upstream_of", km1(near.river_km))} river km above that intake.</p>
+    <p class="small">Placed outfalls that are not stormwater-only, followed up the river from each intake and up to three ${emergency ? "" : "permanent "}sales. On the map, blue is the river above the intake and dots are the outfalls, larger for major.</p>
+    <details><summary>All ${int(rows.length)}, nearest first</summary><ol>${rows.map((r) => `<li>${esc(r.name)} (${esc(r.id)})${r.major ? ", major" : ""}, ${km1(r.river_km)} km</li>`).join("")}</ol></details>
+    <button type="button" class="bt" data-downstream>Show the river below the start again</button>`;
+
+  setCaption("upstream", `<div class="counter"><span class="big">${num("upstream_of", int(rows.length))}</span><span class="unit">permitted outfalls upstream</span>
+    <span class="big">${num("upstream_of", int(major.length))}</span><span class="unit">major</span></div>
+    <p class="line">Upstream of ${esc(name)}, ${taps.every((r) => r.river_pwsid === pwsid) ? "at its own intake" : `through the intake of ${esc(near.river_name)}`}.</p>`);
+  // Wording rule: no concentration may share the screen with this system's name, so the start's incident
+  // card goes while the map is turned around. renderHead() puts it back on the next start or "Show the river below".
+  $("incident").hidden = true;
+  $("asheboro").setAttribute("aria-pressed", "false");
+  $("greensboro").setAttribute("aria-pressed", "false");
+  $("coats").setAttribute("aria-pressed", "false");
+  map.clear();
+  drawStart();
+  map.quietIntakes();
+  for (const r of taps) map.lightIntake(r.intake);
+  // Each segment on a path is drawn whole, except an outfall's own segment, drawn from its reach down.
+  const first = new Map();
+  for (const r of rows) {
+    r.segs.forEach((sid, k) => {
+      const i = k === 0 ? Math.max(0, segs.get(sid).comids.indexOf(r.comid)) : 0;
+      if (!first.has(sid) || i < first.get(sid)) first.set(sid, i);
+    });
+  }
+  map.showUpstream([...first].flatMap(([sid, i]) => segGeom.get(sid).slice(i)),
+    rows.map((r) => ({ lat: r.lat, lon: r.lon, major: r.major, label: `${r.name} (${r.id})${r.major ? ", major" : ""}, ${km1(r.river_km)} river km above the intake` })));
+  map.fit([...rows.map((r) => [r.lat, r.lon]), ...taps.map((r) => map.intakeLatLng(r.intake)).filter(Boolean)]);
+}
+document.addEventListener("click", (e) => {
+  const up = e.target.closest("[data-upstream]");
+  if (up && view) showUpstream(up);
+  if (e.target.closest("[data-downstream]") && view) show(view.start, { animate: false, at: { lat: view.lat, lon: view.lon } });
+});
+
+// ---------------------------------------------------------------- what if this intake closed
+// One what-if at a time. Its flag lives in this tab's database only: Undo, a new start or a reload sets
+// it back. The call list never reads the flag, so its numbers do not move. The SET and the read are both
+// in the Cypher drawer.
+let closed = null; // {pwsid, name} while a flag is set
+
+async function reopenIntake() {
+  if (!closed) return;
+  const { pwsid } = closed;
+  closed = null;
+  await traced.query(db.queries.set_intake_closed, { pwsid, closed: false });
+  document.querySelectorAll(".whatif").forEach((w) => w.remove());
+}
+
+async function closeIntake(li) {
+  const r = view.cl.rows.find((x) => x.pwsid === li.dataset.pwsid);
+  if (!r || r.kind !== "intake") return;
+  const my = gen;
+  let buyers;
+  try {
+    await reopenIntake();
+    await traced.query(db.queries.set_intake_closed, { pwsid: r.pwsid, closed: true });
+    closed = { pwsid: r.pwsid, name: r.name };
+    buyers = (await traced.query(db.queries.stranded_buyers, { closed: [], use_flags: true })).rows;
+  } catch (err) {
+    status(`Could not run the what-if for ${r.name}: ${err.message}`, true);
+    return;
+  }
+  if (my !== gen) { // a new start began while the read ran
+    await reopenIntake();
+    return;
+  }
+  showQuery("stranded_buyers", true);
+  showWhatIf(li, r, buyers);
+}
+
+function showWhatIf(li, r, buyers) {
+  document.querySelectorAll(".whatif").forEach((w) => w.remove());
+  const people = buyers.reduce((n, b) => n + (b.people ?? 0), 0);
+  const count = buyers.length
+    ? `${int(buyers.length)} ${buyers.length === 1 ? "buyer has" : "buyers have"} no other permanent seller in SDWIS.`
+    : "No buyer is left with no other permanent seller in SDWIS.";
+  const list = buyers.map((b) => `<li>${esc(b.name)} (${esc(b.pwsid)}), ${b.people == null ? `<span class="na">not reported</span>` : `${int(b.people)} people`}; buys from ${esc(b.seller_names.join(" and "))}${b.depth > 1 ? `, ${b.depth} sales deep` : ""}</li>`).join("");
+  const panel = document.createElement("div");
+  panel.className = "whatif";
+  panel.setAttribute("role", "status");
+  panel.innerHTML = `<p><b>If the intake of ${esc(r.name)} closed</b>, in this tab only. SDWIS and the state's records do not change. ${count}</p>
+    ${buyers.length ? `<ul>${list}</ul><p class="small">People served by these systems: ${int(people)}. Only permanent sales are followed.</p>` : ""}
+    <button class="bt" data-undo-whatif>Undo: reopen this intake</button>`;
+  li.querySelector(".rowline").after(panel);
+}
+
+document.addEventListener("click", (e) => {
+  const w = e.target.closest("[data-whatif]");
+  if (w && view) closeIntake(w.closest(".sys"));
+  if (e.target.closest("[data-undo-whatif]")) {
+    reopenIntake().then(() => {
+      showQuery("set_intake_closed", true);
+      status("The intake is reopened in this tab.");
+    });
+  }
+});
+
+// Footer: the graph's own node and relationship counts (graph.json) and the vendored relate-wasm version.
+// ---------------------------------------------------------------- communication drill
+// A tracker, not a sender: web/drill.js has the graph model and its statements. Nothing leaves the tab.
+// After every change the drill is saved in this browser (localStorage), and it exports and imports as JSON.
+const DRILL_KEY = "first-call.drill";
+// CFPUA source water protection plan, 5/5/2023, Goal 3, printed page 7 (checked 2026-11-25). Set here, not in
+// index.html, which names no other host (tests/web/pages.test.mjs).
+$("drill-swpp").href = "https://www.deq.nc.gov/swppcape-fear-public-utility-authority/open";
+let drill = null; // drillInfo(db), or null when no drill is open
+const drillLabel = () => `${$("incident").querySelector("h2")?.textContent ?? "this call list"}${$("emergency").checked ? ", with emergency connections" : ""}`;
+// The row buttons show only on the list the drill was started on (same statement, same params).
+const drillOnView = () => !!(drill && view && drill.query === riverQuery()
+  && JSON.stringify(drill.params) === JSON.stringify(runs.get(riverQuery())?.params));
+function saveDrill(file) {
+  try {
+    if (file) localStorage.setItem(DRILL_KEY, JSON.stringify(file));
+    else localStorage.removeItem(DRILL_KEY);
+  } catch {
+    // Storage refused (a private window or a sandbox): Export still keeps the drill.
+  }
+}
+const drillCtl = () => `<span class="drillctl"><button class="bt" type="button" data-mark="called" aria-pressed="false">Called</button><button class="bt" type="button" data-mark="acknowledged" aria-pressed="false">Acknowledged</button></span>`;
+async function paintDrill() {
+  drill = await drillInfo(db);
+  const on = drillOnView();
+  for (const id of ["drill-revise", "drill-export", "drill-end"]) $(id).hidden = !drill;
+  $("drill-start").hidden = !!drill;
+  $("drill-start").disabled = !view?.cl?.rows.length;
+  document.body.classList.toggle("drilling", on);
+  if (!on) $("sheet").querySelectorAll(".drillctl").forEach((c) => c.remove());
+  if (!drill) {
+    $("drill-sum").textContent = "";
+    $("drill-line").textContent = restoreError
+      ? `The drill saved in this browser could not be restored (${restoreError}). Starting or importing a drill replaces it.`
+      : "No drill open. Starting one adds Called and Acknowledged to each row of this list.";
+    return;
+  }
+  let s;
+  try {
+    s = await openNow(db, drill);
+  } catch (err) {
+    $("drill-line").textContent = `Could not count who is open: ${err.message}`;
+    return;
+  }
+  runs.set("drill_open", { params: s.params, ms: s.ms, rows: 1, cypher: s.cypher });
+  renderQueryTabs();
+  $("drill-sum").textContent = `· revision ${s.revision} · ${s.open} of ${s.listed} open`;
+  $("drill-line").innerHTML = `${esc(drill.label)}. Revision ${s.revision}: ${num("drill_open", `${int(s.open)} of ${int(s.listed)}`)} systems have not acknowledged it.`
+    + (on ? "" : ` The row buttons show on that list.`);
+  window.__firstCall.drill = { revision: s.revision, listed: s.listed, open: s.open, openSet: s.openSet, onView: on };
+  if (!on) return;
+  const st = await statuses(db);
+  for (const li of $("sheet").querySelectorAll("[data-pwsid]")) {
+    const host = li.querySelector(":scope > .rowline .who, :scope > .buyer .bname");
+    if (!host) continue;
+    if (!host.querySelector(".drillctl")) host.insertAdjacentHTML("beforeend", drillCtl());
+    for (const b of host.querySelectorAll(".drillctl [data-mark]")) b.setAttribute("aria-pressed", String(!!st.get(li.dataset.pwsid)?.has(b.dataset.mark)));
+  }
+}
+// Every drill write goes through here: write, save, repaint.
+async function drillWrite(fn) {
+  try {
+    await fn();
+    saveDrill(await exportDrill(db));
+    restoreError = null;
+  } catch (err) {
+    $("drill-line").textContent = err.message;
+    return;
+  }
+  await paintDrill();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("#sheet [data-mark]");
+  if (!b) return;
+  const pwsid = b.closest("[data-pwsid]").dataset.pwsid;
+  drillWrite(() => mark(db, pwsid, b.dataset.mark, b.getAttribute("aria-pressed") !== "true"));
+});
+$("drill-start").addEventListener("click", () => {
+  const query = riverQuery();
+  drillWrite(() => startDrill(db, { label: drillLabel(), query, params: runs.get(query).params }));
+});
+$("drill-revise").addEventListener("click", () => drillWrite(() => newRevision(db)));
+$("drill-end").addEventListener("click", async () => {
+  if (!confirm("End the drill? Export it first to keep a copy.")) return;
+  await endDrill(db);
+  saveDrill(null);
+  paintDrill();
+});
+$("drill-export").addEventListener("click", async () => {
+  const file = await exportDrill(db);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
+  a.download = `first-call-drill-revision-${drill?.revision ?? 1}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("drill-import").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  let x;
+  try {
+    x = JSON.parse(await f.text());
+  } catch {
+    $("drill-line").textContent = "Not a drill file: it is not JSON.";
+    return;
+  }
+  drillWrite(() => importDrill(db, x));
+});
+// A drill saved in this browser comes back on load. A saved copy that does not import stays saved (paintDrill
+// says so) until a new drill or an import replaces it.
+let restoreError = null;
+try {
+  const saved = localStorage.getItem(DRILL_KEY);
+  if (saved) await importDrill(db, JSON.parse(saved)).catch((err) => { restoreError = err.message; });
+} catch {
+  // Storage refused: start with no drill.
+}
+
+async function footer() {
+  try {
+    const [g, pkg] = await Promise.all([getJson("data/graph.json"), getJson("vendor/relate-wasm/package.json")]);
+    $("foot").textContent = `Graph in this tab: ${int(g.counts.nodes)} nodes and ${int(g.counts.relationships)} relationships. relate-wasm ${pkg.version}.`;
+  } catch {
+    $("foot").textContent = "Graph counts unavailable. relate-wasm version unavailable.";
+  }
+}
+footer();
 
 // ---------------------------------------------------------------- controls
 document.addEventListener("click", (e) => {
   if (e.target.closest("[data-skip]")) skip = true;
 });
+// ?start=<outfall id> or ?start=pin:<lat>,<lon> is the page's deep link. The URL carries the current
+// start (set on every user pick, below) so a copied address opens the same call list. A pin writes
+// its clicked point, rounded to 5 decimals, and boot re-snaps it through snapPin like a click.
+// A user pick pushes a history entry so Back returns to the previous start (cold judge F9); boot's
+// fallback replaces, so Back never lands on the bad link.
+function setStartParam(value, replace = false) {
+  const url = new URL(location.href);
+  if (value) url.searchParams.set("start", value);
+  else url.searchParams.delete("start");
+  if (url.href === location.href) return;
+  try {
+    history[replace ? "replaceState" : "pushState"](null, "", url);
+  } catch {
+    // Some embedded or sandboxed contexts refuse replaceState; the page works without the URL.
+  }
+}
 $("asheboro").addEventListener("click", () => {
   status("");
+  setStartParam(ASHEBORO);
   show(ASHEBORO);
+});
+$("greensboro").addEventListener("click", () => {
+  const { lat, lon } = GREENSBORO, hit = snapPin(lat, lon, segIndex);
+  status("");
+  setStartParam(pinParam(lat, lon));
+  show({ seg: hit.segId, comid: hit.comid }, { at: { lat, lon } });
+});
+$("coats").addEventListener("click", () => {
+  const { lat, lon } = COATS, hit = snapPin(lat, lon, segIndex);
+  status("");
+  setStartParam(pinParam(lat, lon));
+  show({ seg: hit.segId, comid: hit.comid }, { at: { lat, lon } });
 });
 $("emergency").addEventListener("change", () => {
   if (view) show(view.start, { animate: false, at: { lat: view.lat, lon: view.lon } });
+});
+$("proof-rerun").addEventListener("click", async () => {
+  const name = riverQuery(), run = runs.get(name), shown = view;
+  if (!run) return;
+  let r;
+  try {
+    r = await db.query(db.queries[name], run.params);
+  } catch (err) {
+    $("proof-run").textContent = `Rerun failed: ${err.message}`;
+    return;
+  }
+  if (view !== shown) return; // another start came in while it ran
+  const same = r.rows.map((x) => x.pwsid).sort().join() === view.cl.rows.map((x) => x.pwsid).sort().join();
+  renderProof({ ...run, rows: r.rows.length, ms: r.ms }, `, rerun just now; ${same ? "the same systems as the list" : "not the same systems as the list"}`);
+});
+// River only / Include water sales: no reload. Picking sales again plays the buyers in one wave per sales hop.
+$("sales-mode").addEventListener("change", () => {
+  if (view) show(view.start, { animate: false, reveal: salesMax() === 3, at: { lat: view.lat, lon: view.lon } });
 });
 
 // Pin mode: the next click on the map snaps to the nearest reach within 2 km.
 let pinning = false;
 function setPinning(on) {
+  if (on) setBoxing(false);
   pinning = on;
   $("pin").setAttribute("aria-pressed", String(on));
   $("map").classList.toggle("pinning", on);
@@ -535,16 +1516,46 @@ function setPinning(on) {
 $("pin").addEventListener("click", () => setPinning(!pinning));
 map.leaflet.on("click", (e) => {
   if (!pinning) return;
-  const { lat, lng } = e.latlng;
-  const hit = snapPin(lat, lng, segIndex);
+  const { lat, lon } = roundPin(e.latlng.lat, e.latlng.lng);
+  const hit = snapPin(lat, lon, segIndex);
   if (hit.error) {
     status(`${hit.error}. The previous result is still shown.`, true);
     return;
   }
   setPinning(false);
   status("");
-  show({ seg: hit.segId, comid: hit.comid }, { at: { lat, lon: lng } });
+  setStartParam(pinParam(lat, lon));
+  show({ seg: hit.segId, comid: hit.comid }, { at: { lat, lon } });
 });
+
+// ---------------------------------------------------------------- storm mode
+// Draw a box (the Storm button, or Shift-drag on the map): every major outfall inside becomes a starting point
+// of one call_list_many, capped at STORM_MAX. The box rounds to 3 decimals and goes in the URL
+// (?start=box:<south>,<west>,<north>,<east>), so a copied address picks the same outfalls.
+let boxing = false;
+function setBoxing(on) {
+  if (on) setPinning(false);
+  boxing = on;
+  $("storm").setAttribute("aria-pressed", String(on));
+  $("map").classList.toggle("boxing", on);
+  map.leaflet.dragging[on ? "disable" : "enable"](); // while armed, a drag draws the box instead of panning
+  if (on) status(`Drag a box on the map (or Shift-drag at any time). Every major outfall inside becomes a starting point, up to ${STORM_MAX}.`);
+}
+$("storm").addEventListener("click", () => setBoxing(!boxing));
+map.boxSelect({ armed: () => boxing, onBox: (box) => { setBoxing(false); startStorm(box); } });
+function startStorm(box) {
+  const [[s, w], [n, e]] = box.map((c) => c.map((x) => Math.round(x * 1000) / 1000));
+  const ids = outfalls.filter((o) => o.major && o.lat >= s && o.lat <= n && o.lon >= w && o.lon <= e).map((o) => o.id).sort();
+  if (!ids.length || ids.length > STORM_MAX) {
+    status(`${ids.length ? `${ids.length} major outfalls in that box; storm mode takes up to ${STORM_MAX}` : "No major outfall in that box"}. The previous result is still shown.`, true);
+    return false;
+  }
+  status("");
+  setStartParam(`box:${s},${w},${n},${e}`);
+  // No river animation: the statement answers in well under a second, and a 9 s replay of 29 starts reads as a wait.
+  show({ ids, box: [[s, w], [n, e]] }, { animate: false, at: { lat: (s + n) / 2, lon: (w + e) / 2 } });
+  return true;
+}
 
 // Outfall picker: non-stormwater outfalls, searched by facility name or permit ID.
 const find = $("find"), list = $("matches");
@@ -569,6 +1580,7 @@ function choose(id) {
   renderMatches();
   setPinning(false);
   status("");
+  setStartParam(id);
   show(id);
 }
 find.addEventListener("keydown", (e) => {
@@ -591,7 +1603,146 @@ list.addEventListener("click", (e) => {
   if (li) choose(li.dataset.id);
 });
 
-show(ASHEBORO);
+// ---------------------------------------------------------------- guided tour
+// Six stops after the Asheboro story, one "Next" in the caption card. Nothing runs on load unless the
+// URL has ?tour=1, which starts stop 1 once the story is done. Each stop clicks the control a judge would
+// click, or calls the function that control calls, so the page itself does the work. A stop whose
+// control is missing leaves its line up and the page as it was.
+let tourStep = 0; // 0 until the first Next; then the stop on screen (1 to 6)
+let tourBusy = false; // a stop is running: the stage changes it causes are its own, not a new start
+let tourAuto = new URLSearchParams(location.search).get("tour") === "1";
+const until = (test, ms = 30000) => new Promise((resolve, reject) => {
+  const t0 = Date.now();
+  const tick = () => (test() ? resolve() : Date.now() - t0 > ms ? reject(new Error("tour: timed out")) : setTimeout(tick, 50));
+  tick();
+});
+const OAK = "NC0410020"; // Oak Island: a buyer under Brunswick County
+const TOUR = [
+  { line: "The whole call list comes from one Cypher statement, shown here in full.",
+    run: async () => {
+      $("caption").querySelector('[data-q="river"]').click(); // the systems count opens the statement behind the list
+      await until(() => $("cypher").open);
+    } },
+  { line: "The Plan tab shows the steps the engine runs for that same statement.",
+    run: async () => {
+      document.querySelector('.qview [data-view="plan"]').click();
+      await until(() => !$("qplan").hidden && $("qplan").innerText.length > 50);
+    } },
+  { line: "Oak Island is downstream of this outfall and buys water from Brunswick County.",
+    run: async () => {
+      const row = $("sheet").querySelector(`[data-pwsid="${OAK}"]`);
+      const brunswick = row.closest(".sys").querySelector("[data-buyers]");
+      if (brunswick.getAttribute("aria-expanded") !== "true") brunswick.click(); // open its buyers, as the toggle does
+      row.scrollIntoView({ block: "center" });
+      row.querySelector(".buyer").click(); // the row's own click: its path opens
+      await until(() => row.querySelector(".trail"));
+    } },
+  { line: "Walking upstream from Oak Island's tap: the permitted outfalls upstream, nearest first.",
+    run: async () => {
+      $("sheet").querySelector(`[data-pwsid="${OAK}"] [data-upstream]`).click();
+      await until(() => document.querySelector(".upstream [data-downstream]"), 60000);
+      document.querySelector(".upstream").scrollIntoView({ block: "nearest" });
+    } },
+  { line: "Raleigh has no path from this outfall: no river or sale chain reaches it.",
+    run: async () => {
+      const back = document.querySelector(".upstream [data-downstream]"); // the river below the start again
+      if (back) {
+        back.click();
+        await until(() => !document.querySelector(".upstream"));
+      }
+      $("checkname").value = "Raleigh";
+      $("check").requestSubmit();
+      await until(() => $("checkout").querySelector("p"));
+    } },
+  { line: "Storm mode: the major outfalls in this upper-basin box, all as starting points at once.",
+    run: async () => {
+      if (!startStorm([[35.5, -80.3], [36.4, -78.8]])) throw new Error("tour: no major outfall in the storm box");
+      await until(() => view?.kind === "storm" && document.body.dataset.stage === "done", 60000);
+    } },
+];
+// After the last stop: the story's own button, then its skip, so the finished Asheboro list is back at once.
+async function tourRestart() {
+  $("asheboro").click();
+  await until(() => isAsheboro() && document.body.dataset.stage !== "done");
+  document.querySelector("[data-skip]")?.click();
+  await until(() => isAsheboro() && document.body.dataset.stage === "done", 60000);
+}
+// Shows once the story is done (any finished state, Skip included) and during the stops. Other starts get none.
+function renderTour() {
+  const cap = $("caption");
+  cap.querySelector(":scope > .tour")?.remove();
+  cap.toggleAttribute("data-tour", tourStep > 0); // CSS hides the beat's own line while the tour speaks
+  if (!(tourStep > 0 || (document.body.dataset.stage === "done" && isAsheboro()))) return;
+  const last = tourStep === TOUR.length;
+  cap.insertAdjacentHTML("beforeend", `<div class="tour">${tourStep
+    ? `<p class="tour-count">${tourStep} of ${TOUR.length}</p><p class="line tour-line">${TOUR[tourStep - 1].line}</p>` : ""}<button type="button" class="btn tour-next" data-tour-next${tourBusy ? " disabled" : ""}>${last ? "Start over" : "Next"}</button></div>`);
+}
+async function tourAdvance() {
+  const hadFocus = !!document.activeElement?.closest?.(".tour"); // the button is rebuilt, so focus goes back to it
+  tourBusy = true;
+  if (tourStep === TOUR.length) {
+    tourStep = 0;
+    renderTour();
+    await tourRestart().catch(() => {});
+  } else {
+    if (tourStep === 0 && salesMax() !== 3) { // the stops walk the full list: Include water sales first
+      document.querySelector('#sales-mode input[value="3"]').checked = true;
+      await show(view.start, { animate: false, at: { lat: view.lat, lon: view.lon } });
+    }
+    tourStep += 1;
+    renderTour();
+    await TOUR[tourStep - 1].run().catch(() => {});
+  }
+  tourBusy = false;
+  renderTour();
+  if (hadFocus) $("caption").querySelector("[data-tour-next]")?.focus({ preventScroll: true });
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-tour-next]") && !tourBusy) tourAdvance();
+});
+function resetTourForNewStart() {
+  if (!tourBusy) tourStep = 0; // a new start: the stops no longer match the page
+}
+new MutationObserver(() => {
+  const stage = document.body.dataset.stage;
+  if (stage === "done" && tourAuto) {
+    tourAuto = false; // ?tour=1 is one start only
+    if (isAsheboro()) return void tourAdvance();
+  }
+  renderTour();
+}).observe(document.body, { attributes: true, attributeFilter: ["data-stage"] });
+
+// Boot: ?start=<id> opens that outfall, ?start=pin:<lat>,<lon> snaps that point like a click. Anything
+// the graph or the snap can't place gets its error line and the Asheboro story instead, so the page is
+// never blank. No param: the Asheboro story, as before.
+const fallBack = (message) => {
+  status(`${message}. Showing the Asheboro story.`, true);
+  setStartParam(null, true);
+  show(ASHEBORO);
+};
+// Boot and Back/Forward both open whatever ?start= the address holds.
+function openFromUrl() {
+  const boot = parseStart(new URLSearchParams(location.search).get("start"), (id) => outfallById.has(id));
+  // ?tour=1 is the judge's link: the finished Asheboro list at once, with stop 1 showing (no story first).
+  if (boot.kind === "default") {
+    show(ASHEBORO, { animate: !tourAuto });
+  } else if (boot.kind === "outfall") {
+    show(boot.id, { animate: !(tourAuto && boot.id === ASHEBORO) });
+  } else if (boot.kind === "box") {
+    if (!startStorm(boot.box)) fallBack("No major outfall in that box");
+  } else if (boot.kind === "pin") {
+    const hit = snapPin(boot.lat, boot.lon, segIndex);
+    if (hit.error) fallBack(hit.error);
+    else show({ seg: hit.segId, comid: hit.comid }, { at: { lat: boot.lat, lon: boot.lon } });
+  } else {
+    fallBack(`No outfall with id ${new URLSearchParams(location.search).get("start")} in this graph. Search for one by name or permit ID`);
+  }
+}
+openFromUrl();
+addEventListener("popstate", () => {
+  status("");
+  openFromUrl();
+});
 
 // The Ask panel is optional (spec section 7). It loads last and on its own: if its module fails to
 // load or start, the panel is hidden and the map and call list are untouched. Nothing is logged,

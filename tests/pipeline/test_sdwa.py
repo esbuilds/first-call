@@ -2,8 +2,10 @@ from collections import Counter
 
 import pytest
 
+import re
+
 from pipeline.fetch import fetch_sdwa_nc
-from pipeline.sdwa import load_sales, load_utilities
+from pipeline.sdwa import _ext, _phone, load_sales, load_utilities
 
 
 @pytest.fixture(scope="module")
@@ -36,3 +38,28 @@ def test_backtick_apostrophes_normalized(sdwa):
     utilities, _ = sdwa
     assert utilities["NC0353130"]["name"] == "PILGRIM'S PRIDE WATER SYSTEM"
     assert not any("`" in u["name"] for u in utilities.values())
+
+
+def test_phone_formatting_rules():
+    assert _phone("919-777-1800") == "(919) 777-1800"
+    assert _phone(" (919) 777 1800 ") == "(919) 777-1800"
+    assert _phone("9197771800") == "(919) 777-1800"
+    # exactly 10 digits, or null
+    assert _phone("") is None
+    assert _phone(None) is None
+    assert _phone("777-1800") is None
+    assert _phone("1-919-777-1800") is None
+    assert _ext(" 57234 ") == "57234"
+    assert _ext("") is None
+    assert _ext("   ") is None
+    assert _ext(None) is None
+
+
+def test_phones_loaded(sdwa):
+    utilities, _ = sdwa
+    assert utilities["NC0353010"]["phone"] == "(919) 777-1800"  # Sanford
+    assert utilities["NC0353010"]["phone_ext"] is None
+    shaped = [u for u in utilities.values() if u["phone"] is not None]
+    assert shaped and all(re.fullmatch(r"\(\d{3}\) \d{3}-\d{4}", u["phone"]) for u in shaped)
+    assert all(u["phone_ext"] is None or u["phone_ext"] == u["phone_ext"].strip() != "" for u in utilities.values())
+    assert any(u["phone_ext"] for u in utilities.values())

@@ -1,0 +1,255 @@
+"""Layout checks in headless Chrome: phone widths, the desktop grid and the print sheet.
+
+    python3 tools/check_layout.py [--port 8751] [--pdf out.pdf]
+
+Not part of `make test`: it needs Playwright for Python (`pip install playwright`) and a
+Chromium. It serves web/ on 127.0.0.1 itself, on a port it first checks is free, and stops
+that server by PID when it is done. Set FIRST_CALL_CHROME to a Chrome or headless-shell binary
+if Playwright's own browser is not installed.
+
+What it checks, on the Asheboro call list (77 systems, every buyer list open):
+- 390 px and 360 px wide: the page does not scroll sideways, no two cells of a row overlap,
+  and every row still shows its SDWIS contact.
+- 1440 px wide: the six columns are 22, 118 (the phone), name, 50, 88 and 64 px on one line, and
+  one load makes 29 requests, all to this server (the README's per-load count).
+- 390, 360, 1024, 1100 and 1440 px: the finished map keeps the outfall in view.
+- 390 and 360 px: the answer strip and the headline, then the first call, then the map, with the first call inside
+  the first screen.
+- Asheboro, Greensboro and Coats at 1440 and 390 px: no map name overlaps another, leaves the neatline,
+  sits under the caption, legend or a control, or has lit river under it; Asheboro names its five towns.
+- Print (US letter): no cell runs into its neighbour or out of its column, and the sheet is
+  two pages.
+"""
+import argparse
+import glob
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# For each row, header and buyer line: text that overlaps a later cell's text, and text that
+# leaves its own cell sideways. Rects come from the text itself, not the cell boxes.
+CELLS = """(clip) => {
+  const rects = (el) => { const r = document.createRange(); r.selectNodeContents(el);
+    return [...r.getClientRects()].filter((q) => q.width > 0); };
+  const out = { lines: 0, overlaps: [], clipped: [], contacts: 0 };
+  for (const line of document.querySelectorAll('.sys > .rowline, .buyer, .cols')) {
+    out.lines++;
+    const kids = [...line.children].filter((k) => rects(k).length);
+    const last = line.lastElementChild.getBoundingClientRect();
+    if (!line.matches('.cols') && last.width >= 60 && last.height > 0) out.contacts++;
+    const label = line.textContent.replace(/\\s+/g, ' ').trim().slice(0, 48);
+    for (let i = 0; i < kids.length; i++) {
+      const box = kids[i].getBoundingClientRect();
+      for (const a of rects(kids[i])) {
+        if (clip && (a.left < box.left - 0.5 || a.right > box.right + 0.5)) out.clipped.push(label);
+        for (let j = i + 1; j < kids.length; j++) for (const b of rects(kids[j])) {
+          if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)
+            out.overlaps.push(label);
+        }
+      }
+    }
+  }
+  return out;
+}"""
+
+
+def launch(p):
+    paths = [os.environ.get("FIRST_CALL_CHROME")] + sorted(glob.glob(os.path.expanduser(
+        "~/Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell")), reverse=True)
+    try:
+        if not paths[0]:
+            return p.chromium.launch()
+    except Exception:
+        pass
+    for path in paths:
+        if path and os.path.exists(path):
+            return p.chromium.launch(executable_path=path)
+    return p.chromium.launch(channel="chrome")
+
+
+def load(page, url):
+    page.goto(url)
+    page.click("[data-skip]", timeout=20000)
+    page.wait_for_function("/\\b77\\b/.test(document.querySelector('.counter')?.innerText || document.body.innerText)", timeout=30000)
+    page.wait_for_function("document.querySelectorAll('#sheet > .sys').length === 10", timeout=30000)
+    page.wait_for_timeout(1500)
+    page.evaluate("document.querySelector('#expandall')?.click()")
+    page.wait_for_timeout(400)
+
+
+START_IN_VIEW = """() => {
+  const box = document.getElementById('map').getBoundingClientRect();
+  const s = document.querySelector('#map .outfall-icon')?.getBoundingClientRect();
+  return !!s && s.left >= box.left && s.right <= box.right && s.top >= box.top && s.bottom <= box.bottom;
+}"""
+
+
+# Map lettering, read from the page rather than from map.js's own placer: every shown town name and every
+# river-name glyph as a box, the names that share a box, boxes outside the neatline or under the caption,
+# legend, zoom, scale or start marker, and boxes with lit river under them (navy pixels on the map canvas).
+LABELS = """() => {
+  const map = document.getElementById('map'), box = map.getBoundingClientRect();
+  const inset = parseFloat(getComputedStyle(map, '::after').inset) || 0;
+  const labels = [];
+  for (const s of map.querySelectorAll('.place')) {
+    if (getComputedStyle(s).visibility !== 'hidden') labels.push({ name: s.textContent, rects: [s.getBoundingClientRect()] });
+  }
+  for (const t of map.querySelectorAll('.lettering text')) {
+    if (getComputedStyle(t).display === 'none' || getComputedStyle(t.ownerSVGElement).visibility === 'hidden') continue;
+    const m = t.getScreenCTM(), rects = [];
+    for (let i = 0; i < t.getNumberOfChars(); i++) {
+      const e = t.getExtentOfChar(i);
+      if (!e.width) continue;
+      const [a, b] = [[e.x, e.y], [e.x + e.width, e.y + e.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+      rects.push({ left: a.x, top: a.y, right: b.x, bottom: b.y });
+    }
+    labels.push({ name: t.textContent, rects });
+  }
+  const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const furniture = [...map.parentElement.children].filter((k) => k !== map)
+    .concat([...map.querySelectorAll('.leaflet-control, .outfall-icon, .pin-icon')]).map((k) => k.getBoundingClientRect());
+  const canvas = map.querySelector('.leaflet-overlay-pane canvas'), cr = canvas.getBoundingClientRect();
+  const ctx = canvas.getContext('2d'), sx = canvas.width / cr.width, sy = canvas.height / cr.height;
+  const navy = (r) => {
+    const x = Math.max(0, Math.floor((r.left - cr.left) * sx)), y = Math.max(0, Math.floor((r.top - cr.top) * sy));
+    const w = Math.min(canvas.width - x, Math.ceil((r.right - r.left) * sx)), h = Math.min(canvas.height - y, Math.ceil((r.bottom - r.top) * sy));
+    if (w <= 0 || h <= 0) return 0;
+    const d = ctx.getImageData(x, y, w, h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 23) + Math.abs(d[i + 1] - 59) + Math.abs(d[i + 2] - 91) < 60) n++;
+    return n;
+  };
+  const out = { names: labels.map((l) => l.name), overlaps: [], outside: [], covered: [], lit: [] };
+  labels.forEach((l, i) => {
+    for (const k of labels.slice(i + 1)) if (l.rects.some((a) => k.rects.some((b) => meet(a, b)))) out.overlaps.push(`${l.name} / ${k.name}`);
+    if (l.rects.some((r) => r.left < box.left + inset || r.top < box.top + inset || r.right > box.right - inset || r.bottom > box.bottom - inset)) out.outside.push(l.name);
+    if (l.rects.some((r) => furniture.some((f) => meet(r, f)))) out.covered.push(l.name);
+    if (l.rects.some((r) => navy(r) > 0)) out.lit.push(l.name);
+  });
+  return out;
+}"""
+TOWNS = ["Asheboro", "Sanford", "Fayetteville", "Wilmington", "Raleigh"]
+
+
+def start_in_view(page):
+    page.wait_for_function("document.body.dataset.stage === 'done'", timeout=30000)
+    page.wait_for_timeout(2000)  # the final flyToBounds runs 0.8 s
+    return page.evaluate(START_IN_VIEW)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8751)
+    ap.add_argument("--pdf", help="also keep the printed sheet here")
+    args = ap.parse_args()
+
+    probe = socket.socket()
+    in_use = probe.connect_ex(("127.0.0.1", args.port)) == 0
+    probe.close()
+    if in_use:
+        sys.exit(f"Port {args.port} is in use. Pass --port with a free one.")
+    server = subprocess.Popen([sys.executable, "-m", "http.server", "-b", "127.0.0.1", "-d", os.path.join(ROOT, "web"), str(args.port)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{args.port}/?start=NC0026123001"
+    fails = []
+
+    def check(ok, text):
+        print(("ok    " if ok else "FAIL  ") + text)
+        if not ok:
+            fails.append(text)
+
+    try:
+        time.sleep(1)
+        with sync_playwright() as p:
+            browser = launch(p)
+            for width, height in ((390, 844), (360, 800)):
+                page = browser.new_page(viewport={"width": width, "height": height})
+                load(page, url)
+                sw = page.evaluate("document.documentElement.scrollWidth")
+                cells = page.evaluate(CELLS, False)
+                check(sw <= width, f"{width} px: scrollWidth {sw}, no sideways scroll")
+                check(not cells["overlaps"], f"{width} px: {len(cells['overlaps'])} overlapping cells in {cells['lines']} lines {cells['overlaps'][:3]}")
+                check(cells["contacts"] == 77, f"{width} px: {cells['contacts']} of 77 rows show their contact")
+                check(start_in_view(page), f"{width} px: the finished map keeps the outfall in view")
+                # Phone order: the answer strip (status, which systems, what Relate ran), the headline, the first call,
+                # then the map; the first call ends inside the first screen.
+                y = page.evaluate("""() => Object.fromEntries([['status', '#answer-status'], ['sales', '#sales-mode'], ['proof', '#proof'],
+                    ['caption', '#caption'], ['first', '#sheet > .sys:first-child'], ['map', '#map']]
+                  .map(([k, s]) => { const r = document.querySelector(s).getBoundingClientRect(); return [k, [r.top + scrollY, r.bottom + scrollY, r.height]]; }))""")
+                strip = all(y[k][2] > 0 and y[k][1] <= y["map"][0] for k in ("status", "sales", "proof"))
+                check(strip, f"{width} px: #answer-status, #sales-mode and #proof are shown above the map")
+                check(y["caption"][0] < y["first"][0] < y["map"][0] and y["first"][1] <= height,
+                      f"{width} px: headline, then the first call (ends at {y['first'][1]:.0f} of {height} px), then the map")
+                page.close()
+
+            # map.fit once framed empty river here: a padding option that left no map won the zoom comparison.
+            for width, height in ((1024, 800), (1100, 800)):
+                page = browser.new_page(viewport={"width": width, "height": height})
+                load(page, url)
+                check(start_in_view(page), f"{width} px: the finished map keeps the outfall in view")
+                page.close()
+
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            requests, failed = [], []
+            page.on("request", lambda r: requests.append(r.url))
+            page.on("requestfailed", lambda r: failed.append(r.url))
+            load(page, url)
+            hosts = sorted({u.split("/")[2] for u in requests})
+            check(len(requests) == 29 and hosts == [f"127.0.0.1:{args.port}"] and not failed,
+                  f"1440 px: {len(requests)} requests in one load, to {', '.join(hosts)}, {len(failed)} failed")
+            tracks = page.evaluate("getComputedStyle(document.querySelector('.sys > .rowline')).gridTemplateColumns").split()
+            boxes = page.evaluate("[...document.querySelector('.sys > .rowline').children].map((k) => { const b = k.getBoundingClientRect(); return [b.left, b.top]; })")
+            lefts, tops = [b[0] for b in boxes], [b[1] for b in boxes]
+            fixed = tracks[:2] + tracks[3:]
+            check(len(tracks) == 6 and fixed == ["22px", "118px", "50px", "88px", "64px"], f"1440 px: columns {' '.join(tracks)}")
+            # Phone first on screen: rank, phone, name, river km, hours, people (cells 1, 6, 2, 3, 4, 5 of the markup).
+            seen = [lefts[i] for i in (0, 5, 1, 2, 3, 4)]
+            check(seen == sorted(set(seen)) and max(tops) - min(tops) < 16, "1440 px: the six cells of a row sit on one line: rank, phone, name, km, hours, people")
+            check(page.evaluate("document.documentElement.scrollWidth") <= 1440, "1440 px: no sideways scroll")
+            check(start_in_view(page), "1440 px: the finished map keeps the outfall in view")
+            page.close()
+
+            # Lettering on the finished map, all three starts, both widths: no name on another, off the sheet, under the
+            # furniture or on the lit river; on the Asheboro sheet the five towns of the story are all named.
+            for name, start in (("Asheboro", "NC0026123001"), ("Greensboro", "pin:36.08587,-79.79704"), ("Coats", "pin:35.40662,-78.68063")):
+                for width, height in ((1440, 900), (390, 844)):
+                    page = browser.new_page(viewport={"width": width, "height": height})
+                    page.goto(f"http://127.0.0.1:{args.port}/?start={start}")
+                    page.click("[data-skip]", timeout=20000)
+                    start_in_view(page)
+                    lab = page.evaluate(LABELS)
+                    bad = lab["overlaps"] + lab["outside"] + lab["covered"] + lab["lit"]
+                    check(not bad, f"{name}, {width} px: {len(lab['names'])} names clear of each other, the sheet edge, the furniture and the lit river {bad}")
+                    if name == "Asheboro":
+                        missing = [t for t in TOWNS if t not in lab["names"]]
+                        check(not missing, f"{name}, {width} px: the five towns are named {missing}")
+                    page.close()
+
+            page = browser.new_page(viewport={"width": 720, "height": 960})
+            load(page, url)
+            page.emulate_media(media="print")
+            page.wait_for_timeout(300)
+            cells = page.evaluate(CELLS, True)
+            check(not cells["overlaps"], f"print: {len(cells['overlaps'])} overlapping cells in {cells['lines']} lines {cells['overlaps'][:3]}")
+            check(not cells["clipped"], f"print: {len(cells['clipped'])} cells run out of their column {cells['clipped'][:3]}")
+            pdf = args.pdf or os.path.join(tempfile.mkdtemp(), "first-call-print.pdf")
+            page.pdf(path=pdf, format="Letter", prefer_css_page_size=True)
+            pages = len(re.findall(rb"/Type\s*/Page[^s]", open(pdf, "rb").read()))
+            check(pages == 2, f"print: {pages} pages on US letter ({pdf})")
+            browser.close()
+    finally:
+        server.terminate()
+        server.wait()
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

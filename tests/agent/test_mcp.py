@@ -20,6 +20,8 @@ from pipeline.queries import QUERIES  # noqa: E402
 NOTICE_PWSIDS = {i.split("-")[0] for i in NOTICE.values()}
 
 ASHEBORO = "NC0026123001"
+SANFORD = "NC0353010"
+SANFORD_STRANDED = {"NC0319025", "NC0353015", "NC0353101", "NC4019010"}  # K9, and the raw-CSV hand check
 TIMEOUT = 30
 
 
@@ -79,12 +81,24 @@ def test_mcp_tools_and_hero(tmp_path):
         rows = rows["rows"] if isinstance(rows, dict) else rows
         assert {r["pwsid"] for r in rows} == NOTICE_PWSIDS
 
-        run = ("CREATE (:Run {id: $id, started_at: $at, source: 'test', query: 'call_list_river', "
-               "result_summary: 'ten river systems'})")
-        mcp.tool("write_cypher", statement=run, parameters={"id": "run-test-1", "at": "2026-11-13T00:00:00Z"})
-        n = mcp.tool("read_cypher", statement="MATCH (r:Run) RETURN count(r) AS n")
-        n = n["rows"] if isinstance(n, dict) else n
-        assert n[0]["n"] == 1
+        # The whole call list in one read_cypher: 77 systems, the river ten among them.
+        rows = mcp.tool("read_cypher", statement=QUERIES["call_list_one"],
+                        parameters={"start_id": ASHEBORO, "include_emergency": False, "max_sales": 3})
+        rows = rows["rows"] if isinstance(rows, dict) else rows
+        assert len(rows) == 77
+        assert NOTICE_PWSIDS <= {r["pwsid"] for r in rows if r["kind"] == "intake"}
+        # Its first line is the page's "// pattern:" comment; over MCP it changes no row.
+        assert QUERIES["call_list_one"].startswith("// pattern: ")
+        bare = mcp.tool("read_cypher", statement=QUERIES["call_list_one"].split("\n", 1)[1],
+                        parameters={"start_id": ASHEBORO, "include_emergency": False, "max_sales": 3})
+        assert (bare["rows"] if isinstance(bare, dict) else bare) == rows
+
+        # The what-if on the MCP route: a read that treats Sanford as closed, with nothing written.
+        rows = mcp.tool("read_cypher", statement=QUERIES["stranded_buyers"], parameters={"closed": [SANFORD], "use_flags": False})
+        rows = rows["rows"] if isinstance(rows, dict) else rows
+        assert {r["pwsid"] for r in rows} == SANFORD_STRANDED
+        rows = mcp.tool("read_cypher", statement=QUERIES["stranded_buyers"], parameters={"closed": [], "use_flags": False})
+        assert (rows["rows"] if isinstance(rows, dict) else rows) == []
     finally:
         mcp.close()
     assert sha(STORE) == before, "the shipped store must not change"
@@ -92,9 +106,14 @@ def test_mcp_tools_and_hero(tmp_path):
 
 def test_prompt_embeds_the_templates_verbatim():
     prompt = (Path(__file__).resolve().parent.parent.parent / "agent" / "prompt.md").read_text()
-    for name in ("find_start", "call_list_river", "call_list_buyers", "reach_check", "utility_by_pwsid", "seg_names"):
+    for name in ("find_start", "call_list_one", "call_list_river_seg", "call_list_buyers", "reach_check_row",
+                 "stranded_buyers", "utility_by_pwsid", "seg_names", "upstream_of"):
         assert QUERIES[name] in prompt, f"agent/prompt.md has drifted from the {name} template"
+    assert "reach_check`" not in prompt and "`reach_check` " not in prompt  # the agent runs reach_check_row
     assert "—" not in prompt
+    for number in ("1,322,885", "1,069,372", "2,319,049"):
+        assert number not in prompt, f"agent/prompt.md recites {number}; compute it from the rows"
+    assert "CREATE (:Run" not in prompt  # saved runs were write-only orphans; removed
 
 
 def test_configs_run_relate_on_the_work_copy():

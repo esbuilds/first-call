@@ -1,5 +1,6 @@
 """Fetch NHDPlus V2.1 flowlines from the Esri-hosted service, cached under data/raw/."""
 import csv
+import hashlib
 import io
 import json
 import time
@@ -258,5 +259,83 @@ def fetch_service_areas_nc() -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(out, sort_keys=True))
+    tmp.replace(path)
+    return path
+
+
+KY_INTAKES_SERVICE = (
+    "https://services3.arcgis.com/ghsX9CKghMvyYjBU/arcgis/rest/services/"
+    "DOW_Drinking_Water_System_Intakes/FeatureServer/0/query"
+)
+
+
+def fetch_nldi_downstream(comid: int, distance_km: float) -> Path:
+    """GeoJSON of the NLDI downstream mainstem (navigation/DM) from comid, out to distance_km, cached.
+
+    Each feature carries nhdplus_comid; the attributes come from fetch_nhdplus_attrs.
+    """
+    path = RAW_DIR / f"nldi_dm_{comid}_{distance_km:g}km.geojson"
+    if path.exists():
+        return path
+    url = f"{NLDI}/comid/{comid}/navigation/DM/flowlines?distance={distance_km:g}"
+    with urllib.request.urlopen(urllib.request.Request(url), timeout=TIMEOUT * 4) as r:
+        data = r.read()
+    json.loads(data)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+    return path
+
+
+def _attrs_name(comids) -> str:
+    ids = sorted({int(c) for c in comids})
+    digest = hashlib.sha1(",".join(map(str, ids)).encode()).hexdigest()[:12]
+    return f"nhdplus_attrs_{len(ids)}_{digest}.geojson"
+
+
+def fetch_nhdplus_attrs(comids) -> Path:
+    """NHDPlus FIELDS and geometry for each comid, from the same service as fetch_flowlines, cached.
+
+    The cache name is keyed by the sorted, de-duplicated comid set, so a different list is a different file.
+    """
+    path = RAW_DIR / _attrs_name(comids)
+    if path.exists():
+        return path
+    ids = sorted({int(c) for c in comids})
+    features = []
+    for i in range(0, len(ids), 200):
+        chunk = ",".join(str(c) for c in ids[i:i + 200])
+        features += _query({"where": f"COMID IN ({chunk})", "outFields": FIELDS, "outSR": 4326,
+                            "f": "geojson"})["features"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"type": "FeatureCollection", "features": features}))
+    tmp.replace(path)
+    return path
+
+
+def fetch_kentucky_intakes() -> Path:
+    """Kentucky DOW drinking-water surface-water intake points (every feature) as GeoJSON, cached."""
+    path = RAW_DIR / "ky_surface_intakes.geojson"
+    if path.exists():
+        return path
+    features = []
+    while True:
+        page = _query({
+            "where": "1=1",
+            "outFields": "*",
+            "outSR": 4326,
+            "orderByFields": "OBJECTID",
+            "resultOffset": len(features),
+            "resultRecordCount": PAGE,
+            "f": "geojson",
+        }, KY_INTAKES_SERVICE)
+        if not page.get("features"):
+            break
+        features.extend(page["features"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"type": "FeatureCollection", "features": features}))
     tmp.replace(path)
     return path

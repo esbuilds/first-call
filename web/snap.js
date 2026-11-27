@@ -3,6 +3,35 @@
 // under 1% over the 2 km search radius.
 export const NO_STREAM = "No stream within 2 km of this point";
 
+// ?start=pin:<lat>,<lon>, up to 5 decimals. The page writes the clicked point rounded to 5 decimals,
+// so a copied address snaps to the same reach the drop did.
+const PIN_PARAM = /^pin:(-?\d+(?:\.\d{1,5})?),(-?\d+(?:\.\d{1,5})?)$/;
+export const pinParam = (lat, lon) => `pin:${lat.toFixed(5)},${lon.toFixed(5)}`;
+export const roundPin = (lat, lon) => ({ lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) });
+// ?start=box:<south>,<west>,<north>,<east>: storm mode over the major outfalls in that box.
+const NUM = "(-?\\d+(?:\\.\\d+)?)";
+const BOX_PARAM = new RegExp(`^box:${NUM},${NUM},${NUM},${NUM}$`);
+
+/**
+ * Where a ?start= value leads: {kind: "default"} when absent, {kind: "outfall", id} for a known outfall
+ * id, {kind: "pin", lat, lon} for anything written pin:... (NaN when the numbers do not parse, so
+ * snapPin refuses it with the click's message), {kind: "box", box: [[s, w], [n, e]]} for a storm box,
+ * else {kind: "unknown"}.
+ */
+export function parseStart(value, hasOutfall) {
+  if (!value) return { kind: "default" };
+  if (hasOutfall(value)) return { kind: "outfall", id: value };
+  const m = PIN_PARAM.exec(value);
+  if (m) return { kind: "pin", lat: Number(m[1]), lon: Number(m[2]) };
+  if (value.startsWith("pin:")) return { kind: "pin", lat: NaN, lon: NaN };
+  const b = BOX_PARAM.exec(value);
+  if (b) {
+    const [s, w, n, e] = b.slice(1).map(Number);
+    if (s < n && w < e) return { kind: "box", box: [[s, w], [n, e]] };
+  }
+  return { kind: "unknown" };
+}
+
 const KM_PER_DEG = 111.195; // mean Earth radius 6371 km
 const CELL = 0.05; // grid cell, degrees (about 5 km)
 

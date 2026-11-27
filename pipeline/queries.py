@@ -82,6 +82,113 @@ _RIVER_FIELDS = """u.pwsid AS pwsid, u.name AS name, u.population AS people, i.i
               CASE WHEN t.done OR f.tidal THEN {km: t.km, done: true}
                    ELSE {km: t.km + f.km, done: false} END).km AS tidal_from_km"""
 
+# The page's "Relate ran this" line: each call-list statement's first line is a comment naming its graph
+# pattern with the store's own labels and types (tests/pipeline/test_pattern.py checks them against the
+# schema and that the comment changes no row). The page reads it; web/app.js holds no Cypher.
+_PATTERN_OUTFALL = "// pattern: (:Outfall)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{0,200}(:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(:Utility)<-[:BUYS_FROM]-{0,3}(:Utility)\n"
+_PATTERN_SEG = "// pattern: (:Seg)-[:FLOWS_TO]->{0,200}(:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(:Utility)<-[:BUYS_FROM]-{0,3}(:Utility)\n"
+
+# The one-statement call list (call_list_one) and its pin variant (call_list_one_seg). They differ only in
+# the first two lines, where the start comes from; _ONE_REST is shared so the two cannot drift apart.
+# $max_sales (0 to 3) caps the sales hops followed: 3 is the full list, 0 the river systems only (the page's
+# "River only"). The bound stays {0,3} because Relate rejects {0,0}; the cap filters the chains it finds.
+_ONE_OUTFALL = """MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)"""
+_ONE_SEG = """MATCH (s0:Seg {id: $seg_id})
+WITH s0, {km: $km, hours: $hours, tidal: s0.tidal, velocity_missing: $velocity_missing,
+          missing_km: $missing_km} AS d"""
+_ONE_REST = """
+MATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)
+MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+WITH u, i.id AS intake, [n IN nodes(p) | n.id] AS segs,
+     d.km + reduce(k = 0.0, f IN relationships(p) | k + f.km) AS river_km,
+     d.hours + reduce(h = 0.0, f IN relationships(p) | h + f.hours) AS hours,
+     d.missing_km + reduce(m = 0.0, f IN relationships(p) | m + f.missing_km) AS missing_km,
+     d.tidal OR any(f IN relationships(p) WHERE f.tidal) AS tidal,
+     any(f IN relationships(p) WHERE f.pool) AS pool,
+     reduce(t = CASE WHEN d.tidal THEN {km: 0.0, done: true} ELSE {km: d.km, done: false} END,
+            f IN relationships(p) |
+            CASE WHEN t.done OR f.tidal THEN {km: t.km, done: true}
+                 ELSE {km: t.km + f.km, done: false} END).km AS tidal_from_km
+ORDER BY river_km, intake, segs
+WITH u, collect({intake: intake, segs: segs, river_km: river_km, hours: hours, missing_km: missing_km,
+                 tidal: tidal, pool: pool, tidal_from_km: tidal_from_km})[0] AS r
+WITH collect({u: u, r: r}) AS roots
+WITH roots, [x IN roots | x.u.pwsid] AS river
+UNWIND roots AS root
+WITH river, root.u AS u, root.r AS r
+MATCH chain = (u)<-[:BUYS_FROM]-{0,3}(b:Utility)
+WHERE all(l IN relationships(chain) WHERE l.availability = 'P' OR $include_emergency)
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+  AND (size(relationships(chain)) = 0 OR b.active)
+  AND size(relationships(chain)) <= $max_sales
+WITH river, b, u, r, size(relationships(chain)) AS depth, [n IN nodes(chain) | n.pwsid] AS sales
+ORDER BY depth, r.river_km, sales
+WITH river, b, collect({u: u, r: r, depth: depth, sales: sales})[0] AS best
+WITH river, b, best.u AS u, best.r AS r, best.depth AS depth, best.sales AS sales
+RETURN b.pwsid AS pwsid, b.name AS name, b.population AS people,
+       CASE WHEN depth = 0 THEN 'intake' ELSE 'buyer' END AS kind,
+       CASE WHEN depth = 0 THEN null ELSE sales[depth - 1] END AS via,
+       depth AS sales_deep, r.river_km AS river_km, r.hours AS hours, r.missing_km AS missing_km,
+       r.tidal AS tidal, r.pool AS pool, r.tidal_from_km AS tidal_from_km,
+       [$start_id] + r.segs + [r.intake] + sales AS path,
+       depth = 0 OR all(y IN [(b)-[l:BUYS_FROM]->(x:Utility) WHERE l.availability = 'P' OR $include_emergency | x.pwsid]
+                        WHERE y IN river) AS conservative
+ORDER BY sales_deep, river_km, sales"""
+
+
+def _many_from_one(rest: str) -> str:
+    """call_list_many: _ONE_REST with every outfall in $ids as a start. Each utility keeps its least-km
+    path from any of them (ties: source id, then intake and segs, as call_list_one) and the count of
+    sources that reach it; a buyer arrives with the source of its river system. Built from _ONE_REST
+    so the two cannot drift: with one id it returns call_list_one's rows, plus source and sources.
+    The intake comes first in the MATCH (from the 185 intakes, not a scan of all segments once per outfall):
+    the same rows, 183 to 79 ms for 20 outfalls in the engine notes."""
+    for old, new in [
+        ("MATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)\n",
+         "MATCH (i:Intake)-[:DRAWS_FROM]->(s:Seg)\nMATCH (u:Utility)-[:OPERATES]->(i)\n"),
+        ("WITH u, i.id AS intake,", "WITH u, o.id AS source, i.id AS intake,"),
+        ("ORDER BY river_km, intake, segs\nWITH u, collect({intake: intake,",
+         "ORDER BY river_km, source, intake, segs\nWITH u, count(DISTINCT source) AS sources, collect({source: source, intake: intake,"),
+        ("WITH collect({u: u, r: r}) AS roots", "WITH collect({u: u, r: r, n: sources}) AS roots"),
+        ("WITH river, root.u AS u, root.r AS r\n", "WITH river, root.u AS u, root.r AS r, root.n AS sources\n"),
+        ("WITH river, b, u, r, size(relationships(chain)) AS depth,", "WITH river, b, u, r, sources, size(relationships(chain)) AS depth,"),
+        ("collect({u: u, r: r, depth: depth, sales: sales})[0] AS best", "collect({u: u, r: r, n: sources, depth: depth, sales: sales})[0] AS best"),
+        ("best.u AS u, best.r AS r, best.depth AS depth,", "best.u AS u, best.r AS r, best.n AS sources, best.depth AS depth,"),
+        ("RETURN b.pwsid AS pwsid,", "RETURN b.pwsid AS pwsid, r.source AS source, sources,"),
+        ("[$start_id] + r.segs", "[r.source] + r.segs"),
+    ]:
+        assert rest.count(old) == 1, old
+        rest = rest.replace(old, new)
+    return """MATCH (o:Outfall)-[d:DISCHARGES_TO]->(s0:Seg)
+WHERE o.id IN $ids""" + rest
+
+
+# Flow clock (pipeline/flow.py). F is one list per gauge, in Gauge.ix order, of that gauge's daily travel-time
+# factors from $date on; a path's clock steps through it: each FLOWS_TO edge's mean-flow hours times the factor
+# of its segment's gauge on the day the water reaches it (hours since 00:00 on $date, over 24). Past the last
+# reading the last factor holds, so $date = the newest reading means "if flows stay at that day's level".
+# Zero-hour edges (tidal, lake paths) add nothing and need no gauge; a timed edge with no gauge makes the row
+# null, which the page shows as no flow estimate. Path choice per utility is call_list_one's (least km).
+_CLOCK_F = """MATCH (g:Gauge) WITH g ORDER BY g.ix
+CALL { WITH g MATCH (g)-[:READ]->(r:Reading) WHERE r.date >= $date WITH r ORDER BY r.date RETURN collect(r.factor) AS fs }
+WITH collect(fs) AS F, collect(g.name) AS gauge_names
+"""
+_STEP = "F[{g}][CASE WHEN toInteger(t / 24) < size(F[{g}]) THEN toInteger(t / 24) ELSE size(F[{g}]) - 1 END]"
+_CLOCK_REST = """MATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)
+MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+WITH F, gauge_names, u, i.id AS intake, [n IN nodes(p) | n.id] AS segs,
+     d.km + reduce(k = 0.0, f IN relationships(p) | k + f.km) AS river_km,
+     d.hours + reduce(h = 0.0, f IN relationships(p) | h + f.hours) AS hours,
+     reduce(t = CASE WHEN d.hours = 0 THEN 0.0 ELSE d.hours * F[s0.gix][0] END, f IN relationships(p) |
+            CASE WHEN f.hours = 0 THEN t ELSE t + f.hours * """ + _STEP.format(g="endNode(f).gix") + """ END) AS hours_at,
+     reduce(a = [], x IN [n IN nodes(p) WHERE n.gix IS NOT NULL | n.gix] | CASE WHEN x IN a THEN a ELSE a + x END) AS gix
+ORDER BY river_km, intake, segs
+WITH u, collect({intake: intake, river_km: river_km, hours: hours, hours_at: hours_at,
+                 gauges: [x IN gix | gauge_names[x]]})[0] AS r
+RETURN u.pwsid AS pwsid, r.intake AS intake, r.river_km AS river_km, r.hours AS hours, r.hours_at AS hours_at,
+       r.gauges AS gauges
+ORDER BY river_km, pwsid"""
+
 QUERIES: dict[str, str] = {
     # One row per shortest path from the start outfall to each intake downstream of it.
     "call_list_river": """MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)
@@ -115,6 +222,27 @@ WHERE buyer.active
 RETURN seller.pwsid AS seller, buyer.pwsid AS pwsid, buyer.name AS name, buyer.population AS people,
        [(buyer)-[s:BUYS_FROM]->(x:Utility) WHERE s.availability = 'P' OR $include_emergency | x.pwsid] AS sellers
 ORDER BY seller, pwsid""",
+    # The whole call list for an outfall in one statement; call_list above is its tested reference.
+    # Each intake utility keeps its least-km path (ties by intake, then segs), as call_list_river does.
+    # A buyer is a row at its shallowest chain from a river system, and among those the chain with
+    # the least river km, then the chain's pwsids in order: the same rows as the walk's breadth-first
+    # order. Every intermediate seller on a chain must be active, because the walk only expands rows.
+    # Rows come back in arrival order; conservative is the rule in call_list (river systems, and buyers
+    # whose permanent sellers are all river systems).
+    "call_list_one": _PATTERN_OUTFALL + _ONE_OUTFALL + _ONE_REST,
+    # The same statement from a dropped pin: start segment $seg_id, d the offset from the snapped reach
+    # (as call_list_river_seg). $start_id is the path's first id, "pin:<comid>".
+    "call_list_one_seg": _PATTERN_SEG + _ONE_SEG + _ONE_REST,
+    # Storm mode: the call list from many outfalls at once ($ids, the page caps how many). Columns are
+    # call_list_one's plus source (the outfall the nearest path starts at) and sources (how many reach
+    # that system's river intake; a buyer carries its river system's count). See _many_from_one.
+    "call_list_many": _PATTERN_OUTFALL + _many_from_one(_ONE_REST),
+    # The river clock at the flows USGS recorded from $date (YYYY-MM-DD), per intake operator; see _CLOCK_F.
+    "clock_at": _CLOCK_F + """MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)
+""" + _CLOCK_REST,
+    "clock_at_seg": _CLOCK_F + """MATCH (s0:Seg {id: $seg_id})
+WITH F, gauge_names, s0, {km: $km, hours: $hours} AS d
+""" + _CLOCK_REST,
     # Intakes within $radius_m metres of the start outfall, as the crow flies.
     "radius_contrast": """MATCH (o:Outfall {id: $start_id})
 MATCH (i:Intake)
@@ -123,30 +251,162 @@ WITH i, point.distance(point({latitude: o.lat, longitude: o.lon}),
 WHERE m <= $radius_m
 RETURN i.id AS intake, i.pwsid AS pwsid, m / 1609.344 AS miles
 ORDER BY miles, intake""",
-    # "Will it reach X?": the connection from the start outfall to utility $pwsid by river and
-    # up to 3 sales (sales lists the river utility first, $pwsid last), fewest sales first,
-    # then least river km. No rows means no path.
-    "reach_check": """MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)
+    # "Will it reach X?": the connection from the start outfall to utility $pwsid by river and up to
+    # 3 sales (sales lists the river utility first, $pwsid last). The one connection the call list
+    # shows for that utility, so the path it returns is the path the list shows. No rows means no path.
+    # Every node between the river system and the buyer must be active, the buyer too (unless it is
+    # the river system), and ties go as call_list_one breaks them (sales, then intake).
+    "reach_check_row": """MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)
 MATCH chain = (:Utility {pwsid: $pwsid})-[:BUYS_FROM]->{0,3}(u:Utility)
 WHERE all(r IN relationships(chain) WHERE r.availability = 'P' OR $include_emergency)
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+  AND (size(relationships(chain)) = 0 OR nodes(chain)[0].active)
 MATCH (u)-[:OPERATES]->(i:Intake)-[:DRAWS_FROM]->(s:Seg)
 MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
 RETURN [n IN reverse(nodes(chain)) | n.pwsid] AS sales, """ + _RIVER_FIELDS + """
-ORDER BY size(sales), river_km, intake
+ORDER BY size(sales), river_km, sales, intake, segs
 LIMIT 1""",
-    # A utility's name and population by PWSID (reach_check names the buyer at the end of a chain).
+    # "What's upstream of this tap?": reach_check_row run backwards. From utility $pwsid up its sales
+    # (the same active rules), to each intake, up the river to every permitted outfall that is not
+    # stormwater-only. One row per outfall, with the connection reach_check_row would return for that
+    # outfall and $pwsid (fewest sales, then least river km), so each row's km is the km on that
+    # outfall's call list. No rows means no intake in this graph is reached (every intake has an outfall above it).
+    # The outfall is matched before the path so each ALL SHORTEST runs between two bound segments: the
+    # same rows in about 1.4 s in relate-wasm 1.1.0, against about 5 s with the start segment left open.
+    "upstream_of": """MATCH chain = (:Utility {pwsid: $pwsid})-[:BUYS_FROM]->{0,3}(u:Utility)
+WHERE all(r IN relationships(chain) WHERE r.availability = 'P' OR $include_emergency)
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+  AND (size(relationships(chain)) = 0 OR nodes(chain)[0].active)
+MATCH (u)-[:OPERATES]->(i:Intake)-[:DRAWS_FROM]->(s:Seg)
+MATCH (o:Outfall)-[d:DISCHARGES_TO]->(s0:Seg)
+WHERE NOT o.stormwater
+MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+WITH o, u, i, [n IN reverse(nodes(chain)) | n.pwsid] AS sales, [n IN nodes(p) | n.id] AS segs,
+     d.km + reduce(k = 0.0, f IN relationships(p) | k + f.km) AS river_km
+ORDER BY size(sales), river_km, sales, i.id, segs
+WITH o, collect({sales: sales, river_name: u.name, intake: i.id, segs: segs, river_km: river_km})[0] AS r
+RETURN o.id AS id, o.name AS name, o.npdes_id AS npdes_id, o.major AS major, o.comid AS comid,
+       o.lat AS lat, o.lon AS lon, r.sales[0] AS river_pwsid, r.river_name AS river_name,
+       r.intake AS intake, r.sales AS sales, r.segs AS segs, r.river_km AS river_km
+ORDER BY river_km, id""",
+    # upstream_of's headline without its paths: the same chain and active rules, then ANY SHORTEST with no
+    # path variable, which only asks whether each outfall reaches each intake (about 25 ms, against about
+    # 1.5 s for the ALL SHORTEST that binds the path). One row: the permitted non-stormwater outfalls
+    # upstream of $pwsid and how many are major. Equal to the row count and major count of upstream_of.
+    "upstream_count": """MATCH chain = (:Utility {pwsid: $pwsid})-[:BUYS_FROM]->{0,3}(u:Utility)
+WHERE all(r IN relationships(chain) WHERE r.availability = 'P' OR $include_emergency)
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+  AND (size(relationships(chain)) = 0 OR nodes(chain)[0].active)
+MATCH (u)-[:OPERATES]->(i:Intake)-[:DRAWS_FROM]->(s:Seg)
+MATCH (o:Outfall)-[:DISCHARGES_TO]->(s0:Seg)
+WHERE NOT o.stormwater
+MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+WITH DISTINCT o
+RETURN count(o) AS outfalls, sum(CASE WHEN o.major THEN 1 ELSE 0 END) AS major""",
+    # The basin sweep in one statement: call_list_one's river and buyer counts for every non-stormwater
+    # outfall that reaches an intake, one row each (outfalls reaching nothing have no row; they count as
+    # zero). Intakes come first, ANY SHORTEST with no path variable, and each river utility's sales chains
+    # are expanded once and joined to the outfalls. pipeline/sweep.py checks it against the 759-statement
+    # loop of call_list_one, row for row. Permanent sales only, as sweep.json.
+    "sweep_all": """MATCH (i:Intake)-[:DRAWS_FROM]->(s:Seg)
+MATCH (u:Utility)-[:OPERATES]->(i)
+WITH DISTINCT u, s
+MATCH (o:Outfall)-[:DISCHARGES_TO]->(s0:Seg)
+WHERE NOT o.stormwater
+MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+WITH DISTINCT u, o
+WITH u, collect(o) AS os
+MATCH chain = (u)<-[:BUYS_FROM]-{0,3}(b:Utility)
+WHERE all(l IN relationships(chain) WHERE l.availability = 'P')
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+  AND (size(relationships(chain)) = 0 OR b.active)
+WITH u, os, b, min(size(relationships(chain))) AS depth
+UNWIND os AS o
+WITH o, b, min(depth) AS depth
+RETURN o.id AS id,
+       sum(CASE WHEN depth = 0 THEN 1 ELSE 0 END) AS river,
+       sum(CASE WHEN depth = 0 THEN coalesce(b.population, 0) ELSE 0 END) AS river_people,
+       sum(CASE WHEN depth > 0 THEN 1 ELSE 0 END) AS buyers,
+       sum(CASE WHEN depth > 0 THEN coalesce(b.population, 0) ELSE 0 END) AS buyer_people
+ORDER BY id""",
+    # The call-list zones: one row per distinct call list in the basin. Every Seg with a drinking-water
+    # system downstream is in exactly one row, the one whose systems list is the list call_list_one returns
+    # from an outfall starting on that Seg. A river reach takes the same list from its top as from its
+    # bottom, so this is the list for every outfall on the reach. Intakes are reached by ANY SHORTEST from
+    # each Seg (reachability, as sweep_all); sales chains are expanded once; the rules are call_list_one's
+    # with include_emergency false: permanent sales only, every node between a river system and a buyer
+    # active, the buyer active unless it is the river system. Reaches with no system downstream have no row.
+    # pipeline/sweep.py writes web/data/zones.json from these rows, and a test checks every placed
+    # outfall's zone against call_list_one, pwsid for pwsid.
+    "call_zones": """MATCH (i:Intake)-[:DRAWS_FROM]->(s:Seg)
+MATCH (u:Utility)-[:OPERATES]->(i)
+WITH DISTINCT u, s
+MATCH (s0:Seg)
+MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+WITH DISTINCT u, s0
+WITH u, collect(s0) AS segs
+MATCH chain = (u)<-[:BUYS_FROM]-{0,3}(b:Utility)
+WHERE all(l IN relationships(chain) WHERE l.availability = 'P')
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+  AND (size(relationships(chain)) = 0 OR b.active)
+WITH DISTINCT segs, b
+UNWIND segs AS s0
+WITH DISTINCT s0, b
+ORDER BY b.pwsid
+WITH s0, collect(b.pwsid) AS systems, sum(coalesce(b.population, 0)) AS people
+WITH systems, people, collect(s0.id) AS reaches
+RETURN size(systems) AS n_systems, people, size(reaches) AS n_reaches, reaches, systems
+ORDER BY people DESC, n_systems DESC""",
+    # Close an intake (the page's "What if this intake closed?" and the agent's what-if). The page writes
+    # the flag in the tab's in-memory database only; a reload discards it. Nothing reads the flag but
+    # stranded_buyers, so the call list is the same with or without it.
+    "set_intake_closed": """MATCH (u:Utility {pwsid: $pwsid})-[:OPERATES]->(i:Intake)
+SET i.closed = $closed
+RETURN i.id AS intake, i.closed AS closed
+ORDER BY intake""",
+    # Buyers left with no other permanent seller in SDWIS once a utility's intakes are closed. A utility
+    # counts as closed when $closed lists its pwsid (a read: nothing is written) or when every one of its
+    # intakes has closed = true (the page's flag, set by set_intake_closed). A buyer is active, holds no
+    # intake of its own, and every one of its permanent sellers is closed or stranded, with at least one
+    # such seller. Stranded buyers are followed up to three sales deep: three rounds, each adding the
+    # buyers whose sellers are closed or already found, so depth is the round a buyer appears in. Emergency
+    # links never count. Permanent sellers are not filtered by activity, as in SDWIS.
+    "stranded_buyers": """MATCH (u:Utility)-[:OPERATES]->(i:Intake)
+WITH u, collect(i) AS intakes
+WHERE u.pwsid IN $closed OR ($use_flags AND all(x IN intakes WHERE x.closed = true))
+WITH collect(u.pwsid) AS closed
+MATCH (b:Utility)
+WHERE b.active AND NOT (b)-[:OPERATES]->(:Intake)
+WITH closed, collect({pwsid: b.pwsid, name: b.name, people: b.population,
+     sellers: [(b)-[r:BUYS_FROM]->(x:Utility) WHERE r.availability = 'P' | {pwsid: x.pwsid, name: x.name}]}) AS buyers
+WITH closed, reduce(found = [], k IN [1, 2, 3] |
+     found + [x IN buyers
+              WHERE size(x.sellers) > 0
+                AND all(s IN x.sellers WHERE (s.pwsid IN closed) OR (s.pwsid IN [m IN found | m.pwsid]))
+                AND NOT (x.pwsid IN [m IN found | m.pwsid])
+              | {pwsid: x.pwsid, name: x.name, people: x.people, sellers: x.sellers, depth: k}]) AS found
+UNWIND found AS m
+RETURN m.pwsid AS pwsid, m.name AS name, m.people AS people, m.depth AS depth,
+       [s IN m.sellers | s.pwsid] AS sellers, [s IN m.sellers | s.name] AS seller_names
+ORDER BY depth, pwsid""",
+    # A utility's name and population by PWSID (reach_check_row names the buyer at the end of a chain).
     "utility_by_pwsid": """MATCH (u:Utility {pwsid: $pwsid})
 RETURN u.name AS name, u.population AS people""",
-    # The page's outfall picker: every outfall that is not stormwater-only, by name.
+    # SDWIS administrative contact for a list of systems (the page's phone column). A separate statement
+    # so the call-list templates stay as the agent prompt quotes them.
+    "utility_phones": """MATCH (u:Utility) WHERE u.pwsid IN $pwsids
+RETURN u.pwsid AS pwsid, u.phone AS phone, u.phone_ext AS phone_ext
+ORDER BY pwsid""",
+    # The page's outfall picker: every outfall that is not stormwater-only, by name. major picks storm mode's sources.
     "outfall_picker": """MATCH (o:Outfall) WHERE NOT o.stormwater
-RETURN o.id AS id, o.name AS name, o.npdes_id AS npdes_id, o.comid AS comid, o.lat AS lat, o.lon AS lon
+RETURN o.id AS id, o.name AS name, o.npdes_id AS npdes_id, o.comid AS comid, o.lat AS lat, o.lon AS lon, o.major AS major
 ORDER BY name, id""",
     # Stream names for a breadcrumb: the segment ids in a path's segs, with their names.
     "seg_names": """MATCH (s:Seg) WHERE s.id IN $ids
 RETURN s.id AS id, s.name AS name""",
     # Candidate starts for free text: full-text over outfall, facility and utility names, plus an
     # exact outfall id or permit id. A facility row is resolved to its outfalls, so every row with
-    # kind 'outfall' is a valid $start_id; kind 'utility' is a valid $pwsid for reach_check.
+    # kind 'outfall' is a valid $start_id; kind 'utility' is a valid $pwsid for reach_check_row.
     # Rows arrive unsorted across the branches: take the highest score first.
     "find_start": """CALL db.index.fulltext.queryNodes('outfall_name_ft', $text) YIELD node, score
 RETURN node.id AS id, 'outfall' AS kind, node.name AS name, score, node.major AS major, node.stormwater AS stormwater
@@ -279,9 +539,10 @@ def call_list(con, start: "str | dict", include_emergency: bool = False) -> Call
     }
 
 
-def reach_check(con, start_id: str, pwsid: str, include_emergency: bool = False) -> Row | None:
-    """Will water from start_id reach utility pwsid? Its Row (path included), or None for no path."""
-    found = _fetch(con, "reach_check", {"start_id": start_id, "pwsid": pwsid, "include_emergency": include_emergency})
+def reach_check(con, start_id: str, pwsid: str, include_emergency: bool = False, template: str = "reach_check_row") -> Row | None:
+    """Will water from start_id reach utility pwsid? Its Row (path included), or None for no path.
+    The default is the path the call list shows for that row (reach_check_row, the page's proof and the agent's)."""
+    found = _fetch(con, template, {"start_id": start_id, "pwsid": pwsid, "include_emergency": include_emergency})
     if not found:
         return None
     r = found[0]

@@ -44,3 +44,34 @@ test("params travel as a JSON string", () => {
   const r = run(db, "MATCH (s:Seg {id: $x}) RETURN s.id AS id", { x: 5 });
   assert.deepEqual(r.rows, [{ id: 5 }]);
 });
+
+// Plan strip (Card 4): db.query(..., { profile: true }) runs PROFILE and returns the engine's plan tree.
+// The schema string and the operator names are relate-wasm's own; a wasm bump that changes them fails here.
+test("PROFILE call_list_one for Asheboro: 77 rows and a relate.plan/v1 tree, ProduceResults down to a NodeIndexSeek on Outfall(id)", async () => {
+  const { openDb } = await import("../../web/db.js");
+  const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url));
+  const db = await openDb({ wasm: readFileSync(wasmPath), graph: JSON.parse(read("web/data/graph.json")), queries: JSON.parse(read("agent/queries.json")) });
+  const params = { start_id: "NC0026123001", include_emergency: false, max_sales: 3 };
+  const plain = await db.query(db.queries.call_list_one, params);
+  assert.equal(plain.rows.length, 77);
+  assert.equal(plain.plan, undefined, "a plain query carries no plan");
+  const r = await db.query(db.queries.call_list_one, params, { profile: true });
+  assert.equal(r.rows.length, 77);
+  assert.equal(r.plan.schema, "relate.plan/v1");
+  assert.equal(r.plan.profiled, true);
+  assert.equal(r.plan.root.operator, "ProduceResults");
+  const ops = [];
+  const walk = (n) => { ops.push(n); (n.children ?? []).forEach(walk); };
+  walk(r.plan.root);
+  assert.equal(ops.length, 14);
+  const seek = ops.filter((n) => n.operator === "NodeIndexSeek");
+  assert.equal(seek.length, 1);
+  assert.match(seek[0].details, /Outfall\(id\)/);
+  assert.ok(ops.every((n) => Number.isFinite(n.actual.rows) && Number.isFinite(n.actual.db_hits) && Number.isFinite(n.actual.time_ms)));
+  // The same option works for the row check and the upstream walk.
+  for (const [name, p, rows] of [["reach_check_row", { ...params, pwsid: "NC0410020" }, 1], ["upstream_of", { pwsid: "NC0410020", include_emergency: false }, 609]]) {
+    const q = await db.query(db.queries[name], p, { profile: true });
+    assert.equal(q.rows.length, rows, name);
+    assert.equal(q.plan.root.operator, "ProduceResults", name);
+  }
+});

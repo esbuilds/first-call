@@ -12,11 +12,11 @@ Labels used below: **[Eric]** means Eric decided it. **[Claude's call]** means a
 
 **Pitch:** Who to phone when something goes into the river: every water utility below a spill, in arrival order, including the towns that buy their water and never appear on a river map.
 
-**The moment it's for.** A state duty officer or a utility operator learns a plant upstream just discharged something bad. They need to know who to call, in what order, and how long each has. Today North Carolina does this by hand. On July 22, 2026, NC DEQ announced that the City of Asheboro's wastewater plant measured 2,010 ppb of 1,4-dioxane (a likely carcinogen) against a safe downstream level of 22 ppb, and notified ten downstream utilities by name.
+**The moment it's for.** A state duty officer or a utility operator learns a plant upstream just discharged something bad. They need to know who to call, in what order, and how long each has. Today North Carolina does this by hand. On July 22, 2026, NC DEQ announced that the City of Asheboro's wastewater plant measured 2,010 ppb of 1,4-dioxane (a likely carcinogen), set against DEQ's safe level for the discharge of 22 ppb monthly average, and said it had notified downstream utilities; the notice names ten.
 
 **What First Call does with that event.** It starts at the outfall, walks the real river network downstream to every drinking-water intake below it, then leaves the river and follows the pipe: which utilities buy water from those intakes, up to three sales deep. Each row has river km, hours at mean annual flow, and people served. The river walk alone reproduces the state's ten names exactly. The sales chain adds 67 more systems and about 516,000 more people that no river map can find.
 
-**Demo line:** "The state notified ten utilities. The graph finds 77."
+**Demo line:** "The notice names ten. With water sales, the graph finds 77."
 
 **Why this wins (the reasoning behind every choice below).**
 - The sponsor's tech produces the result. The answer is one path that changes medium, from river to pipe. A radius search, the USGS NLDI service, and EPA's map tools cannot produce it (NLDI stops at the water's edge, and EPA's drinking-water map hides intake locations).
@@ -56,9 +56,9 @@ All from the one-hour spike in `spike/firstcall/RESULT.md` (2026-11-12), checked
 | Fact | Value | Source |
 |---|---|---|
 | Asheboro WWTP permit | NC0026123; NLDI npdes feature NC0026123001 on comid 8869804 (Hasketts Creek) | ECHO, NLDI |
-| Spike | 2,010 ppb 1,4-dioxane on July 10, 2026; safe downstream level 22 ppb | NC DEQ release, Jul 22 2026 (verified) |
+| Spike | 2,010 ppb 1,4-dioxane on July 10, 2026; DEQ's safe level for the discharge 22 ppb monthly average | NC DEQ release, Jul 22 2026 (verified) |
 | Notice names (10) | Bladen Bluffs Water System, Brunswick County, Cape Fear Public Utility Authority, City of Dunn, Fayetteville PWC, Harnett Regional Water, International Paper Co., Pender County, Pilgrim's Pride Water System, City of Sanford | same release (verified) |
-| River walk result | the same 10, none missed, none added; 806,849 people (SDWIS) | spike |
+| River walk result | the same 10 and no others; 806,849 people served (SDWIS) | spike |
 | Plus permanent buyers up to 3 deep | 77 systems, 1,322,885 people | spike |
 | Conservative variant (direct buyers whose only permanent sellers are river systems) | 47 systems, 1,069,372 people | spike |
 | If emergency links are followed (wrong, shown only to explain the filter) | 114 systems, 2,319,049 people | spike |
@@ -184,7 +184,7 @@ The offline, no-key promise in Goal 1 applies to the map app. The README says pl
 
 | Time | Screen | Voice |
 |---|---|---|
-| 0:00 | DEQ release, July 22, 2026: 2,010 ppb, safe level 22 ppb, ten utilities highlighted | "In July, this plant discharged a likely carcinogen at ninety times the safe level. The state notified ten water systems." |
+| 0:00 | DEQ release, July 22, 2026: 2,010 ppb, DEQ's safe level for the discharge 22 ppb monthly average, ten utilities highlighted | "In July, this plant measured 2,010 parts per billion of a likely carcinogen in its discharge. DEQ's safe level for that discharge is 22, as a monthly average. The notice names ten water systems." |
 | 0:12 | Radius search around Asheboro, mostly noise, misses the real list | "Every tool draws a circle. Water doesn't flow in circles." |
 | 0:22 | Click the outfall. River lights downstream through confluences; intakes turn on in order with km and hours | "First Call walks the river. Same ten systems, in arrival order, with how long each has." |
 | 0:40 | Lines leave the river to the towns that buy that water; counter climbs to 77 systems, 1.3 million people | "Then it follows the pipe. Sixty-seven more systems buy this water and never appear on a river map." |
