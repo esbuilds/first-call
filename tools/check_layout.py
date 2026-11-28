@@ -11,7 +11,7 @@ What it checks, on the Asheboro call list (77 systems, every buyer list open):
 - 390 px and 360 px wide: the page does not scroll sideways, no two cells of a row overlap,
   and every row still shows its SDWIS contact.
 - 1440 px wide: the six columns are 22, 118 (the phone), name, 50, 88 and 64 px on one line, and
-  one load makes 29 requests, all to this server (the README's per-load count).
+  one load makes 28 requests, all to this server (the README's per-load count).
 - 390, 360, 1024, 1100 and 1440 px: the finished map keeps the outfall in view.
 - 390 and 360 px: the answer strip and the headline, then the first call, then the map, with the first call inside
   the first screen.
@@ -208,7 +208,7 @@ def main():
             page.on("requestfailed", lambda r: failed.append(r.url))
             load(page, url)
             hosts = sorted({u.split("/")[2] for u in requests})
-            check(len(requests) == 29 and hosts == [f"127.0.0.1:{args.port}"] and not failed,
+            check(len(requests) == 28 and hosts == [f"127.0.0.1:{args.port}"] and not failed,
                   f"1440 px: {len(requests)} requests in one load, to {', '.join(hosts)}, {len(failed)} failed")
             tracks = page.evaluate("getComputedStyle(document.querySelector('.sys > .rowline')).gridTemplateColumns").split()
             boxes = page.evaluate("[...document.querySelector('.sys > .rowline').children].map((k) => { const b = k.getBoundingClientRect(); return [b.left, b.top]; })")

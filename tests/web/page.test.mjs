@@ -69,7 +69,9 @@ test("the print sheet: US letter, the warning labels kept, and the footer counts
   assert.ok(html.includes("@page { size: letter;"), "no US letter page size");
   assert.ok(app.includes("`at least ${h} h <span"), "the at-least label lost its text");
   assert.ok(app.includes('`no estimate, <span class="ktag">tidal</span>`'), "the tidal label lost its text");
-  assert.ok(app.includes('getJson("data/graph.json")') && app.includes("g.counts.nodes") && app.includes("g.counts.relationships"));
+  // The counts come from the graph the page already loaded (db.js), so a cold load fetches graph.json once.
+  assert.ok(read("web/db.js").includes("counts: graph.counts,") && app.includes("db.counts.nodes") && app.includes("db.counts.relationships"));
+  assert.ok(!app.includes('getJson("data/graph.json")'), "the footer fetches graph.json a second time");
   assert.ok(app.includes('getJson("vendor/relate-wasm/package.json")') && app.includes("pkg.version"));
 });
 

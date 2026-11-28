@@ -21,6 +21,8 @@ What the graph does here: one Cypher statement, `call_list_one`, walks the river
 
 Checked against outside sources: from public data alone, the river walk returns the ten systems the state's notice names. Replayed on the 2014 Elk River spill, it puts Louisville at river km 627, where USGS measured the chemical about 630 km downriver.
 
+Measured in a [pre-registered eval](docs/agent.md#the-same-question-with-and-without-the-graph): with the graph, every run named every system; with raw files, Osborne's median run named 39 of 78. 258 Python and 207 JavaScript tests pin the numbers.
+
 ![First Call with the Asheboro story finished (77 systems, 1,322,885 people) and Oak Island's row open: its path from the outfall and the reach_check_row statement that proves it](docs/img/first-call.png)
 
 ## Run it
@@ -40,7 +42,7 @@ Then open http://127.0.0.1:8000/. The answer, 77 systems, is on screen at once, 
 3. Scroll to row 7, Brunswick County Water System, and open "+5 buyers" on that row (row 4, Dunn, has a "+5 buyers" too; Oak Island isn't under it). Then click Oak Island's row. Its path opens, outfall to river km to intake to utility to each sale, with `reach_check_row`, the statement that proves it.
 4. "What's upstream of this tap?" under that path: the same edges, backwards, to 609 permitted outfalls upstream.
 
-After the story, press "Next" in the caption card six times for a walk through the features, or open `?tour=1`. If port 8000 is taken, run `make demo PORT=8001`.
+After the story, press "Next" six times for a tour of the features, or open `?tour=1`. If port 8000 is taken, run `make demo PORT=8001`.
 
 Storm mode, the what-if, the emergency toggle, offline use and the communication drill are in [the page in detail](docs/page.md).
 
@@ -57,7 +59,7 @@ Storm mode, the what-if, the emergency toggle, offline use and the communication
 
 The same table, with each number checked against the store and a copy button per command, is the [judges page](https://esbuilds.github.io/first-call/judges.html). Apart from the oracle, the commands need the setup in [Rebuild and test](docs/relate.md#rebuild-and-test).
 
-More in `docs/`: [numbers](docs/numbers.md), [Relate](docs/relate.md), [the page](docs/page.md), [sources](docs/sources.md), [the agent and eval](docs/agent.md), [decisions](docs/decisions/).
+More in `docs/`: [numbers](docs/numbers.md), [Relate](docs/relate.md), [the page](docs/page.md), [sources](docs/sources.md), [the agent and eval](docs/agent.md), [a model in the tab](docs/agent.md#we-tried-a-model-in-the-tab), [decisions](docs/decisions/).
 
 ## How Relate is used
 
@@ -75,11 +77,7 @@ More in `docs/`: [numbers](docs/numbers.md), [Relate](docs/relate.md), [the page
 - **Reported upstream.** [The watch page](https://esbuilds.github.io/first-call/watch.html?watch=NC0353010) lists DEQ's public overflow reports upstream of one system's sources with one statement, `watch_starts` ([docs/watch.md](docs/watch.md)).
 - **The MCP server.** `relate serve --mcp stdio` gives a Claude client the store ([the agent](docs/agent.md)).
 
-Why a graph and not SQL: a recursive SQL query could return these rows as well. The case for the graph is that one statement walks the river and the sales chain together and returns each path. The path is the deliverable: the breadcrumb a duty officer reads out on the phone. More in [Relate in First Call](docs/relate.md).
-
-The agent and the pre-registered eval: [docs/agent.md](docs/agent.md). Median recall: 1.00 with the graph, 0.50 to 1.00 without.
-
-An open-weights model run in the tab, with no key: [we tried a model in the tab](docs/agent.md#we-tried-a-model-in-the-tab).
+Why a graph and not SQL: a recursive SQL query could return these rows too, but one statement walks the river and the sales chain together and returns each path. The path is the deliverable: the breadcrumb a duty officer reads out on the phone. Without the graph, the eval's model needed 11 to 26 tool calls, not 2 or 3. More in [Relate in First Call](docs/relate.md).
 
 ## Limits
 

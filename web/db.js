@@ -125,6 +125,7 @@ export async function openDb(opts = {}) {
   return {
     queries,
     loadMs,
+    counts: graph.counts, // the page footer reads these, so a cold load fetches graph.json once
     /** opts.profile: run it as PROFILE (the statement still executes) and return the engine's plan tree too. */
     async query(cypher, params, { profile = false } = {}) {
       if (!profile) {

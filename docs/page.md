@@ -48,4 +48,4 @@ The drill's statements live in `web/drill.js`, not in `agent/queries.json`, and 
 
 ## Tested on
 
-macOS 26.6.2 (Apple silicon), headless Chrome 157, Python 3.12 for the pipeline and the system Python 3.9 for `make demo`, Node 23. A clean clone with every request to another host blocked plays through to 77 systems; one load is 29 requests, all to 127.0.0.1 (`sweep.json` and `zones.json` wait until the first call list is on screen). Every dated run, including the clean-machine checks and the sub-path check for GitHub Pages, is in [docs/tested-on.md](tested-on.md).
+macOS 26.6.2 (Apple silicon), headless Chrome 157, Python 3.12 for the pipeline and the system Python 3.9 for `make demo`, Node 23. A clean clone with every request to another host blocked plays through to 77 systems; one load is 28 requests, all to 127.0.0.1 (`sweep.json` and `zones.json` wait until the first call list is on screen). Every dated run, including the clean-machine checks and the sub-path check for GitHub Pages, is in [docs/tested-on.md](tested-on.md).

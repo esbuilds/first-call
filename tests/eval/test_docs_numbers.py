@@ -47,12 +47,17 @@ def test_pill_counts_are_the_runs_that_named_every_system():
     assert 'href="eval.html"' in page
 
 
-def test_readme_result_line_matches_the_medians():
-    _, medians, _ = report()
-    graph = [medians[(e, "relate")]["recall"] for e in EVENTS]
-    flat = [medians[(e, "flat")]["recall"] for e in EVENTS]
-    line = f"Median recall: {min(graph):.2f} with the graph, {min(flat):.2f} to {max(flat):.2f} without."
-    assert line in (ROOT / "README.md").read_text()
+def test_readme_eval_lines_match_the_report():
+    _, medians, runs = report()
+    readme = (ROOT / "README.md").read_text()
+    assert all(r["missed"] == 0 for r in runs if r["arm"] == "relate")
+    osb = medians[("osborne", "flat")]
+    assert (f"with the graph, every run named every system; with raw files, Osborne's median run named "
+            f"{TRUTH['osborne'] - osb['missed']} of 78.") in readme
+    flat = [r["tools"] for r in runs if r["arm"] == "flat"]
+    graph = sorted({r["tools"] for r in runs if r["arm"] == "relate"})
+    assert graph == [2, 3]
+    assert f"the eval's model needed {min(flat)} to {max(flat)} tool calls, not 2 or 3." in readme
 
 
 def test_agent_doc_states_the_medians_and_the_run_counts():

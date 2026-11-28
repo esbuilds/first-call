@@ -1632,8 +1632,8 @@ try {
 
 async function footer() {
   try {
-    const [g, pkg] = await Promise.all([getJson("data/graph.json"), getJson("vendor/relate-wasm/package.json")]);
-    $("foot").textContent = `Graph in this tab: ${int(g.counts.nodes)} nodes and ${int(g.counts.relationships)} relationships. relate-wasm ${pkg.version}.`;
+    const pkg = await getJson("vendor/relate-wasm/package.json");
+    $("foot").textContent = `Graph in this tab: ${int(db.counts.nodes)} nodes and ${int(db.counts.relationships)} relationships. relate-wasm ${pkg.version}.`;
   } catch {
     $("foot").textContent = "Graph counts unavailable. relate-wasm version unavailable.";
   }
@@ -2323,7 +2323,7 @@ if (traceParam()) reopenTrace(traceParam());
 
 // ---------------------------------------------------------------- check every number (wave 5 N)
 // The link in "Relate ran this" shows the closed panel; its code and expected values load on the first press of
-// "Run the checks" (web/claims.js, data/claims.json), so a cold load stays 29 requests. sw.js keeps both.
+// "Run the checks" (web/claims.js, data/claims.json), so a cold load stays 28 requests. sw.js keeps both.
 $("claims-open").addEventListener("click", () => {
   const panel = $("claims");
   panel.hidden = false;
