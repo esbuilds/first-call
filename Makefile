@@ -3,7 +3,7 @@ PORT ?= 8000
 SHIPPED := store/first-call.rl web/data/graph.json web/data/queries.json web/data/prompt.md \
 	web/data/rivers.geojson web/data/intakes.geojson web/data/utilities.json web/data/nc.geojson web/data/sweep.json web/data/zones.json
 
-.PHONY: data store test web agent demo replay layout tour record record-dry eval-dry
+.PHONY: data store test web agent demo replay layout tour record record-dry eval-dry eval-open eval-open-dry
 
 # The judge's one command: check the committed store and page data, then serve the page.
 # Needs only make and python3; no network, no keys, no install.
@@ -79,3 +79,13 @@ record:
 # The pre-registered eval (eval/PREREGISTRATION.md), all 18 runs against a scripted stub: no API calls.
 eval-dry:
 	$(PY) -m eval.harness --dry-run
+
+# The open-weights eval (eval/open/PREREGISTRATION.md): Qwen3.5-4B in a Chrome tab on WebGPU, no key.
+# Needs Playwright for Python on the python3 that runs it, Google Chrome and the repo's .venv.
+# eval-open-dry: all 18 runs in the tab with a scripted stub in place of the model, 0 model calls, no weights.
+# eval-open: the 18 live runs; downloads WebLLM and about 2.4 GB of weights once, outside the repo.
+eval-open-dry:
+	python3 tools/record_open.py --dry-run
+
+eval-open:
+	python3 tools/record_open.py --full --resume
