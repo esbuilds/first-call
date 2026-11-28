@@ -54,4 +54,4 @@ def test_depth_4_and_5_add_no_system(con):
 def test_readme_carries_the_scripts_table(con):
     rows = sales_depth.rows(con)
     assert rows == PINNED
-    assert sales_depth.table(rows) in (ROOT / "README.md").read_text()
+    assert sales_depth.table(rows) in (ROOT / "docs" / "numbers.md").read_text()  # moved from the README

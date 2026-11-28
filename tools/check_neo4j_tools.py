@@ -31,7 +31,7 @@ SHELL = ["env", "-i", f"HOME={os.environ['HOME']}", f"PATH={os.environ['PATH']}"
 
 
 def section():
-    text = open(os.path.join(ROOT, "README.md")).read()
+    text = open(os.path.join(ROOT, "docs", "relate.md")).read()  # moved from the README on 2026-11-28
     return text.split("## Open it in Neo4j's tools", 1)[1].split("\n## ", 1)[0]
 
 

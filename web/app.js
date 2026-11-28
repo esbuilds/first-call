@@ -2,7 +2,7 @@
 // Every number on the page comes from a query against the graph in this tab (the Cypher panel
 // shows which) or from the dated NC DEQ release.
 import { openDb } from "./db.js";
-import { callListMany, callListOne, clockAt, findUtility, radiusContrast, reachCheck, riverSegments, STORM_MAX, sweepAll, toFixedEven, upstreamCount, upstreamOf } from "./calllist.js";
+import { callListMany, callListOne, clockAt, findUtility, nearNames, radiusContrast, reachCheck, restsOn, riverSegments, salesOnList, STORM_MAX, strikeAll, sweepAll, toFixedEven, upstreamCount, upstreamOf } from "./calllist.js";
 import { esc } from "./esc.js";
 import { drillInfo, endDrill, exportDrill, importDrill, mark, newRevision, openNow, startDrill, statuses } from "./drill.js";
 import { buildSegIndex, parseStart, pinParam, roundPin, snapPin } from "./snap.js";
@@ -16,6 +16,8 @@ const DEQ_URL = "https://www.deq.nc.gov/news/press-releases/2026/07/22/deq-notif
 // on Monday, Nov 16, 2026 (City of Greensboro, as reported by WXII on Nov 17). The point is on the creek line
 // in Fisher Park, NHDPlus reach 8890656; tests/web/snap.test.mjs and pages.test.mjs pin it (78 / 1,330,651).
 const GREENSBORO = { lat: 36.08587, lon: -79.79704 };
+// The emergency toggle's note (index.html .enote): read once, robots.txt allowing, on Nov 27, 2026.
+const WRAL_URL = "https://www.wral.com/news/investigates/durham-water-buying-supply-cary-november-2026/";
 const GSO_URL = "https://www.wxii12.com/article/greensboro-buffalo-creek-diesel-spill-fisher-park-roads-closed/74456215";
 // A second start from inside the contest window: NC DEQ incident 202601886, a sanitary sewer overflow from Harnett
 // County's collection system in Coats. About 900 gallons on Sunday, Nov 22, 2026, about 500 of them to Thorntons
@@ -27,7 +29,7 @@ const COATS_URL = "https://services2.arcgis.com/kCu40SDxsCGcuUWO/arcgis/rest/ser
 const RADIUS_MILES = 50;
 const METERS_PER_MILE = 1609.344;
 // Drawer tabs, in order. call_list_river runs only for the radius beat's counts; the call list is one statement.
-const QUERY_ORDER = ["radius_contrast", "call_list_river", "call_list_one", "call_list_one_seg", "call_list_many", "clock_at", "clock_at_seg", "reach_check_row", "upstream_of", "upstream_count", "sweep_all", "set_intake_closed", "stranded_buyers", "drill_open"];
+const QUERY_ORDER = ["radius_contrast", "call_list_river", "call_list_one", "call_list_one_seg", "call_list_many", "rests_on", "call_list_cut", "call_list_cut_seg", "clock_at", "clock_at_seg", "reach_check_row", "upstream_of", "upstream_count", "sweep_all", "set_intake_closed", "stranded_buyers", "drill_open"];
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // The story finishes inside 10 s (circle 2.5 s, river at most 4 s, sales 2.8 s). ?pace=slow keeps the
 // longer beats (5 s, 9 s, 4.5 s) for recording.
@@ -89,6 +91,89 @@ function renderProof(run = runs.get(riverQuery()), note = "") {
   if (!run) return;
   $("proof-pattern").textContent = patternOf(name);
   $("proof-run").textContent = `${name}, max_sales ${run.params.max_sales}: ${plural(run.rows, "row", "rows")} in ${run.ms.toFixed(1)} ms of query time${note}.`;
+}
+// rests_on (G1): one sentence under the list, and each buyer's path panel names the sale records it rests
+// on. Never a sorted list of sales: a panel shows one row's records, and the counts are for that record.
+function renderRests() {
+  const r = view.rests, line = $("rests-line");
+  $("proof-rests").hidden = true;
+  line.hidden = !r?.buyers;
+  if (!r?.buyers) return;
+  line.innerHTML = `${num("rests_on", `${int(r.resting)} of ${int(r.buyers)}`, "Show rests_on")} buyer rows rest on a sale record nothing else backs up. Open a row to see which.`;
+}
+// V1: take each sale record away in turn. call_list_cut once per sale record between two systems on the
+// list, live in this tab. Ticks stay in call-list order (never sorted); a tick's height is the systems that
+// leave, and pressing it strikes that record ([data-cut], so ?cut= and the card follow). Not in storm mode.
+function renderStrikeAll() {
+  const box = $("strikeall");
+  view.sales = view.rests?.buyers && view.kind !== "storm" ? salesOnList(view.cl, view.rests) : [];
+  box.hidden = !view.sales.length;
+  box.innerHTML = view.sales.length ? `<button type="button" class="bt" data-strikeall>Take each sale record away in turn</button>
+    <div class="ticks" role="group" aria-label="Sale records in call-list order; height is systems that leave"></div><p class="small" id="strikeall-line"></p><p class="small" id="strikeall-check"></p>` : "";
+}
+const tickLabel = (r) => {
+  const [b, x] = r.sale.split(">"), nm = (p) => view.names.get(p) ?? p;
+  return `${nm(b)} buys from ${nm(x)}: ${r.systems ? `this sale record carries ${plural(r.systems, "system", "systems")} (${int(r.people)} people) onto the list` : "the list stays the same without it"}`;
+};
+async function runStrikeAll(btn) {
+  const my = gen, v = view, ticks = $("strikeall").querySelector(".ticks"), line = $("strikeall-line"), n = v.sales.length;
+  // Ticks read as the list reads on screen, top to bottom (a buyer sits under its seller): by row position, never by effect.
+  const pos = new Map([...$("sheet").querySelectorAll("[data-pwsid]")].map((li, i) => [li.dataset.pwsid, i]));
+  const sales = [...v.sales].sort((a, b) => pos.get(a.split(">")[0]) - pos.get(b.split(">")[0]));
+  btn.disabled = true;
+  ticks.innerHTML = "";
+  $("strikeall-check").textContent = "";
+  const t0 = performance.now();
+  let res;
+  try {
+    res = await strikeAll(db, v.start, v.cl, sales, { includeEmergency: $("emergency").checked, rivers: segs, maxSales: salesMax(),
+      onEach: async (r, i) => {
+        if (my !== gen) throw new Error("a new start");
+        ticks.insertAdjacentHTML("beforeend", `<button type="button" class="tick${r.systems ? "" : " none"}" data-cut="${esc(r.sale)}" style="height: ${3 + 2.5 * r.systems}px" title="${esc(tickLabel(r))}" aria-label="${esc(tickLabel(r))}"></button>`);
+        line.textContent = `call_list_cut, rerun ${int(i + 1)} of ${int(n)}`;
+        if (i % 4 === 3) await frame(); // let the strip paint as it fills
+      } });
+  } catch (err) {
+    if (my === gen) line.textContent = `Stopped: ${err.message}`;
+    return;
+  } finally {
+    btn.disabled = false;
+  }
+  const secs = (performance.now() - t0) / 1000, changed = res.filter((r) => r.systems > 0).length;
+  const top = res.reduce((a, r) => (r.systems > a.systems ? r : a));
+  window.__firstCall.strikeAll = { reruns: n, ms: Math.round(secs * 1000), changed, top: top.sale };
+  line.innerHTML = `${plural(n, "rerun", "reruns")} of call_list_cut in ${secs.toFixed(1)} s, one per sale record on this list; ${int(changed)} of ${int(n)} changed the list.`
+    + (top.systems ? ` The most on one record: ${esc(tickLabel(top))}.${alsoLine(top.sale)}` : "");
+  const off = res.filter((r) => r.systems !== (v.rests.carried.get(r.sale) ?? 0));
+  $("strikeall-check").textContent = off.length ? `${plural(off.length, "count differs", "counts differ")} from rests_on, a separate statement: ${off.map((r) => r.sale).join(", ")}.`
+    : "Each count matches rests_on, a separate statement.";
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-strikeall]");
+  if (b && view && !b.disabled) runStrikeAll(b);
+});
+const saleText = (s) => {
+  const [b, x] = s.split(">");
+  const k = view.rests.carried.get(s) - 1;
+  return `${esc(view.names.get(b) ?? b)} buys from ${esc(view.names.get(x) ?? x)}${k ? ` (${plural(k, "other row rests", "other rows rest")} on this one)` : ""}`;
+};
+function restsPanel(pwsid) {
+  const r = view.rests?.byRow.get(pwsid);
+  if (!r) return null;
+  const p = document.createElement("p");
+  p.className = "small rests";
+  const n = r.restsOn.length;
+  const also = [...r.intakes.map((i) => `holds its own intake: ${esc(i)}`),
+    ...r.sellers.filter((s) => !view.names.has(s.pwsid)).map((s) => `buys from ${esc(s.name)}`)];
+  p.innerHTML = (n ? `On this list through ${plural(n, "sale record", "sale records")} in SDWIS: ${[...r.restsOn].reverse().map(saleText).join("; ")}.`
+    : `Reached by ${plural(r.chains, "chain", "chains")} of sales that share no sale record, so no one sale takes it off this list.`)
+    + (also.length ? ` Also ${also.join("; ")}.` : "");
+  const run = runs.get("rests_on");
+  if (run) {
+    $("proof-rests").textContent = `rests_on, ${patternOf("rests_on")}: ${plural(run.rows, "row", "rows")} in ${run.ms.toFixed(1)} ms, for what this row rests on.`;
+    $("proof-rests").hidden = false;
+  }
+  return p;
 }
 // The strip follows the list on screen. The status speaks only for the saved answer's own question.
 function renderAnswer() {
@@ -166,6 +251,17 @@ function renderQueryTabs() {
 function highlight(cypher) {
   return esc(cypher).replace(/\b(MATCH|OPTIONAL|WHERE|WITH|RETURN|ORDER BY|UNWIND|ALL SHORTEST|DISTINCT|LIMIT|AND|OR|NOT|IN|AS|CASE|WHEN|THEN|ELSE|END)\b/g, '<span class="kw">$1</span>');
 }
+// No statement to show (a name that matched nothing): the drawer says so instead of keeping the last one.
+function clearQuery(note) {
+  shownQuery = null;
+  setView("cypher");
+  $("qtitle").textContent = "Cypher";
+  $("qms").textContent = "";
+  $("qparams").textContent = "";
+  $("qtext").textContent = note;
+  $("qwalk").hidden = true;
+  renderQueryTabs();
+}
 function showQuery(name, flash = false) {
   const run = runs.get(name);
   if (!run) return;
@@ -175,6 +271,9 @@ function showQuery(name, flash = false) {
   $("qms").textContent = `${run.rows} rows · ${run.ms.toFixed(1)} ms`;
   $("qparams").textContent = `params ${JSON.stringify(run.params)}`;
   $("qtext").innerHTML = highlight(textOf(name));
+  // Measured from data/raw by the flat arm's join rule; tests/pipeline/test_walk_joins.py pins the 307.
+  $("qwalk").hidden = !(isAsheboro() && ["call_list_one", "call_list_cut"].includes(name));
+  $("qwalk").textContent = "From the raw files, the river part of this walk is 307 joins (one flowline's end to the next one's start) out to the last intake on the list. Here it is one pattern.";
   renderQueryTabs();
   if (flash) {
     $("cypher").open = true;
@@ -552,6 +651,7 @@ function captionDone() {
     setCaption("done", `${head("river", false)}<p class="line">${esc(cl.emptyMessage)}.</p>`);
     return;
   }
+  if (view.cut) return captionCut();
   const added = cl.systems - view.river.length;
   // Asheboro's line is the notice, so its river/pipe split moves behind the "*" with the counting note.
   const line = salesMax() === 0 ? `${isAsheboro() ? "The notice names ten. " : ""}River only: ${num("river", view.river.length)} with an intake below the start. Include water sales to add the systems that buy from them.`
@@ -565,6 +665,38 @@ function captionDone() {
     <p class="small" id="capnote" hidden>${split}People served is the summed population served, as reported by each system (SDWIS); where two systems count the same people, the sum counts them twice. <sup>*</sup>Counting only the ${view.river.length === 1 ? "river system" : `${int(view.river.length)} river systems`} and the direct buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is ${view.river.length === 1 ? "that system" : "one of those river systems"}:
     ${num("river", int(cl.systemsConservative))} systems, ${num("river", int(cl.peopleConservative))} people.
     Some buyers also have their own intakes or other sellers.</p>`);
+}
+// The done card with a sale record struck (N2): every number reads "from to", so the strip, the card and
+// the list agree. The bar keeps the struck rows as a grey third part.
+function captionCut() {
+  const { cl, cutCl: now, cut } = view, q = cutQuery(), gone = cl.systems - now.systems;
+  const added = now.systems - view.river.length;
+  const fromTo = (a, b, k) => `<span class="big"><span class="was">${num("river", int(a))} to</span> ${num(q, int(b))}</span><span class="unit">${k}</span>`;
+  setCaption("done", `${head("pipe", false)}
+    <div class="counter">${fromTo(cl.systems, now.systems, "systems")}${fromTo(cl.people, now.people, "people served")}</div>
+    <p class="line cutline">${saleLine(cut)}: ${plural(gone, "system leaves", "systems leave")} the list.${alsoLine(cut)} <button type="button" class="bt" data-show-struck>Show the grey rows</button> · <button type="button" class="bt" data-undo-cut>Undo</button></p>
+    <div class="split" role="img" aria-label="${int(view.river.length)} ${isAsheboro() ? "in the notice" : "on the river"}, ${int(added)} more through sales, ${int(gone)} without this sale record">`
+    + `<span class="river" style="flex: ${view.river.length}"></span><span class="sales" style="flex: ${added}"></span><span class="gone" style="flex: ${gone}"></span></div>`
+    + `<p class="splitkey"><span>${int(view.river.length)} ${isAsheboro() ? "in the notice" : "on the river"}</span><span>${int(added)} more through sales</span><span>${int(gone)} without this sale record</span></p>`);
+}
+// J2: the strike on stage. The story's last state offers one sale record to take away, through the same
+// [data-cut] path as a row's "without this sale" (so ?cut=, the card and Undo all follow). It sits in the
+// tour's row, left of Next, so a phone's first call stays inside the first screen. Tour stop 7 strikes it.
+const STAGE_CUT = "NC0351070>NC0343045"; // Johnston Co-West buys from Harnett Regional Water
+const stageCut = () => (view && !view.cut && isAsheboro() && salesMax() === 3 && view.cl.rows.some((r) => r.pwsid === STAGE_CUT.split(">")[0])
+  ? `<button type="button" class="btn stagecut" data-cut="${STAGE_CUT}">Take one sale record away</button>` : "");
+const cutQuery = () => (view.kind === "pin" ? "call_list_cut_seg" : "call_list_cut");
+const saleLine = (cut) => {
+  const [b, s] = cut.split(">"), nm = (p) => esc(view.names.get(p) ?? p);
+  return `Without the sale record ${nm(b)} buys from ${nm(s)}`;
+};
+// What else the struck buyer has, off this list (its own intakes, other sellers), so a strike never reads
+// as the buyer's water going away. Johnston Co-West: its Neuse River intake and Raleigh (CONTRACT wording).
+function alsoLine(cut) {
+  const b = cut.split(">")[0], r = view.rests?.byRow.get(b);
+  const also = r ? [...r.intakes.map((i) => `holds its own intake: ${esc(i)}`),
+    ...r.sellers.filter((s) => !view.names.has(s.pwsid)).map((s) => `buys from ${esc(s.name)}`)] : [];
+  return also.length ? ` ${esc(view.names.get(b) ?? b)} also ${also.join("; ")}.` : "";
 }
 
 function renderNotes() {
@@ -629,9 +761,18 @@ function renderHead() {
       The list is where this creek's water goes and who buys from those intakes. It is not a finding that anyone downstream was affected.</p>
       <p class="meta">Pin on NHDPlus reach ${view.start.comid}. <a href="${COATS_URL}" target="_blank" rel="noopener">NC DEQ incident record 202601886</a>, read November 26, 2026</p></details>`;
   } else if (view.kind === "pin") {
+    const stream = segs.get(view.start.seg).name, { m } = snapPin(view.lat, view.lon, segIndex);
     inc.hidden = false;
-    inc.innerHTML = `<h2>Pin on ${esc(segs.get(view.start.seg).name ?? "an unnamed stream")}</h2>
+    inc.innerHTML = `<h2>Pin on ${esc(stream ?? "an unnamed stream")}</h2>
+      <p class="meta" id="pin-snap">${esc(stream ?? "An unnamed stream")}, ${int(m)} m from the pin. Nearest stream within 2 km. Near a basin divide, check the stream name.</p>
       <p class="meta">NHDPlus reach ${view.start.comid}, segment ${esc(view.start.seg)}. Water is followed from this reach downstream.</p>`;
+    // Near the divide (snap.js loadDivide, fetched on the first hand pin): say a closer stream is not in the river network.
+    const shown = view;
+    import("./snap.js").then(async (s) => {
+      const d = await s.loadDivide();
+      if (view !== shown || !d || !s.outsideCloser(view.lat, view.lon, d) || $("pin-divide")) return;
+      $("pin-snap")?.insertAdjacentHTML("afterend", `<p class="meta" id="pin-divide">${esc(s.divideWarning(stream))}</p>`);
+    });
   } else {
     const o = outfallById.get(view.start);
     inc.hidden = false;
@@ -762,18 +903,25 @@ function circleBounds(lat, lon, m) {
 
 async function show(start, { animate = true, at, reveal = false } = {}) {
   const my = ++gen;
+  const param = new URLSearchParams(location.search).get("start"); // popstate compares it to tell a strike from a new start
+  const kind = typeof start === "string" ? "outfall" : start.ids ? "storm" : "pin";
+  // ?cut= (a deep link, or a toggle after a strike) opens the finished list with that sale struck. A new
+  // start drops it in setStartParam; River only and storm mode have no sale to strike, so they drop it here.
+  const cut = kind !== "storm" && salesMax() === 3 ? cutParam() : null;
+  if (!cut) setCutParam(null, true);
   flowAt = null; // the flow hours belong to one start; applyFlow runs again when this one is done
   $("flowline").textContent = "";
   if (closed) await reopenIntake(); // a what-if belongs to one start: its flag goes back before the next
-  skip = !animate || reduceMotion;
-  const kind = typeof start === "string" ? "outfall" : start.ids ? "storm" : "pin";
-  let cl, rc = null;
+  skip = !animate || reduceMotion || !!cut;
+  let cl, rc = null, rests = null;
   pending = new Map();
   try {
     if (kind === "outfall") rc = await radiusContrast(traced, start, RADIUS_MILES);
     cl = kind === "storm"
       ? await callListMany(traced, start.ids, { includeEmergency: $("emergency").checked, maxSales: salesMax() })
       : await callListOne(traced, start, { includeEmergency: $("emergency").checked, rivers: segs, maxSales: salesMax() });
+    // What each buyer row rests on (about 10 ms). A failure only drops those lines; the list stands.
+    if (cl.rows.some((r) => r.kind === "buyer")) rests = await restsOn(traced, cl, $("emergency").checked).catch(() => null);
   } catch (err) {
     status(`Could not run the call list: ${err.message}. The previous result is still shown.`, true);
     if ($("answer-status").textContent === "Rechecking in your browser") $("answer-status").textContent = "Could not recheck in your browser; this is the saved answer";
@@ -783,7 +931,7 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   runs = pending;
   const o = kind === "outfall" ? outfallById.get(start) : null;
   const lat = o ? o.lat : at.lat, lon = o ? o.lon : at.lon;
-  view = { start, kind, cl, rc, lat, lon, river: cl.rows.filter((r) => r.kind === "intake"),
+  view = { start, kind, cl, rc, lat, lon, rests, param, cut: null, river: cl.rows.filter((r) => r.kind === "intake"),
     names: new Map(cl.rows.map((r) => [r.pwsid, r.name])) };
   window.__firstCall.view = { systems: cl.systems, people: cl.people, river: view.river.length,
     riverPeople: view.river.reduce((n, r) => n + (r.people ?? 0), 0), conservative: [cl.systemsConservative, cl.peopleConservative],
@@ -792,6 +940,8 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   loadSweep(); // once: the basin sweep's file waits until a call list is on screen
   renderAnswer();
   renderProof();
+  renderRests();
+  renderStrikeAll();
 
   // Start segment and reach: an outfall's reach is the last of its segment; a pin's is where it snapped.
   const comid = kind === "outfall" ? o.comid : start.comid;
@@ -887,7 +1037,7 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
       if (to) {
         loc.set(b.pwsid, to);
         const from = origin(b.via);
-        if (from) map.pipe(from, to, [b.name, `buys from ${view.names.get(b.via)}`]);
+        if (from) map.pipe(from, to, [b.name, `buys from ${view.names.get(b.via)}`], b.pwsid);
       }
       appendRow(b);
       systems += 1;
@@ -903,6 +1053,9 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   document.body.dataset.stage = "done";
   applyFlow();
   paintDrill();
+  if (cut) await strike(cut);
+  const row = rowParam();
+  if (row && my === gen) await openRowFromUrl(row);
 }
 
 // ---------------------------------------------------------------- a row's path, and Check a system
@@ -934,11 +1087,11 @@ function trailSteps(r) {
   return [startLabel(r),
     `${km1(r.riverKm)} river km to the intake ${intakeById.get(intake)?.name ?? intake} (${intake})`,
     `Operated by ${who(sales[0])}`,
-    ...sales.slice(1).map((p, i) => ({ text: `Sold to ${who(p)}`, source: SALE_SOURCE.get(`${sales[i]}>${p}`) }))];
+    ...sales.slice(1).map((p, i) => ({ text: `Sold to ${who(p)}`, source: SALE_SOURCE.get(`${sales[i]}>${p}`), cut: `${p}>${sales[i]}` }))];
 }
 // One path at a time: a new one replaces the last, in the sheet or in the check box. Given a system
 // {pwsid, name}, the path ends in that system's "What's upstream of this tap?" button.
-const clearTrail = () => document.querySelectorAll(".trail, [data-upstream], .upstream, .upcount").forEach((t) => t.remove());
+const clearTrail = () => document.querySelectorAll(".trail, .rests, [data-upstream], .upstream, .upcount").forEach((t) => t.remove());
 function upButton({ pwsid, name }) {
   const b = document.createElement("button");
   b.type = "button"; // inside Check a system's form, a plain button would submit it
@@ -970,7 +1123,9 @@ function showTrail(host, steps, sys = null) {
   const ol = document.createElement("ol");
   ol.className = "trail";
   ol.setAttribute("aria-label", "Path to this system");
-  ol.innerHTML = steps.map((s) => (typeof s === "string" ? `<li>${esc(s)}</li>` : `<li>${esc(s.text)}${s.source
+  // Storm mode has no call_list_cut: one sale is struck from one start's list.
+  const strikeBtn = (s) => (s.cut && view.kind !== "storm" ? ` <button type="button" class="bt strike" data-cut="${esc(s.cut)}">without this sale</button>` : "");
+  ol.innerHTML = steps.map((s) => (typeof s === "string" ? `<li>${esc(s)}</li>` : `<li>${esc(s.text)}${strikeBtn(s)}${s.source
     ? `<p class="small source">Source for this sale: <a href="${esc(s.source.url)}" target="_blank" rel="noopener">${esc(s.source.label)}</a>: "${esc(s.source.quote)}"</p>` : ""}</li>`)).join("");
   host.append(ol);
   if (sys) host.append(upButton(sys));
@@ -991,17 +1146,45 @@ async function explainRow(li) {
     query = "reach_check_row";
   }
   showTrail(li, trailSteps(row), row);
+  const rp = restsPanel(r.pwsid);
+  if (rp) li.querySelector(":scope > .trail").after(rp);
   showQuery(query, true);
 }
 $("sheet").addEventListener("click", (e) => {
   if (e.target.closest("button, a, .upstream")) return; // numbers, toggles and the upstream panel keep their own jobs
   const li = e.target.closest("#sheet [data-pwsid]");
-  if (li && view) explainRow(li);
+  if (li && view) openRow(li);
 });
 $("sheet").addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.target.closest("button, a, .trail, .upstream")) return;
   const li = e.target.closest("#sheet [data-pwsid]");
-  if (li && view) explainRow(li);
+  if (li && view) openRow(li);
+});
+// view.row is the row &row= names, set only where &row= is written or read (a trace's deep link opens a row without it).
+function openRow(li) {
+  view.row = li.dataset.pwsid;
+  setRowParam(li.dataset.pwsid);
+  return explainRow(li);
+}
+// A deep link's &row=: open its river system's buyers, then its path, in view. A row not on this list
+// (River only, or another start's row) drops the param.
+async function openRowFromUrl(pwsid) {
+  const li = $("sheet").querySelector(`[data-pwsid="${pwsid}"]`);
+  if (!li) {
+    setRowParam(null, true);
+    return;
+  }
+  view.row = pwsid;
+  const btn = li.closest(".sys")?.querySelector("[data-buyers]");
+  if (btn && li.closest("ul.buyers")) setGroup(btn, true);
+  await explainRow(li);
+  li.querySelector(":scope > .rowline, :scope > .buyer")?.scrollIntoView({ block: "center" });
+}
+$("checkout").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-suggest]");
+  if (!b) return;
+  $("checkname").value = b.dataset.suggest;
+  $("check").requestSubmit();
 });
 $("check").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -1009,13 +1192,19 @@ $("check").addEventListener("submit", async (e) => {
   const text = $("checkname").value.trim();
   out.innerHTML = "";
   if (!text || !view) return;
+  view.row = null;
+  setRowParam(null, true); // its path replaces the open row's
   const my = gen, emergency = $("emergency").checked;
   let hit, row = null, query = riverQuery();
   try {
     hit = await findUtility(traced, text);
     if (my !== gen) return;
     if (!hit) {
-      out.innerHTML = `<p>No water system name matches ${esc(text)}.</p>`;
+      // F10: a typo gets the closest names this page has, and the drawer stops showing the last statement.
+      const near = nearNames(utilities, text);
+      out.innerHTML = `<p>No water system name matches ${esc(text)}.${near.length ? ` Did you mean ${near.map((u) => `<button type="button" class="bt" data-suggest="${esc(u.name)}">${esc(u.name)}</button>`).join(" or ")}?` : ""}</p>`;
+      clearTrail();
+      clearQuery("find_start found no water system by that name, so no path statement ran.");
       return;
     }
     if (view.kind === "outfall") {
@@ -1083,7 +1272,8 @@ function renderZoneLine() {
   const sub = $("sheetsub");
   let line = sub.querySelector(".zoneline");
   if (zone && !line) { line = document.createElement("span"); line.className = "zoneline"; sub.append(" ", line); }
-  if (line) line.textContent = zone ? `The same ${int(zone.systems.length)} systems are downstream of ${int(zone.reaches.length)} reaches.` : "";
+  // With a sale record struck the list is no longer the zone's list, so the line steps aside until Undo.
+  if (line) line.textContent = zone && !view.cut ? `The same ${int(zone.systems.length)} systems are downstream of ${int(zone.reaches.length)} reaches.` : "";
   if (zone) window.__firstCall.zone = { systems: zone.systems.length, reaches: zone.reaches.length };
   if (zonesOn) map.showZones(zonesData.zones.map((z) => z.reaches), { lit, on: true });
 }
@@ -1222,9 +1412,11 @@ async function showUpstream(btn) {
     <details><summary>All ${int(rows.length)}, nearest first</summary><ol>${rows.map((r) => `<li>${esc(r.name)} (${esc(r.id)})${r.major ? ", major" : ""}, ${km1(r.river_km)} km</li>`).join("")}</ol></details>
     <button type="button" class="bt" data-downstream>Show the river below the start again</button>`;
 
-  setCaption("upstream", `<div class="counter"><span class="big">${num("upstream_of", int(rows.length))}</span><span class="unit">permitted outfalls upstream</span>
+  const where = `Upstream of ${esc(name)}, ${taps.every((r) => r.river_pwsid === pwsid) ? "at its own intake" : `through the intake of ${esc(near.river_name)}`}`;
+  const caption = `<div class="counter"><span class="big">${num("upstream_of", int(rows.length))}</span><span class="unit">permitted outfalls upstream</span>
     <span class="big">${num("upstream_of", int(major.length))}</span><span class="unit">major</span></div>
-    <p class="line">Upstream of ${esc(name)}, ${taps.every((r) => r.river_pwsid === pwsid) ? "at its own intake" : `through the intake of ${esc(near.river_name)}`}.</p>`);
+    <p class="line">${where}.</p>`;
+  setCaption("upstream", caption);
   // Wording rule: no concentration may share the screen with this system's name, so the start's incident
   // card goes while the map is turned around. renderHead() puts it back on the next start or "Show the river below".
   $("incident").hidden = true;
@@ -1246,6 +1438,8 @@ async function showUpstream(btn) {
   map.showUpstream([...first].flatMap(([sid, i]) => segGeom.get(sid).slice(i)),
     rows.map((r) => ({ lat: r.lat, lon: r.lon, major: r.major, label: `${r.name} (${r.id})${r.major ? ", major" : ""}, ${km1(r.river_km)} river km above the intake` })));
   map.fit([...rows.map((r) => [r.lat, r.lon]), ...taps.map((r) => map.intakeLatLng(r.intake)).filter(Boolean)]);
+  // "Narrow it down" (wave 5 T), at the end of this file. While a trace runs it owns the caption card's count.
+  mountTrace(panel, { pwsid, rows, caption, where });
 }
 document.addEventListener("click", (e) => {
   const up = e.target.closest("[data-upstream]");
@@ -1324,6 +1518,7 @@ const DRILL_KEY = "first-call.drill";
 // CFPUA source water protection plan, 5/5/2023, Goal 3, printed page 7 (checked 2026-11-25). Set here, not in
 // index.html, which names no other host (tests/web/pages.test.mjs).
 $("drill-swpp").href = "https://www.deq.nc.gov/swppcape-fear-public-utility-authority/open";
+$("wral").href = WRAL_URL;
 let drill = null; // drillInfo(db), or null when no drill is open
 const drillLabel = () => `${$("incident").querySelector("h2")?.textContent ?? "this call list"}${$("emergency").checked ? ", with emergency connections" : ""}`;
 // The row buttons show only on the list the drill was started on (same statement, same params).
@@ -1458,6 +1653,9 @@ function setStartParam(value, replace = false) {
   const url = new URL(location.href);
   if (value) url.searchParams.set("start", value);
   else url.searchParams.delete("start");
+  url.searchParams.delete("cut"); // a struck sale belongs to the start it was struck from
+  url.searchParams.delete("trace"); // a trace belongs to the upstream panel it was started in
+  url.searchParams.delete("row"); // and so does an open row
   if (url.href === location.href) return;
   try {
     history[replace ? "replaceState" : "pushState"](null, "", url);
@@ -1465,6 +1663,106 @@ function setStartParam(value, replace = false) {
     // Some embedded or sandboxed contexts refuse replaceState; the page works without the URL.
   }
 }
+// ---------------------------------------------------------------- strike this sale (G2)
+// "without this sale" beside a sale in a path: call_list_cut with $cut = [that sale]. The rows that leave
+// go grey, the headline takes the new count, and ?cut=<buyer>><seller> (pushState) keeps it; Back or Undo
+// brings the sale back. Nothing is written: the statement just does not walk that sale. One at a time.
+const CUT_RE = /^[A-Z0-9]+>[A-Z0-9]+$/;
+const cutParam = () => {
+  const c = new URLSearchParams(location.search).get("cut");
+  return c && CUT_RE.test(c) ? c : null;
+};
+// F13: the open row rides in the URL too (&row=<pwsid>), so a copied address opens that row's path.
+const rowParam = () => {
+  const r = new URLSearchParams(location.search).get("row");
+  return r && /^[A-Z0-9]+$/.test(r) ? r : null;
+};
+const setCutParam = (cut, replace = false) => setParam("cut", cut, replace);
+const setRowParam = (row, replace = false) => setParam("row", row, replace);
+function setParam(key, value, replace = false) {
+  const url = new URL(location.href);
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
+  if (url.href === location.href) return;
+  try {
+    history[replace ? "replaceState" : "pushState"](null, "", url);
+  } catch {
+    // as setStartParam: the page works without the URL
+  }
+}
+function unstrike() {
+  if (!view?.cut) return;
+  view.cut = view.cutCl = null;
+  document.querySelectorAll("#sheet .struck").forEach((li) => li.classList.remove("struck"));
+  for (const btn of view.cutOpened ?? []) setGroup(btn, false);
+  view.cutOpened = null;
+  window.__firstCall.greyPipes = map.greyPipes(new Set());
+  $("strike-line").hidden = true;
+  renderAnswer();
+  renderProof();
+  renderZoneLine();
+  if ($("caption").dataset.beat === "done") captionDone();
+}
+async function strike(cut) {
+  unstrike();
+  const my = gen;
+  let cl;
+  try {
+    cl = await callListOne(traced, view.start, { includeEmergency: $("emergency").checked, rivers: segs, maxSales: salesMax(), cut: [cut] });
+  } catch (err) {
+    status(`Could not run the list without that sale: ${err.message}`, true);
+    return;
+  }
+  if (my !== gen) return;
+  const stay = new Set(cl.rows.map((r) => r.pwsid));
+  const gone = view.cl.rows.filter((r) => !stay.has(r.pwsid));
+  view.cut = cut;
+  view.cutCl = cl;
+  const [b, s] = cut.split(">");
+  // Grey rows sit inside their river system's collapsed buyers: open those groups (Undo closes them again).
+  view.cutOpened = [];
+  for (const r of gone) {
+    const li = $("sheet").querySelector(`[data-pwsid="${r.pwsid}"]`);
+    li?.classList.add("struck");
+    const btn = li?.closest(".sys")?.querySelector("[data-buyers]");
+    if (btn && btn.getAttribute("aria-expanded") !== "true") {
+      setGroup(btn, true);
+      view.cutOpened.push(btn);
+    }
+  }
+  // The map: the systems that leave go grey, and the struck sale's own pipe (drawn from that seller).
+  window.__firstCall.greyPipes = map.greyPipes(new Set(gone.map((r) => r.pwsid)), view.cl.rows.find((r) => r.pwsid === b)?.via === s ? b : null);
+  $("answer-head").textContent = headline(cl.systems, cl.people);
+  $("answer-status").textContent = ""; // another question: the saved answer's check does not speak for it
+  $("sales-line").textContent = ""; // its counts are the unstruck list's; Undo's renderAnswer puts it back
+  const left = gone.length ? `${plural(gone.length, "row leaves", "rows leave")} the list (${int(gone.reduce((n, r) => n + (r.people ?? 0), 0))} people), greyed below.` : "no row leaves the list.";
+  $("strike-line").innerHTML = `${saleLine(cut)}: ${left}<span class="wide">${alsoLine(cut)} Nothing in the graph changed.</span> <button type="button" class="bt" data-undo-cut>Undo</button>`;
+  $("strike-line").hidden = false;
+  renderZoneLine();
+  if ($("caption").dataset.beat === "done") captionDone();
+  // A phone lands on the card's "77 to 61" (the number is the beat), the grey rows a scroll below it;
+  // wider screens bring the first grey row into view.
+  if (matchMedia("(max-width: 560px)").matches) $("caption").scrollIntoView({ block: "nearest" });
+  else showStruck();
+  const name = cutQuery(), run = runs.get(name);
+  $("proof-pattern").textContent = patternOf(name);
+  $("proof-run").textContent = `${name}, cut ${cut}: ${plural(run.rows, "row", "rows")} in ${run.ms.toFixed(1)} ms of query time.`;
+  showQuery(name);
+}
+// The row line, not the li: a struck seller's li holds its own buyers too.
+const showStruck = () => $("sheet").querySelector(".struck > .buyer")?.scrollIntoView({ block: "center" });
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-show-struck]")) showStruck();
+  const c = e.target.closest("[data-cut]");
+  if (c && view) {
+    setCutParam(c.dataset.cut);
+    strike(c.dataset.cut);
+  }
+  if (e.target.closest("[data-undo-cut]")) {
+    setCutParam(null);
+    unstrike();
+  }
+});
 $("asheboro").addEventListener("click", () => {
   status("");
   setStartParam(ASHEBORO);
@@ -1604,11 +1902,11 @@ list.addEventListener("click", (e) => {
 });
 
 // ---------------------------------------------------------------- guided tour
-// Six stops after the Asheboro story, one "Next" in the caption card. Nothing runs on load unless the
+// Seven stops after the Asheboro story, one "Next" in the caption card. Nothing runs on load unless the
 // URL has ?tour=1, which starts stop 1 once the story is done. Each stop clicks the control a judge would
 // click, or calls the function that control calls, so the page itself does the work. A stop whose
 // control is missing leaves its line up and the page as it was.
-let tourStep = 0; // 0 until the first Next; then the stop on screen (1 to 6)
+let tourStep = 0; // 0 until the first Next; then the stop on screen (1 to 7)
 let tourBusy = false; // a stop is running: the stage changes it causes are its own, not a new start
 let tourAuto = new URLSearchParams(location.search).get("tour") === "1";
 const until = (test, ms = 30000) => new Promise((resolve, reject) => {
@@ -1659,6 +1957,13 @@ const TOUR = [
       if (!startStorm([[35.5, -80.3], [36.4, -78.8]])) throw new Error("tour: no major outfall in the storm box");
       await until(() => view?.kind === "storm" && document.body.dataset.stage === "done", 60000);
     } },
+  { line: "Take one sale record away: without Johnston Co-West buying from Harnett, the list goes from 77 to 61.",
+    run: async () => {
+      await tourRestart();
+      $("cypher").open = false; // open since stop 1; the struck card needs the map's full height
+      setCutParam(STAGE_CUT); // what the control in the story's last state does
+      await strike(STAGE_CUT);
+    } },
 ];
 // After the last stop: the story's own button, then its skip, so the finished Asheboro list is back at once.
 async function tourRestart() {
@@ -1675,7 +1980,7 @@ function renderTour() {
   if (!(tourStep > 0 || (document.body.dataset.stage === "done" && isAsheboro()))) return;
   const last = tourStep === TOUR.length;
   cap.insertAdjacentHTML("beforeend", `<div class="tour">${tourStep
-    ? `<p class="tour-count">${tourStep} of ${TOUR.length}</p><p class="line tour-line">${TOUR[tourStep - 1].line}</p>` : ""}<button type="button" class="btn tour-next" data-tour-next${tourBusy ? " disabled" : ""}>${last ? "Start over" : "Next"}</button></div>`);
+    ? `<p class="tour-count">${tourStep} of ${TOUR.length}</p><p class="line tour-line">${TOUR[tourStep - 1].line}</p>` : stageCut()}<button type="button" class="btn tour-next" data-tour-next${tourBusy ? " disabled" : ""}>${last ? "Start over" : "Next"}</button></div>`);
 }
 async function tourAdvance() {
   const hadFocus = !!document.activeElement?.closest?.(".tour"); // the button is rebuilt, so focus goes back to it
@@ -1741,6 +2046,23 @@ function openFromUrl() {
 openFromUrl();
 addEventListener("popstate", () => {
   status("");
+  // Back over a strike or its Undo: same start, so only the strike changes, with no replay.
+  // Back over a row: open that row's path, or close it. Only what changed moves.
+  if (view && new URLSearchParams(location.search).get("start") === view.param) {
+    const cut = cutParam(), row = rowParam();
+    if (cut !== (view.cut ?? null)) {
+      if (cut) strike(cut);
+      else unstrike();
+    }
+    if (row !== (view.row ?? null)) {
+      if (row) openRowFromUrl(row);
+      else {
+        view.row = null;
+        clearTrail();
+      }
+    }
+    return;
+  }
   openFromUrl();
 });
 
@@ -1753,3 +2075,262 @@ try {
 } catch {
   $("ask").hidden = true;
 }
+
+// ---------------------------------------------------------------- network off (wave 4 O)
+// web/sw.js keeps the page, the graph and relate-wasm, so with the network off the tab still answers, and
+// #answer-status says so in place of its own line (a separate line pushed the first call past the 360 px fold).
+// It never covers a mismatch or a failed recheck, and the covered line comes back with the network.
+{
+  const st = $("answer-status");
+  const OFF = "Network off. Still answering: the graph and Relate are in this tab.";
+  let own = st.textContent;
+  const apply = () => {
+    if (st.textContent !== OFF) own = st.textContent;
+    const want = !navigator.onLine && !/differs|Could not/.test(own) ? OFF : own;
+    if (st.textContent !== want) st.textContent = want;
+  };
+  new MutationObserver(apply).observe(st, { childList: true, characterData: true, subtree: true });
+  addEventListener("online", apply);
+  addEventListener("offline", apply);
+  apply();
+}
+
+// ---------------------------------------------------------------- trace it back (wave 5 T)
+// "Narrow it down" in the upstream panel: the graph picks the reach where one more river sample would split
+// the permitted outfalls still consistent with the samples most evenly (trace_next), the reader answers Found
+// or Not found, and they halve. A sample is river water at a reach, never a system's water, and an outfall
+// that stays is still consistent with the samples, never a source. Travel time is ignored, and the panel
+// says so. ?trace=<pwsid>[.play].<seg><f|n>... keeps the answers (pushState): Back and Undo work like the
+// strike's. "Play it for the July 2026 notice" answers by itself from trace_down, only where the panel's
+// outfalls include the one DEQ's notice named.
+QUERY_ORDER.push("trace_next", "trace_candidates", "trace_down");
+// ponytail: from data/raw/NC_ICIS_PERMITS.csv (no STATE_WATER_BODY, no design flow); load that column if more need it
+const NO_RECEIVING = new Set(["NCL026123"]);
+const TRACE_RE = /^([A-Z]{2}\d{7})((?:\.play)?)((?:\.s\d+[fn])*)$/;
+let trace = null; // the open panel's trace: {pwsid, sec, within, rows, gen, on, play, answers: [{seg, found}], steps, down}
+const traceKey = (answers) => answers.map((a) => `${a.seg}${a.found ? "f" : "n"}`).join(".");
+function traceParam() {
+  const m = TRACE_RE.exec(new URLSearchParams(location.search).get("trace") ?? "");
+  if (!m) return null;
+  return { pwsid: m[1], play: !!m[2], answers: m[3].split(".").filter(Boolean).map((x) => ({ seg: x.slice(0, -1), found: x.endsWith("f") })) };
+}
+function setTraceParam(t, replace = false) {
+  const url = new URL(location.href);
+  if (t?.on) url.searchParams.set("trace", [t.pwsid, ...(t.play ? ["play"] : []), traceKey(t.answers)].filter(Boolean).join("."));
+  else url.searchParams.delete("trace");
+  if (url.href === location.href) return;
+  try {
+    history[replace ? "replaceState" : "pushState"](null, "", url);
+  } catch {
+    // as setStartParam: the page works without the URL
+  }
+}
+function mountTrace(panel, { pwsid, rows, caption, where }) {
+  const sec = document.createElement("section");
+  sec.className = "trace";
+  sec.innerHTML = `<h4>Narrow it down</h4>
+    <p class="small">River samples narrow the ${int(rows.length)} permitted outfalls above this tap. Each card is a river sample at this reach, picked where one more sample splits the permitted outfalls still consistent with these samples most evenly. A permit is not a finding, and a release can also come from somewhere with no permit. This ignores travel time: a sample taken before the water could arrive says nothing.</p>
+    <p class="tctl"><button type="button" class="bt" data-trace="start">Narrow it down</button>${rows.some((r) => r.id === ASHEBORO)
+      ? ` <button type="button" class="bt" data-trace="play">Play it for the July 2026 notice</button>` : ""}</p>
+    <div class="trace-out" aria-live="polite"></div>`;
+  panel.querySelector("[data-downstream]").before(sec);
+  trace = { pwsid, sec, rows, caption, where, within: [...new Set(rows.map((r) => r.segs.at(-1)))], gen, on: false, play: false, answers: [], steps: new Map(), down: null };
+  const p = traceParam();
+  if (p?.pwsid === pwsid) applyTrace(p);
+  else if (p) setTraceParam(null, true);
+}
+// One step for the first k answers, cached per panel. candidates false runs trace_next alone (the autoplay).
+async function traceAt(t, k, candidates) {
+  const key = traceKey(t.answers.slice(0, k));
+  const hit = t.steps.get(key);
+  if (hit && (hit.reaches || !candidates)) return hit;
+  const { traceStep } = await import("./calllist.js");
+  const done = t.answers.slice(0, k);
+  const st = await traceStep(traced, t.within, done.filter((a) => a.found).map((a) => a.seg), done.filter((a) => !a.found).map((a) => a.seg), { candidates });
+  t.steps.set(key, st);
+  return st;
+}
+// Run every step the answers need, dropping answers that no longer match the sample asked (a stale link).
+async function settleTrace(t, candidates = true) {
+  for (let k = 0; k <= t.answers.length; k++) {
+    const st = await traceAt(t, k, candidates && k === t.answers.length);
+    if (trace !== t || t.gen !== gen) return false;
+    if (k < t.answers.length && st.next?.sample !== t.answers[k].seg) {
+      t.answers.length = k;
+      setTraceParam(t, true);
+    }
+  }
+  return true;
+}
+async function applyTrace(p) {
+  const t = trace;
+  Object.assign(t, { on: true, play: p.play, answers: p.answers });
+  if (t.play && !t.down) await loadDown(t);
+  if (await settleTrace(t)) drawTrace(t);
+}
+async function loadDown(t) {
+  const { traceDown } = await import("./calllist.js");
+  t.down = await traceDown(traced, ASHEBORO);
+  t.downMs = runs.get("trace_down")?.ms;
+}
+const tReach = (name, seg, km) => `${name ? esc(name) : "an unnamed reach"} (${esc(seg)}), river km ${km1(km)}`;
+const tProof = (name, rows, ms) => `<code>${esc(patternOf(name))}</code> ${num(name, esc(name))}: ${plural(rows, "row", "rows")} in ${ms.toFixed(1)} ms`;
+function traceCard(t, k, st) {
+  const x = st.next, ans = t.answers[k];
+  const proof = [st.ms.next != null && tProof("trace_next", x ? 1 : 0, st.ms.next), st.ms.candidates != null && tProof("trace_candidates", st.reaches.length, st.ms.candidates)].filter(Boolean).join("<br>");
+  if (!x) {
+    const byId = new Map(t.rows.map((r) => [r.id, r]));
+    const ids = st.reaches.flatMap((r) => r.outfalls);
+    const where = st.reaches.length === 1 ? `on one reach: ${tReach(st.reaches[0].name, st.reaches[0].seg, st.reaches[0].km)}` : `on ${int(st.reaches.length)} reaches no sample splits`;
+    const names = ids.map((id) => `${esc(byId.get(id)?.name ?? id)} (${esc(id)})`);
+    return `<li class="tcard end"><p><b>${plural(st.n, "permitted outfall", "permitted outfalls")} ${where}</b>.</p>
+      <p>${names.length > 2 ? names.join("; ") : names.join(" and ")}.${ids.filter((id) => NO_RECEIVING.has(id)).map((id) => ` ${esc(id)} has no receiving water on record in ICIS.`).join("")}</p>
+      <p class="small">Still consistent with these samples. A permit is not a finding, and a release can also come from somewhere with no permit.</p>
+      <p class="small tproof">${proof}</p></li>`;
+  }
+  const tie = x.tie ? `<p class="small">${x.tie_name ? `The ${esc(x.tie_name)} (${esc(x.tie)})` : `Reach ${esc(x.tie)}`} splits them as evenly; ties go to the lower river km.</p>` : "";
+  const tail = ans
+    ? `<p><b>${ans.found ? "Found" : "Not found"}.</b> ${plural(ans.found ? x.above : x.rest, "permitted outfall", "permitted outfalls")} still consistent with these samples.</p>`
+    : t.busy ? "" : `<p><button type="button" class="bt" data-trace-answer="f">Found</button> <button type="button" class="bt" data-trace-answer="n">Not found</button></p>`;
+  return `<li class="tcard"><p><b>Sample ${k + 1}</b>: river sample at this reach: ${tReach(x.name, x.sample, x.km)}${x.gauge ? `, USGS gauge ${esc(x.gauge)} (${esc(x.gauge_name)})` : ""}.</p>
+    <p>Of ${plural(x.n, "permitted outfall", "permitted outfalls")} still consistent with these samples, ${int(x.above)} ${x.above === 1 ? "is" : "are"} above this reach on the river and ${int(x.rest)} ${x.rest === 1 ? "is" : "are"} not.</p>
+    ${tie}${tail}<p class="small tproof">${proof}</p></li>`;
+}
+// The caption card under the map counts what the cards count: 609 with no trace, "609 to N" while one runs, N
+// being the newest card's count (before its step has run, the count its answer leaves).
+function traceN(t) {
+  const k = t.answers.length, st = t.steps.get(traceKey(t.answers));
+  if (st) return st.n;
+  const prev = t.steps.get(traceKey(t.answers.slice(0, k - 1)))?.next;
+  return prev ? (t.answers[k - 1].found ? prev.above : prev.rest) : t.rows.length;
+}
+function traceCaption(t) {
+  if ($("caption").dataset.beat !== "upstream") return;
+  if (!t.on) {
+    if (t.shown) setCaption("upstream", t.caption);
+    t.shown = false;
+    return;
+  }
+  setCaption("upstream", `<div class="counter"><span class="big">${num("upstream_of", int(t.rows.length))}</span><span class="unit">to</span>
+    <span class="big" data-trace-n>${num("trace_next", int(traceN(t)))}</span><span class="unit">permitted outfalls still consistent with these samples</span></div>
+    <p class="line">${plural(t.answers.length, "river sample", "river samples")} so far. ${t.where}.</p>`);
+  t.shown = true;
+}
+async function drawTrace(t) {
+  const out = t.sec.querySelector(".trace-out");
+  traceCaption(t);
+  if (!t.on) {
+    out.innerHTML = "";
+    (await import("./map.js")).showTrace(map, null);
+    return;
+  }
+  const steps = [];
+  for (let k = 0; k <= t.answers.length; k++) {
+    const st = t.steps.get(traceKey(t.answers.slice(0, k)));
+    if (st) steps.push(st);
+  }
+  const play = t.play ? `<p class="small">Played for ${deq("DEQ's July 2026 notice")}, which named Asheboro's wastewater plant. These are not real samples: each is answered Found when its reach is below ASHEBORO WWTP's outfall (${ASHEBORO}) on the river${t.down ? `, from ${tProof("trace_down", 1, t.downMs ?? 0)} (${int(t.down.size)} reaches)` : ""}.</p>` : "";
+  out.innerHTML = `${play}<ol class="tcards">${steps.map((st, k) => traceCard(t, k, st)).join("")}</ol>
+    ${t.answers.length && !t.busy ? `<p><button type="button" class="bt" data-trace="undo">Undo</button></p>` : ""}`;
+  // The map: the reaches in play (from the newest step that ran trace_candidates) and every sample so far.
+  const inPlay = [...steps].reverse().find((s) => s.reaches)?.reaches ?? [];
+  const byId = new Map(t.rows.map((r) => [r.id, r]));
+  const mid = (sid) => {
+    const lines = segGeom.get(sid) ?? [];
+    const line = lines[Math.floor(lines.length / 2)] ?? [];
+    const [lon, lat] = line[Math.floor(line.length / 2)] ?? [];
+    return lat == null ? null : { lat, lon };
+  };
+  const samples = steps.filter((s) => s.next).map((s, k) => {
+    const a = t.answers[k];
+    return { ...mid(s.next.sample), state: a ? (a.found ? "found" : "clear") : "ask",
+      label: `Sample ${k + 1}: ${s.next.name ?? s.next.sample}${a ? (a.found ? ", found" : ", not found") : ""}` };
+  }).filter((s) => s.lat != null);
+  (await import("./map.js")).showTrace(map, {
+    lines: inPlay.flatMap((r) => segGeom.get(r.seg) ?? []),
+    dots: inPlay.flatMap((r) => r.outfalls).map((id) => byId.get(id)).filter(Boolean).map((o) => ({ lat: o.lat, lon: o.lon, label: `${o.name} (${o.id})` })),
+    samples,
+  });
+  const pts = [...samples, ...inPlay.flatMap((r) => r.outfalls).map((id) => byId.get(id)).filter(Boolean)];
+  if (!t.busy && pts.length) map.fit(pts.map((x) => [x.lat, x.lon]));
+  const last = steps.at(-1);
+  window.__firstCall.trace = { pwsid: t.pwsid, samples: t.answers.length, n: last?.n, done: !!last && !last.next, play: t.play };
+}
+async function playTrace(t) {
+  const t0 = performance.now();
+  Object.assign(t, { on: true, play: true, busy: true, answers: [] });
+  if (!t.down) await loadDown(t);
+  for (;;) {
+    const st = await traceAt(t, t.answers.length, false);
+    if (trace !== t || t.gen !== gen) return;
+    if (!st.next) break;
+    t.answers.push({ seg: st.next.sample, found: t.down.has(st.next.sample) });
+    drawTrace(t);
+    await frame();
+  }
+  t.busy = false;
+  await drawTrace(t);
+  setTraceParam(t);
+  window.__firstCall.trace.ms = Math.round(performance.now() - t0);
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("[data-downstream]")) return setTraceParam(null, true);
+  const t = trace;
+  const b = e.target.closest("[data-trace], [data-trace-answer]");
+  if (!b || !t?.sec.contains(b) || t.busy) return;
+  const act = b.dataset.trace ?? "answer";
+  if (act === "play") return playTrace(t);
+  if (act === "start") Object.assign(t, { on: true, play: false, answers: [] });
+  if (act === "undo") Object.assign(t, { play: false, answers: t.answers.slice(0, -1) });
+  if (act === "answer") {
+    const st = t.steps.get(traceKey(t.answers));
+    if (!st?.next) return;
+    Object.assign(t, { play: false, answers: [...t.answers, { seg: st.next.sample, found: b.dataset.traceAnswer === "f" }] });
+  }
+  setTraceParam(t);
+  if (await settleTrace(t)) drawTrace(t);
+});
+// Back and Forward: the same start and panel only change the answers; another start opens its panel again.
+async function reopenTrace(p) {
+  const start = new URLSearchParams(location.search).get("start");
+  try {
+    await until(() => view && view.param === start && document.body.dataset.stage === "done", 60000);
+  } catch {
+    return;
+  }
+  const row = $("sheet").querySelector(`[data-pwsid="${p.pwsid}"]`);
+  if (!row) return setTraceParam(null, true);
+  const buyers = row.closest(".sys")?.querySelector("[data-buyers]");
+  if (!row.offsetParent && buyers?.getAttribute("aria-expanded") !== "true") buyers.click(); // a buyer row under a closed seller
+  await explainRow(row);
+  row.querySelector("[data-upstream]")?.click(); // showUpstream mounts the panel, which reads ?trace= itself
+  await until(() => trace?.on && trace.sec.querySelector(".tcard"), 60000).catch(() => {});
+  trace?.sec.scrollIntoView({ block: "start" });
+}
+addEventListener("popstate", () => {
+  const p = traceParam();
+  if (trace?.sec.isConnected && trace.gen === gen && new URLSearchParams(location.search).get("start") === view?.param) {
+    if (p?.pwsid === trace.pwsid) applyTrace(p);
+    else if (!p) {
+      Object.assign(trace, { on: false, play: false, answers: [] });
+      drawTrace(trace);
+    }
+    return;
+  }
+  if (p) reopenTrace(p);
+});
+if (traceParam()) reopenTrace(traceParam());
+
+// ---------------------------------------------------------------- check every number (wave 5 N)
+// The link in "Relate ran this" shows the closed panel; its code and expected values load on the first press of
+// "Run the checks" (web/claims.js, data/claims.json), so a cold load stays 29 requests. sw.js keeps both.
+$("claims-open").addEventListener("click", () => {
+  const panel = $("claims");
+  panel.hidden = false;
+  panel.open = true;
+  panel.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+});
+$("claims-run").addEventListener("click", async () => {
+  const { runPanel } = await import("./claims.js");
+  runPanel(db, $("claims-lines"), $("claims-run"), $("claims-sum"));
+});

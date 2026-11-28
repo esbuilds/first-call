@@ -1,4 +1,4 @@
-"""The guided tour in headless Chrome: six Next presses after the Asheboro story, at two widths.
+"""The guided tour in headless Chrome: seven Next presses after the Asheboro story, at two widths.
 
     python3 tools/check_tour.py [--port 8762] [--shots DIR]
 
@@ -8,10 +8,10 @@ Set FIRST_CALL_CHROME to a Chrome or headless-shell binary if Playwright's own b
 
 What it checks, at 1440x900 and 390x844:
 - the story finishes and a Next button appears in the caption card;
-- each press lands on its stop: 1 of 6 the Cypher drawer on call_list_one; 2 the Plan tree; 3 Oak
+- each press lands on its stop: 1 of 7 the Cypher drawer on call_list_one; 2 the Plan tree; 3 Oak
   Island's path in view; 4 "609 permitted outfalls upstream"; 5 Raleigh with "No path"; 6 the storm
-  header "STORM MODE: 29 STARTING POINTS";
-- the sixth press reads "Start over" and brings back the finished Asheboro list;
+  header "STORM MODE: 29 STARTING POINTS"; 7 Asheboro again with one sale record struck, 61 in the strip, "77 to 61" in the card;
+- the seventh press reads "Start over" and brings back the finished Asheboro list;
 - ?tour=1 starts at stop 1 on its own (1440 px only);
 - the Next button is on screen after every stop (on a phone, stop 3 used to scroll it away);
 - no console error and no page error at any step;
@@ -81,13 +81,38 @@ new MutationObserver(look).observe(document, { subtree: true, childList: true, c
 """
 
 EXPECT = [
-    ("1 of 6", "call_list_one", "The whole call list comes from one Cypher statement"),
-    ("2 of 6", None, "The Plan tab shows the steps the engine runs"),
-    ("3 of 6", None, "Oak Island is downstream of this outfall and buys water from Brunswick County."),
-    ("4 of 6", None, "Walking upstream from Oak Island's tap"),
-    ("5 of 6", None, "Raleigh has no path from this outfall"),
-    ("6 of 6", None, "Storm mode: the major outfalls in this upper-basin box"),
+    ("1 of 7", "call_list_one", "The whole call list comes from one Cypher statement"),
+    ("2 of 7", None, "The Plan tab shows the steps the engine runs"),
+    ("3 of 7", None, "Oak Island is downstream of this outfall and buys water from Brunswick County."),
+    ("4 of 7", None, "Walking upstream from Oak Island's tap"),
+    ("5 of 7", None, "Raleigh has no path from this outfall"),
+    ("6 of 7", None, "Storm mode: the major outfalls in this upper-basin box"),
+    ("7 of 7", None, "Take one sale record away: without Johnston Co-West buying from Harnett, the list goes from 77 to 61."),
 ]
+
+
+# Trace it back: on every animation frame, the caption card's "609 to N" count and the newest trace card's count.
+TRACE_WATCH = r"""() => {
+  const cap = () => document.querySelector('#caption [data-trace-n]')?.innerText.trim() ?? null;
+  const card = () => {
+    const c = [...document.querySelectorAll('.upstream .tcard')].at(-1);
+    if (!c) return null;
+    const t = c.innerText, m = t.match(/(?:Found|Not found)\.\s+([\d,]+)/) || t.match(/^([\d,]+) permitted outfall/) || t.match(/Of ([\d,]+) permitted/);
+    return m && m[1];
+  };
+  const seen = window.__traceSeen = { frames: 0, bad: [], last: null, on: true };
+  const tick = () => {
+    const pair = [cap(), card()];
+    if (pair[1] != null) {
+      seen.frames++;
+      seen.last = pair;
+      if (pair[0] !== pair[1]) seen.bad.push(pair);
+    }
+    if (seen.on) requestAnimationFrame(tick);
+  };
+  window.__traceStop = () => { seen.on = false; tick(); return seen; };
+  requestAnimationFrame(tick);
+}"""
 
 
 def launch(p):
@@ -188,10 +213,40 @@ def main():
                     if i == 4:
                         check(s["upstreamPanel"] is not None and s["upstreamPanel"].startswith("609 permitted outfalls upstream"),
                               f"{tag} stop 4: 609 permitted outfalls upstream ({s['upstreamPanel']!r})")
+                        # Trace it back (wave 5 T): one autoplay run from Oak Island's upstream panel. Every painted frame,
+                        # the caption card's count must equal the newest card's count (window.__traceSeen collects any that differ).
+                        page.evaluate(TRACE_WATCH)
+                        page.click(".upstream [data-trace=play]")
+                        page.wait_for_function("window.__firstCall.trace?.done && window.__firstCall.trace.ms != null", timeout=30000)
+                        tr = page.evaluate("""() => ({ ...window.__firstCall.trace, url: location.search,
+                          cards: [...document.querySelectorAll('.upstream .tcard')].map((c) => c.innerText),
+                          played: document.querySelector('.trace-out > p')?.innerText ?? '' })""")
+                        check(len(tr["cards"]) == 10 and "Haw River" in tr["cards"][0] and tr["cards"][-1].startswith("2 permitted outfalls on one reach")
+                              and "NCL026123 has no receiving water on record in ICIS" in tr["cards"][-1],
+                              f"{tag} stop 4 trace: 10 cards, the Haw first, 2 permitted outfalls on one reach last ({len(tr['cards'])})")
+                        check("New Hope River" in tr["cards"][0] and "ties go to the lower river km" in tr["cards"][0], f"{tag} stop 4 trace: the first card names its tie")
+                        check(tr["ms"] < 2000, f"{tag} stop 4 trace: autoplay in {tr['ms']} ms (under 2 s)")
+                        check("trace_down" in tr["played"] and "not real samples" in tr["played"], f"{tag} stop 4 trace: the played line names trace_down")
+                        check("trace=NC0410020.play.s8898016n." in tr["url"], f"{tag} stop 4 trace: ?trace= keeps the answers ({tr['url'][:60]})")
+                        w = page.evaluate("window.__traceSeen")
+                        check(w["frames"] > 0 and not w["bad"] and w["last"] == ["2", "2"],
+                              f"{tag} stop 4 trace: caption and cards agree in all {w['frames']} frames of autoplay (last {w['last']}, differ {w['bad'][:3]})")
+                        while page.query_selector(".upstream [data-trace=undo]"):
+                            page.click(".upstream [data-trace=undo]")
+                        page.wait_for_function("window.__firstCall.trace.samples === 0", timeout=10000)
+                        page.wait_for_timeout(200)
+                        w = page.evaluate("window.__traceStop()")
+                        check(not w["bad"] and w["last"] == ["609", "609"], f"{tag} stop 4 trace: after Undo, caption and cards read 609 (last {w['last']}, differ {w['bad'][:3]})")
                     if i == 5:
                         check("no path" in s["checkout"].lower() and "raleigh" in s["checkout"].lower(), f"{tag} stop 5: Raleigh shows no path ({s['checkout'][:80]!r})")
                     if i == 6:
                         check((s["head"] or "").upper() == "STORM MODE: 29 STARTING POINTS", f"{tag} stop 6: header {s['head']!r}")
+                        check(page.evaluate("document.getElementById('strikeall').hidden"), f"{tag} stop 6: no strike-all strip in storm mode")
+                    if i == 7:
+                        st = page.evaluate("[document.getElementById('answer-head').textContent, document.getElementById('caption').innerText.replace(/\\s+/g, ' '), decodeURIComponent(location.search)]")
+                        check(st[0] == "61 water systems · 1,155,617 people served" and "77 to 61 systems" in st[1] and "cut=NC0351070>NC0343045" in st[2]
+                              and "JOHNSTON CO-WEST also holds its own intake: NEUSE RIVER; buys from RALEIGH, CITY OF." in st[1],
+                              f"{tag} stop 7: the strike on stage reads 61 and 77 to 61 ({st[0]!r}, {st[2]!r})")
                     check(s["scrollX"] <= 0, f"{tag} stop {i}: no sideways scroll")
                     check(s["nextInView"], f"{tag} stop {i}: the Next button is on screen")
                     if width >= 1000:
@@ -202,10 +257,12 @@ def main():
                 page.wait_for_function("(b => b && !b.disabled)(document.querySelector('#caption [data-tour-next]'))", timeout=90000)
                 page.wait_for_timeout(300)
                 s = page.evaluate(STATE)
-                check(s["button"] == "Start over" or s["button"] == "Next", f"{tag}: button after stop 6 reads {s['button']!r}")
-                check(s["head"] is not None and "ASHEBORO" in s["head"].upper(), f"{tag}: the sixth press brings back the Asheboro list ({s['head']!r})")
+                check(s["button"] == "Start over" or s["button"] == "Next", f"{tag}: button after stop 7 reads {s['button']!r}")
+                check(s["head"] is not None and "ASHEBORO" in s["head"].upper(), f"{tag}: the Start over press brings back the Asheboro list ({s['head']!r})")
                 check(s["stage"] == "done", f"{tag}: back to the finished state")
                 check(page.locator("#caption .tour-count").count() == 0 and s["button"] == "Next", f"{tag}: after Start over the strip reads Next, with no progress")
+                st = page.evaluate("[document.getElementById('answer-head').textContent, location.search]")
+                check(st[0].startswith("77 water systems") and "cut=" not in st[1], f"{tag}: Start over drops the strike ({st!r})")
                 check(not errors, f"{tag}: no console or page errors {errors[:3]}")
                 page.close()
 
@@ -283,7 +340,7 @@ def main():
             page.click("#sales-mode label:has-text('River only')")
             page.wait_for_function("document.getElementById('answer-head').textContent.startsWith('10 ') && document.body.dataset.stage === 'done'", timeout=30000)
             page.click("#caption [data-tour-next]")
-            page.wait_for_function("document.querySelector('#caption .tour-count')?.textContent.trim() === '1 of 6'", timeout=60000)
+            page.wait_for_function("document.querySelector('#caption .tour-count')?.textContent.trim() === '1 of 7'", timeout=60000)
             got = page.evaluate("[document.querySelector('#sales-mode input:checked').value, document.getElementById('answer-head').textContent]")
             check(got[0] == "3" and got[1].startswith("77 "), f"tour from River only: Include water sales is back on and the list is 77 at stop 1 ({got})")
             page.close()
@@ -294,7 +351,7 @@ def main():
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
             page.goto(base + "?tour=1")
-            page.wait_for_function("document.querySelector('#caption .tour-count')?.textContent.trim() === '1 of 6'", timeout=60000)
+            page.wait_for_function("document.querySelector('#caption .tour-count')?.textContent.trim() === '1 of 7'", timeout=60000)
             check("call_list_one" in page.evaluate(STATE)["qtitle"], "?tour=1: starts at stop 1 on its own")
             ms = page.evaluate("performance.now()")
             check(ms <= 4000 and page.locator("#sheet .sys").count() == 10, f"?tour=1: the finished list (10 river rows) and stop 1 in {ms:.0f} ms, no story first")
@@ -316,7 +373,7 @@ def main():
             page.click("[data-skip]", timeout=30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             page.click("#caption [data-tour-next]")
-            page.wait_for_function("document.querySelector('#caption .tour-count')?.textContent.trim() === '1 of 6'", timeout=60000)
+            page.wait_for_function("document.querySelector('#caption .tour-count')?.textContent.trim() === '1 of 7'", timeout=60000)
             page.click("#asheboro")
             page.wait_for_selector("[data-skip]", timeout=30000)
             page.click("[data-skip]")
@@ -508,6 +565,211 @@ def main():
             check(page.evaluate("localStorage.getItem('first-call.drill') !== null"), "drill: a saved copy that will not restore stays saved, and the panel says so")
             check(not errors, f"drill checks: no errors {errors[:3]}")
             page.close()
+
+            # Rests on / strike this sale (wave 4 S), at phone width: Clayton's path names its two sale records;
+            # "without this sale" on Johnston Co-West > Harnett greys 16 rows and reads 61 / 1,155,617 with the
+            # status quiet; Back and Forward move the strike with no replay; Undo brings 77 back; ?cut= reproduces it.
+            errors = []
+            cut, head = "NC0351070>NC0343045", "document.getElementById('answer-head').textContent"
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
+            page.goto(base + "?start=NC0026123001")
+            page.click("[data-skip]", timeout=30000)
+            page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
+            check(page.inner_text("#rests-line") == "63 of 67 buyer rows rest on a sale record nothing else backs up. Open a row to see which.",
+                  f"rests on: the line under the list ({page.inner_text('#rests-line')!r})")
+            walk = page.evaluate("[document.getElementById('qwalk').hidden, document.getElementById('qwalk').textContent, document.getElementById('wral').href]")
+            check(not walk[0] and walk[1].startswith("From the raw files, the river part of this walk is 307 joins"), f"walk: the drawer's joins line shows for Asheboro's call list ({walk[:2]!r})")
+            check(walk[2] == "https://www.wral.com/news/investigates/durham-water-buying-supply-cary-november-2026/", f"emergency note: the WRAL link is set ({walk[2]!r})")
+            page.click("#expandall")
+            page.click('#sheet [data-pwsid="NC0351020"] > .buyer')
+            page.wait_for_selector('#sheet [data-pwsid="NC0351020"] > .rests', timeout=10000)
+            rests = page.inner_text('#sheet [data-pwsid="NC0351020"] > .rests')
+            check(rests == "On this list through 2 sale records in SDWIS: CLAYTON, TOWN OF buys from JOHNSTON CO-WEST; "
+                  "JOHNSTON CO-WEST buys from HARNETT REGIONAL WATER (15 other rows rest on this one).", f"rests on: Clayton's path ({rests!r})")
+            check(page.inner_text("#proof-rests").startswith("rests_on, (:Utility)<-[:BUYS_FROM]-{1,3}(:Utility): 67 rows in "),
+                  f"rests on: Relate ran this names rests_on ({page.inner_text('#proof-rests')!r})")
+            page.evaluate("window.__noReload = 1")
+            strike_state = """() => ({head: document.getElementById('answer-head').textContent, status: document.getElementById('answer-status').textContent,
+                struck: document.querySelectorAll('#sheet .struck').length, sales: document.getElementById('sales-line').textContent, search: decodeURIComponent(location.search), stage: document.body.dataset.stage,
+                proof: document.getElementById('proof-run').textContent, line: document.getElementById('strike-line').hidden ? null : document.getElementById('strike-line').textContent,
+                noReload: window.__noReload, scrollX: document.documentElement.scrollWidth - innerWidth})"""
+            page.click(f'#sheet [data-pwsid="NC0351020"] [data-cut="{cut}"]')
+            page.wait_for_function(f"{head}.startsWith('61 ')", timeout=10000)
+            s = page.evaluate(strike_state)
+            check(s["head"] == "61 water systems · 1,155,617 people served" and s["struck"] == 16 and s["status"] == "",
+                  f"strike: 61 / 1,155,617, 16 rows greyed, status quiet ({s['head']!r}, {s['struck']}, {s['status']!r})")
+            check(s["line"] is not None and s["line"].startswith("Without the sale record JOHNSTON CO-WEST buys from HARNETT REGIONAL WATER: 16 rows leave the list (167,268 people)"),
+                  f"strike: the strike line ({s['line']!r})")
+            check(f"cut={cut}" in s["search"] and s["proof"].startswith(f"call_list_cut, cut {cut}: 61 rows in "), f"strike: ?cut= written and Relate ran this shows the cut ({s['search']!r}, {s['proof']!r})")
+            check(s["scrollX"] <= 0, "strike: no sideways scroll at 390 px")
+            check(s["sales"] == "", f"strike: the sales line (the unstruck 77) is empty while struck ({s['sales']!r})")
+            page.go_back()
+            page.wait_for_function(f"{head}.startsWith('77 ')", timeout=10000)
+            s = page.evaluate(strike_state)
+            check(s["struck"] == 0 and s["line"] is None and s["status"] == "Checked in your browser: same 77 systems" and s["stage"] == "done" and s["noReload"] == 1,
+                  f"strike: Back brings 77 back with no replay ({s['struck']}, {s['status']!r}, {s['stage']})")
+            page.go_forward()
+            page.wait_for_function(f"{head}.startsWith('61 ')", timeout=10000)
+            page.click("[data-undo-cut]")
+            page.wait_for_function(f"{head}.startsWith('77 ')", timeout=10000)
+            s = page.evaluate(strike_state)
+            check(s["struck"] == 0 and "cut=" not in s["search"], f"strike: Undo brings 77 back and drops ?cut= ({s['search']!r})")
+            check(s["sales"] == "The notice names 10. Water sales bring it to 77.", f"strike: Undo brings the sales line back ({s['sales']!r})")
+            page.goto(base + f"?start=NC0026123001&cut={cut}")
+            page.wait_for_function(f"{head}.startsWith('61 ') && document.querySelectorAll('#sheet .struck').length === 16", timeout=60000)
+            check(True, "strike: the ?cut= deep link opens the list with the sale struck, 61 systems, 16 greyed")
+            check(not errors, f"rests on / strike: no page errors {errors[:3]}")
+            page.close()
+
+            # Every number agrees after a strike (wave 5 K, N2): the deep link paints 61 / 1,155,617 in the strip and
+            # the card, no number on screen says 77 (or 1,322,885) outside the card's "77 to 61", Harnett's buyers are
+            # open with a grey row in view, and the map greys their 13 drawn pipes. Undo, then Back and Forward, put 77 back everywhere.
+            agree = """() => {
+              const t = document.body.innerText, cap = document.getElementById('caption').innerText.replace(/\\s+/g, ' ');
+              const rows = [...document.querySelectorAll('#sheet .struck')].map((li) => li.getBoundingClientRect());
+              return {head: document.getElementById('answer-head').textContent, cap,
+                stray: (t.replaceAll('77 to 61', '').replaceAll('1,322,885 to 1,155,617', '').match(/(?<![\\d,])(77|1,322,885)(?![\\d,])/g) || []).length,
+                inView: rows.some((r) => r.height > 0 && r.top >= 0 && r.bottom <= innerHeight),
+                cardInView: ((r) => r.top >= 0 && r.bottom <= innerHeight)(document.querySelector('#caption .counter').getBoundingClientRect()),
+                harnett: document.querySelector('#sheet [data-pwsid="NC0343045"] [data-buyers]').getAttribute('aria-expanded'),
+                sub: document.getElementById('sheetsub').textContent, struck: document.querySelectorAll('#sheet .struck').length,
+                grey: window.__firstCall.greyPipes}
+            }"""
+
+            def all77(page, label):
+                s = page.evaluate(agree)
+                check(s["head"].startswith("77 water systems · 1,322,885") and "77 systems 1,322,885 people served" in s["cap"] and " to " not in s["cap"]
+                      and s["struck"] == 0 and s["harnett"] == "false" and "The same 77 systems" in s["sub"] and s["grey"] == 0,
+                      f"{label}: 77 everywhere, Harnett closed, map back ({s['head']!r}, {s['harnett']}, {s['grey']}, {s['sub']!r})")
+
+            for width, height in WIDTHS:
+                errors = []
+                page = browser.new_page(viewport={"width": width, "height": height})
+                page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
+                page.goto(base + f"?start=NC0026123001&cut={cut}")
+                page.wait_for_function("document.querySelectorAll('#sheet .struck').length === 16 && /77 to 61/.test(document.getElementById('caption').textContent)", timeout=60000)
+                page.wait_for_timeout(300)  # the scroll to the first grey row
+                s = page.evaluate(agree)
+                check(s["head"] == "61 water systems · 1,155,617 people served" and "77 to 61 systems 1,322,885 to 1,155,617 people served" in s["cap"],
+                      f"agree {width}: strip and card read 61 / 1,155,617 ({s['head']!r}, {s['cap'][:80]!r})")
+                check("JOHNSTON CO-WEST also holds its own intake: NEUSE RIVER; buys from RALEIGH, CITY OF." in s["cap"], f"agree {width}: Johnston Co-West's own intake stays beside the strike")
+                check(s["stray"] == 0, f"agree {width}: no other 77 or 1,322,885 on screen ({s['stray']} found)")
+                check("same 77" not in s["sub"], f"agree {width}: the list header drops 'the same 77' ({s['sub']!r})")
+                if width > 560:
+                    check(s["harnett"] == "true" and s["inView"], f"agree {width}: Harnett's buyers open, a grey row in view ({s['harnett']}, {s['inView']})")
+                else:  # a phone lands on the card's "77 to 61" (the map sits between it and the list); "Show the grey rows" goes to them
+                    check(s["harnett"] == "true" and s["cardInView"], f"agree {width}: card in view, Harnett's buyers open ({s['harnett']}, {s['cardInView']})")
+                    page.click("#caption [data-show-struck]")
+                    page.wait_for_timeout(300)
+                    check(page.evaluate(agree)["inView"], f"agree {width}: Show the grey rows brings a grey row into view")
+                    page.evaluate("scrollTo(0, 0)")
+                check(s["grey"] == 13, f"agree {width}: the map greys the 13 drawn pipes of the 16 (three have no EPA service area) ({s['grey']})")
+                page.click("[data-undo-cut]")
+                page.wait_for_function(f"{head}.startsWith('77 ')", timeout=10000)
+                all77(page, f"agree {width}: Undo")
+                page.go_back()
+                page.wait_for_function(f"{head}.startsWith('61 ') && /77 to 61/.test(document.getElementById('caption').textContent)", timeout=10000)
+                page.go_forward()
+                page.wait_for_function(f"{head}.startsWith('77 ')", timeout=10000)
+                all77(page, f"agree {width}: Back then Forward")
+                check(not errors, f"agree {width}: no page errors {errors[:3]}")
+                page.close()
+
+            # The strike on stage (wave 5 K, J2): from a cold open, Skip, then "Take one sale record away" in the card,
+            # reaches 61 with the card on screen and Johnston Co-West's own intake beside it; the card's Undo returns 77.
+            for width, height in WIDTHS:
+                errors = []
+                page = browser.new_page(viewport={"width": width, "height": height})
+                page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
+                page.goto(base)
+                page.click("[data-skip]", timeout=30000)
+                page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
+                page.click(f'#caption [data-cut="{cut}"]')
+                page.wait_for_function("/77 to 61/.test(document.getElementById('caption').textContent)", timeout=10000)
+                page.wait_for_timeout(300)
+                s = page.evaluate(agree)
+                check(s["head"] == "61 water systems · 1,155,617 people served" and s["cardInView"] and s["stray"] == 0
+                      and "JOHNSTON CO-WEST also holds its own intake: NEUSE RIVER; buys from RALEIGH, CITY OF." in s["cap"],
+                      f"stage {width}: Skip, then the control, reads 61 with the card in view ({s['head']!r}, {s['cardInView']}, {s['stray']})")
+                page.click("#caption [data-undo-cut]")
+                page.wait_for_function(f"{head}.startsWith('77 ')", timeout=10000)
+                all77(page, f"stage {width}: the card's Undo")
+                check(page.locator(f'#caption [data-cut="{cut}"]').count() == 1, f"stage {width}: the control is back after Undo")
+                # Take each sale record away in turn (wave 5 K, V1): 72 reruns under 6 s, ticks in call-list order,
+                # every count matches rests_on, and the tallest tick strikes Johnston Co-West > Harnett: 61.
+                page.locator("[data-strikeall]").scroll_into_view_if_needed()
+                t0 = page.evaluate("performance.now()")
+                page.click("[data-strikeall]")
+                page.wait_for_function("window.__firstCall.strikeAll", timeout=30000)
+                secs = (page.evaluate("performance.now()") - t0) / 1000
+                sa = page.evaluate("""() => { const t = [...document.querySelectorAll('#strikeall .tick')], order = [...document.querySelectorAll('#sheet [data-pwsid]')].map((li) => li.dataset.pwsid);
+                  const at = t.map((x) => order.indexOf(x.dataset.cut.split('>')[0]));
+                  return { n: t.length, inOrder: at.every((v, i) => !i || at[i - 1] <= v), tallest: t.reduce((a, x) => (x.offsetHeight > a.offsetHeight ? x : a)).dataset.cut,
+                    line: document.getElementById('strikeall-line').textContent, check: document.getElementById('strikeall-check').textContent }; }""")
+                check(sa["n"] == 72 and sa["inOrder"] and secs < 6, f"strike all {width}: 72 ticks in call-list order in {secs:.1f} s (under 6)")
+                check("63 of 72 changed the list" in sa["line"] and "this sale record carries 16 systems (167,268 people) onto the list" in sa["line"]
+                      and "JOHNSTON CO-WEST also holds its own intake" in sa["line"], f"strike all {width}: the sentence ({sa['line'][:120]!r})")
+                check(sa["check"] == "Each count matches rests_on, a separate statement.", f"strike all {width}: {sa['check']!r}")
+                page.click(f'#strikeall .tick[data-cut="{sa["tallest"]}"]')
+                page.wait_for_function(f"{head}.startsWith('61 ')", timeout=10000)
+                check(sa["tallest"] == cut and f"cut={cut}" in page.evaluate("decodeURIComponent(location.search)"),
+                      f"strike all {width}: the tallest tick lands on ?cut={cut} with 61 ({sa['tallest']})")
+                check(not errors, f"stage {width}: no page errors {errors[:3]}")
+                page.close()
+
+            # F10: a typo in Check a system gets "Did you mean", and pressing it checks that system; a name with no
+            # close match clears the drawer. F13: an open row is in the URL (&row=), a deep link opens its path in
+            # view, and Back closes it with no replay.
+            for width, height in WIDTHS:
+                errors = []
+                page = browser.new_page(viewport={"width": width, "height": height})
+                page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
+                page.goto(base + "?start=NC0026123001")
+                page.click("[data-skip]", timeout=30000)
+                page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
+                page.fill("#checkname", "Raleigh")
+                page.locator("#check").evaluate("f => f.requestSubmit()")
+                page.wait_for_function("document.getElementById('checkout').textContent.includes('No path')", timeout=10000)
+                page.fill("#checkname", "Sanfrod")
+                page.locator("#check").evaluate("f => f.requestSubmit()")
+                page.wait_for_selector("#checkout [data-suggest]", timeout=10000)
+                out = page.inner_text("#checkout")
+                qt = page.evaluate("[document.getElementById('qtitle').textContent, document.getElementById('qtext').textContent]")
+                check(out == "No water system name matches Sanfrod. Did you mean SANFORD, CITY OF?" and qt[0] == "Cypher" and "find_start found no water system" in qt[1],
+                      f"typo {width}: Did you mean, and the drawer drops Raleigh's statement ({out!r}, {qt!r})")
+                page.click("#checkout [data-suggest]")
+                page.wait_for_function("document.getElementById('checkout').textContent.includes('has a path')", timeout=10000)
+                check(page.inner_text("#checkout").startswith("SANFORD, CITY OF (NC0353010) has a path."), f"typo {width}: the suggestion checks Sanford")
+                page.fill("#checkname", "xyzzyq")
+                page.locator("#check").evaluate("f => f.requestSubmit()")
+                page.wait_for_function("document.getElementById('checkout').textContent.startsWith('No water system name matches xyzzyq')", timeout=10000)
+                check(page.locator("#checkout [data-suggest]").count() == 0 and page.inner_text("#qtitle") == "Cypher", f"typo {width}: no close name, no suggestion, drawer cleared")
+
+                page.evaluate("window.__noReload = 1")
+                page.click('#sheet [data-pwsid="NC0343045"] [data-buyers]')
+                page.click('#sheet [data-pwsid="NC0343045"] > .rowline')
+                page.wait_for_selector('#sheet [data-pwsid="NC0343045"] > .trail', timeout=10000)
+                check("row=NC0343045" in page.evaluate("location.search"), f"row {width}: opening Harnett's row writes &row= ({page.evaluate('location.search')!r})")
+                page.click('#sheet [data-pwsid="NC0351020"] > .buyer')
+                page.wait_for_selector('#sheet [data-pwsid="NC0351020"] > .trail', timeout=10000)
+                page.go_back()
+                page.wait_for_selector('#sheet [data-pwsid="NC0343045"] > .trail', timeout=10000)
+                check(page.locator(".trail").count() == 1 and page.evaluate("window.__noReload") == 1, f"row {width}: Back reopens the previous row, no replay")
+                page.go_back()
+                page.wait_for_function("!document.querySelector('#sheet .trail')", timeout=10000)
+                check("row=" not in page.evaluate("location.search"), f"row {width}: Back again closes it")
+                page.goto(base + "?start=NC0026123001&row=NC0351020")
+                page.wait_for_selector('#sheet [data-pwsid="NC0351020"] > .trail', timeout=60000)
+                page.wait_for_timeout(300)
+                inview = page.evaluate("""() => { const r = document.querySelector('#sheet [data-pwsid="NC0351020"] > .buyer').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }""")
+                check(inview and "CLAYTON, TOWN OF" in page.inner_text('#sheet [data-pwsid="NC0351020"] > .trail'), f"row {width}: the &row= deep link opens Clayton's path in view")
+                page.goto(base + "?start=NC0026123001&row=NC0392010")
+                page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
+                page.wait_for_timeout(300)
+                check("row=" not in page.evaluate("location.search") and page.locator("#sheet .trail").count() == 0, f"row {width}: a row not on the list drops &row=")
+                check(not errors, f"typo / row {width}: no page errors {errors[:3]}")
+                page.close()
             browser.close()
     finally:
         server.terminate()

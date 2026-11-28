@@ -17,6 +17,8 @@ What it checks, on the Asheboro call list (77 systems, every buyer list open):
   the first screen.
 - Asheboro, Greensboro and Coats at 1440 and 390 px: no map name overlaps another, leaves the neatline,
   sits under the caption, legend or a control, or has lit river under it; Asheboro names its five towns.
+- 390 px, a pin at NC DEQ report 202601763 in Durham: the incident block names Sandy Creek and its metres,
+  and warns that a closer stream is not in this river network.
 - Print (US letter): no cell runs into its neighbour or out of its column, and the sheet is
   two pages.
 """
@@ -232,6 +234,24 @@ def main():
                         missing = [t for t in TOWNS if t not in lab["names"]]
                         check(not missing, f"{name}, {width} px: the five towns are named {missing}")
                     page.close()
+
+            # A hand pin names the stream it took and the metres to it: NC DEQ report 202601763 ("Ellerbe Creek",
+            # Neuse side) takes Sandy Creek across the divide, so the block must say which stream it took.
+            page = browser.new_page(viewport={"width": 390, "height": 844})
+            page.goto(f"http://127.0.0.1:{args.port}/?start=pin:36.03023,-78.93553")
+            page.click("[data-skip]", timeout=20000)
+            page.wait_for_selector("#pin-snap", timeout=30000)
+            line = page.inner_text("#pin-snap")
+            shown = page.evaluate("(() => { const r = document.querySelector('#pin-snap').getBoundingClientRect(); return r.width > 0 && r.right <= 390; })()")
+            check(bool(re.fullmatch(r"Sandy Creek, 1,9\d\d m from the pin\. Nearest stream within 2 km\. Near a basin divide, check the stream name\.", line)) and shown,
+                  f"390 px: the Durham pin names its stream and metres: {line!r}")
+            # divide.json (fetched on this first pin) marks its cell: a closer stream is not in the river network.
+            page.wait_for_selector("#pin-divide", timeout=10000)
+            warn = page.inner_text("#pin-divide")
+            check(warn == "A closer stream is not in this river network (it may drain to another basin). This list follows Sandy Creek.",
+                  f"390 px: the Durham pin warns about the divide: {warn!r}")
+            page.screenshot(path=os.path.join(tempfile.gettempdir(), "first-call-pin-390.png"))
+            page.close()
 
             page = browser.new_page(viewport={"width": 720, "height": 960})
             load(page, url)

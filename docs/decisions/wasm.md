@@ -153,7 +153,7 @@ Browser check after the change: headless Chrome (Playwright), `make web` equival
 
 ## Whole basin (2026-11-13)
 
-The box was widened from (-80.1, 33.7, -77.6, 36.0) to (-80.1, 33.7, -77.4, 36.4) so the build covers the whole Cape Fear basin (README, Scope). Sizes from `make store`:
+The box was widened from (-80.1, 33.7, -77.6, 36.0) to (-80.1, 33.7, -77.4, 36.4) so the build covers the whole Cape Fear basin (docs/numbers.md, Scope). Sizes from `make store`:
 
 | File | Box to 36.0 N | Whole basin |
 |---|---|---|

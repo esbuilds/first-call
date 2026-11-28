@@ -136,15 +136,17 @@ export async function callList(db, start, { includeEmergency = false, rivers = n
  * parity tests hold it to that); the Cypher drawer shows the statement that ran.
  */
 // maxSales caps the sales hops (0 to 3): 3 is the full list, 0 the river systems alone ("River only").
-export async function callListOne(db, start, { includeEmergency = false, rivers = null, maxSales = 3 } = {}) {
+// cut (sales as "buyer>seller") runs call_list_cut(_seg) instead: the same list with no chain through those sales.
+export async function callListOne(db, start, { includeEmergency = false, rivers = null, maxSales = 3, cut = null } = {}) {
   let rows;
+  const [name, more] = cut ? ["call_list_cut", { cut }] : ["call_list_one", {}];
   if (typeof start === "string") {
-    rows = await fetchRows(db, "call_list_one", { start_id: start, include_emergency: includeEmergency, max_sales: maxSales });
+    rows = await fetchRows(db, name, { start_id: start, include_emergency: includeEmergency, max_sales: maxSales, ...more });
   } else {
     if (!rivers) throw new Error("a pin start needs opts.rivers (riverSegments of rivers.geojson)");
     const startId = `pin:${start.comid}`;
     const off = pinOffset(rivers.get(start.seg), start.comid);
-    rows = await fetchRows(db, "call_list_one_seg", { start_id: startId, seg_id: start.seg, include_emergency: includeEmergency, max_sales: maxSales, ...off });
+    rows = await fetchRows(db, `${name}_seg`, { start_id: startId, seg_id: start.seg, include_emergency: includeEmergency, max_sales: maxSales, ...off, ...more });
   }
   return finishList(db, rows);
 }
@@ -177,6 +179,46 @@ export const STORM_MAX = 100;
 export async function callListMany(db, ids, { includeEmergency = false, maxSales = 3 } = {}) {
   if (!ids.length || ids.length > STORM_MAX) throw new Error(`storm mode takes 1 to ${STORM_MAX} outfalls, not ${ids.length}`);
   return finishList(db, await fetchRows(db, "call_list_many", { ids, include_emergency: includeEmergency, max_sales: maxSales }));
+}
+
+/**
+ * What each buyer row of a call list rests on (rests_on): Map pwsid -> {restsOn, chains, sellers, intakes}.
+ * restsOn lists the sale records ("buyer>seller") on every chain that reaches the row, so taking any one
+ * away takes the row off the list; empty means chains that share no sale. carried counts, per sale, the
+ * rows that rest on it. Nothing here sorts sales: the page shows one row's records at a time.
+ */
+export async function restsOn(db, cl, includeEmergency = false) {
+  const river = cl.rows.filter((r) => r.kind === "intake").map((r) => r.pwsid);
+  const rows = await fetchRows(db, "rests_on", { river, include_emergency: includeEmergency });
+  const byRow = new Map(rows.map((r) => [r.pwsid, { restsOn: r.rests_on, chains: r.chains, sellers: r.sellers, intakes: r.intakes }]));
+  const carried = new Map();
+  for (const r of rows) for (const s of r.rests_on) carried.set(s, (carried.get(s) ?? 0) + 1);
+  return { byRow, carried, resting: rows.filter((r) => r.rests_on.length).length, buyers: rows.length };
+}
+
+/**
+ * Every sale record between two systems on the list ("buyer>seller"), buyer rows in call-list order, each
+ * buyer's sellers as rests_on gives them (permanent only unless emergency links are on). Never sorted.
+ */
+export function salesOnList(cl, rests) {
+  const on = new Set(cl.rows.map((r) => r.pwsid));
+  return cl.rows.filter((r) => r.kind === "buyer")
+    .flatMap((r) => (rests.byRow.get(r.pwsid)?.sellers ?? []).filter((s) => on.has(s.pwsid)).map((s) => `${r.pwsid}>${s.pwsid}`));
+}
+
+/**
+ * Take each sale record away in turn: call_list_cut once per record, against cl (the same start's full list).
+ * Returns {sale, systems, people} per record in the order given, systems and people being what leaves the
+ * list; onEach(result, i) is awaited after each rerun (the page paints a tick there, or throws to stop).
+ */
+export async function strikeAll(db, start, cl, sales, { includeEmergency = false, rivers = null, maxSales = 3, onEach = null } = {}) {
+  const out = [];
+  for (const sale of sales) {
+    const t = await callListOne(db, start, { includeEmergency, rivers, maxSales, cut: [sale] });
+    out.push({ sale, systems: cl.systems - t.systems, people: cl.people - t.people });
+    if (onEach) await onEach(out.at(-1), out.length - 1);
+  }
+  return out;
 }
 
 // The one-statement rows, with clocks, phones and totals, as the page shows them.
@@ -218,6 +260,37 @@ export async function findUtility(db, text) {
   }
   const best = hits.filter((h) => h.kind === "utility").sort((a, b) => b.score - a.score || cmp(a.id, b.id))[0];
   return best ? { pwsid: best.id, name: best.name } : null;
+}
+
+// Edits between two strings, a swap of neighbours counting as one (optimal string alignment).
+function edits(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+/**
+ * F10: the names closest in spelling to text that matched nothing ("Sanfrod" -> SANFORD, CITY OF), from the
+ * utilities the page already has. Compared with the name before its comma and each word of 4+ letters; up
+ * to 2 edits (1 for short text). Only the closest distance is kept, at most 3, in file order: not a ranking.
+ */
+export function nearNames(utilities, text) {
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+  const t = norm(text);
+  if (t.length < 3) return [];
+  const max = t.length <= 4 ? 1 : 2;
+  const scored = utilities.filter((u) => u.name && u.name !== u.pwsid).map((u) => {
+    const head = norm(u.name.split(",")[0]);
+    return [Math.min(edits(t, head), ...head.split(" ").filter((w) => w.length >= 4).map((w) => edits(t, w))), u];
+  }).filter(([d]) => d <= max);
+  const best = Math.min(...scored.map(([d]) => d));
+  return scored.filter(([d]) => d === best).slice(0, 3).map(([, u]) => ({ pwsid: u.pwsid, name: u.name }));
 }
 
 // reach_check_row is the path the call list shows for that row: the page's proof and the agent's.
@@ -283,4 +356,25 @@ export async function radiusContrast(db, startId, miles = 50) {
     riverSystems: new Set(reached.map((r) => r.pwsid)).size,
     riverSystemsInRadius: new Set(reached.filter((r) => inside.has(r.intake)).map((r) => r.pwsid)).size,
   };
+}
+
+/**
+ * Trace it back, one step (trace_candidates, trace_next). within: the tap's intake reaches; found / clear: reach
+ * ids whose river sample came back found / not found. Returns {reaches: [{seg, name, km, outfalls}] by river
+ * km (null with candidates false: trace_next alone, as the autoplay runs it), n: permitted outfalls still
+ * consistent with these samples, next: {sample, name, km, gauge, gauge_name, above, rest, n, tie, tie_name}
+ * or null when every candidate sits on one reach, ms: {candidates, next}}.
+ */
+export async function traceStep(db, within, found = [], clear = [], { candidates = true } = {}) {
+  const p = { within, found, clear };
+  const x = await db.query(db.queries.trace_next, p);
+  const c = candidates || !x.rows.length ? await db.query(db.queries.trace_candidates, p) : null;
+  const reaches = c?.rows ?? null;
+  return { reaches, n: x.rows[0]?.n ?? reaches.reduce((a, r) => a + r.outfalls.length, 0), next: x.rows[0] ?? null,
+    ms: { candidates: c?.ms ?? null, next: x.ms } };
+}
+
+/** The reaches below one outfall's reach (trace_down): the autoplay answers a sample found when it is one. */
+export async function traceDown(db, outfallId) {
+  return new Set((await fetchRows(db, "trace_down", { start_id: outfallId }))[0]?.down ?? []);
 }

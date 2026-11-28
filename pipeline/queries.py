@@ -136,6 +136,27 @@ RETURN b.pwsid AS pwsid, b.name AS name, b.population AS people,
 ORDER BY sales_deep, river_km, sales"""
 
 
+# call_list_cut(_seg): _ONE_REST with one more predicate, so no chain uses a sale in $cut ("buyer>seller",
+# by pwsid). Nothing is written: the sale stays in the store, the statement just does not walk it.
+# With $cut [] the rows are call_list_one's. Built by replace so the two cannot drift.
+_SALES_WHERE = "WHERE all(l IN relationships(chain) WHERE l.availability = 'P' OR $include_emergency)"
+_CUT_REST = _ONE_REST.replace(_SALES_WHERE, """WHERE all(l IN relationships(chain) WHERE (l.availability = 'P' OR $include_emergency)
+                                     AND NOT (startNode(l).pwsid + '>' + endNode(l).pwsid) IN $cut)""", 1)
+assert _CUT_REST.count("$cut") == 1
+
+
+_PATTERN_TRACE = "// pattern: (:Outfall)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{0,200}(:Seg)\n"
+# One filter for trace_candidates and trace_next, so the reaches they weigh can't drift apart.
+_REACHES = "EXISTS { MATCH (t:Seg {id: x}) MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(t) }"
+_TRACE_FILTER = f"""MATCH (o:Outfall)-[:DISCHARGES_TO]->(s0:Seg)
+WHERE NOT o.stormwater
+WITH s0, collect(o.id) AS outfalls
+WHERE any(x IN $within WHERE {_REACHES})
+  AND all(x IN $found WHERE {_REACHES})
+  AND none(x IN $clear WHERE {_REACHES})
+"""
+
+
 def _many_from_one(rest: str) -> str:
     """call_list_many: _ONE_REST with every outfall in $ids as a start. Each utility keeps its least-km
     path from any of them (ties: source id, then intake and segs, as call_list_one) and the count of
@@ -237,6 +258,25 @@ ORDER BY seller, pwsid""",
     # call_list_one's plus source (the outfall the nearest path starts at) and sources (how many reach
     # that system's river intake; a buyer carries its river system's count). See _many_from_one.
     "call_list_many": _PATTERN_OUTFALL + _many_from_one(_ONE_REST),
+    # What each buyer row rests on: every sales chain that puts it on the list (call_list_one's rules:
+    # up to 3 sales from a river system in $river, sellers between active, buyer active), and the sale
+    # records present in all of them. Taking away one of those sales takes the row off the list; a row
+    # with none is reached by chains that share no sale. A sale is "buyer>seller", by pwsid. $river is the
+    # list's river systems, so one statement serves an outfall, a pin and storm mode. sellers and intakes
+    # are the buyer's own, so the page can say what else it has outside this list.
+    "rests_on": """// pattern: (:Utility)<-[:BUYS_FROM]-{1,3}(:Utility)
+MATCH chain = (u:Utility)<-[:BUYS_FROM]-{1,3}(b:Utility)
+WHERE u.pwsid IN $river AND NOT b.pwsid IN $river AND b.active
+  AND all(l IN relationships(chain) WHERE l.availability = 'P' OR $include_emergency)
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+WITH b, collect([l IN relationships(chain) | startNode(l).pwsid + '>' + endNode(l).pwsid]) AS chains
+RETURN b.pwsid AS pwsid, [k IN chains[0] WHERE all(c IN chains WHERE k IN c)] AS rests_on, size(chains) AS chains,
+       [(b)-[l:BUYS_FROM]->(x:Utility) WHERE l.availability = 'P' OR $include_emergency | {pwsid: x.pwsid, name: x.name}] AS sellers,
+       [(b)-[:OPERATES]->(i:Intake) | i.name] AS intakes
+ORDER BY pwsid""",
+    # The call list without the sales in $cut (the page's "without this sale"): see _CUT_REST.
+    "call_list_cut": _PATTERN_OUTFALL + _ONE_OUTFALL + _CUT_REST,
+    "call_list_cut_seg": _PATTERN_SEG + _ONE_SEG + _CUT_REST,
     # The river clock at the flows USGS recorded from $date (YYYY-MM-DD), per intake operator; see _CLOCK_F.
     "clock_at": _CLOCK_F + """MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)
 """ + _CLOCK_REST,
@@ -303,6 +343,36 @@ WHERE NOT o.stormwater
 MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
 WITH DISTINCT o
 RETURN count(o) AS outfalls, sum(CASE WHEN o.major THEN 1 ELSE 0 END) AS major""",
+    # The overflow watch (web/watch.html): upstream_of's chain and active rules, with $starts (reported
+    # overflows already snapped to a reach, each {n, seg, km, hours, missing_km} from pin_offset) in place of
+    # outfalls. One row per start that reaches $pwsid's own intake or a seller's, at the km and with the
+    # clock fields call_list_one_seg gives $pwsid from that start: the nearest chain by sales depth, then km.
+    # tests/web/watch.test.mjs checks it against call_list_one_seg for every utility and every routed report.
+    "watch_starts": """MATCH chain = (:Utility {pwsid: $pwsid})-[:BUYS_FROM]->{0,3}(u:Utility)
+WHERE all(r IN relationships(chain) WHERE r.availability = 'P' OR $include_emergency)
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+  AND (size(relationships(chain)) = 0 OR nodes(chain)[0].active)
+MATCH (u)-[:OPERATES]->(i:Intake)-[:DRAWS_FROM]->(s:Seg)
+UNWIND $starts AS st
+MATCH (s0:Seg {id: st.seg})
+MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+WITH st, u, i, size(relationships(chain)) AS depth, [n IN reverse(nodes(chain)) | n.pwsid] AS sales,
+     st.km + reduce(k = 0.0, f IN relationships(p) | k + f.km) AS river_km,
+     st.hours + reduce(h = 0.0, f IN relationships(p) | h + f.hours) AS hours,
+     st.missing_km + reduce(m = 0.0, f IN relationships(p) | m + f.missing_km) AS missing_km,
+     s0.tidal OR any(f IN relationships(p) WHERE f.tidal) AS tidal,
+     any(f IN relationships(p) WHERE f.pool) AS pool,
+     reduce(t = CASE WHEN s0.tidal THEN {km: 0.0, done: true} ELSE {km: st.km, done: false} END,
+            f IN relationships(p) |
+            CASE WHEN t.done OR f.tidal THEN {km: t.km, done: true}
+                 ELSE {km: t.km + f.km, done: false} END).km AS tidal_from_km
+ORDER BY depth, river_km, sales, i.id
+WITH st, collect({via: u.name, via_pwsid: u.pwsid, intake: i.id, sales: sales, river_km: river_km, hours: hours,
+                  missing_km: missing_km, tidal: tidal, pool: pool, tidal_from_km: tidal_from_km})[0] AS r
+RETURN st.n AS report, r.via AS via, r.via_pwsid AS via_pwsid, r.intake AS intake, r.sales AS sales,
+       r.river_km AS river_km, r.hours AS hours, r.missing_km AS missing_km, r.tidal AS tidal, r.pool AS pool,
+       r.tidal_from_km AS tidal_from_km
+ORDER BY river_km, report""",
     # The basin sweep in one statement: call_list_one's river and buyer counts for every non-stormwater
     # outfall that reaches an intake, one row each (outfalls reaching nothing have no row; they count as
     # zero). Intakes come first, ANY SHORTEST with no path variable, and each river utility's sales chains
@@ -423,6 +493,34 @@ RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score, o.major AS
 UNION ALL
 MATCH (:Permit {npdes_id: $text})-[:HAS_OUTFALL]->(o:Outfall)
 RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score, o.major AS major, o.stormwater AS stormwater""",
+    # Trace it back: river samples narrow the permitted outfalls above a tap. $within is the tap's intake
+    # reaches (an outfall must reach one of them), $found the reaches whose sample came back found (it must
+    # reach all), $clear the ones not found (it must reach none). trace_candidates returns the reaches still
+    # in play, by river km; trace_next the reach whose sample would split them most evenly. No rows from
+    # trace_next means every candidate sits on one reach. The shorthand quantifier on purpose: the
+    # group-variable form hangs past 40 s on relate-wasm 1.1.0 where this takes about 7 ms a pair.
+    "trace_candidates": _PATTERN_TRACE + _TRACE_FILTER + """RETURN s0.id AS seg, s0.name AS name, s0.river_km_to_mouth AS km, outfalls
+ORDER BY km, seg""",
+    # Ties go to the lower river km, then id. tie is the best reach that splits as evenly but into a different
+    # set of candidate reaches (a reach just below the pick, with the same reaches above it, is no tie).
+    "trace_next": _PATTERN_TRACE + _TRACE_FILTER + """WITH collect({s: s0, w: size(outfalls)}) AS cand, sum(size(outfalls)) AS n
+UNWIND cand AS c
+WITH n, c.s AS s0, c.w AS w
+MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(m:Seg)
+WITH n, m, sum(w) AS above, collect(s0.id) AS ups
+WHERE above < n
+WITH n, m, above, ups ORDER BY abs(2 * above - n), m.river_km_to_mouth, m.id
+WITH n, collect({m: m, above: above, ups: ups}) AS ranked
+WHERE size(ranked) > 0
+WITH n, ranked[0] AS b, [r IN ranked WHERE abs(2 * r.above - n) = abs(2 * ranked[0].above - n) AND r.ups <> ranked[0].ups][0] AS t
+WITH n, b.m AS m, b.above AS above, t.m AS tm
+OPTIONAL MATCH (m)-[:GAUGED_BY]->(g:Gauge)
+RETURN m.id AS sample, m.name AS name, m.river_km_to_mouth AS km, g.site AS gauge, g.name AS gauge_name,
+       above, n - above AS rest, n, tm.id AS tie, tm.name AS tie_name""",
+    # The autoplay's answers: every reach below one outfall's reach. A sample there is answered found.
+    "trace_down": _PATTERN_TRACE + """MATCH (o:Outfall {id: $start_id})-[:DISCHARGES_TO]->(s0:Seg)
+MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(m:Seg)
+RETURN collect(m.id) AS down""",
 }
 
 

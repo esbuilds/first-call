@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { openDb } from "../../web/db.js";
-import { clockAt, callList, callListOne, callListMany, STORM_MAX, findUtility, reachCheck, upstreamOf, upstreamCount, sweepRow, sweepAll, radiusContrast, toFixedEven, riverSegments, pinOffset, EMPTY_MESSAGE, MISSING_KM_WARN } from "../../web/calllist.js";
+import { clockAt, callList, callListOne, callListMany, restsOn, salesOnList, strikeAll, nearNames, STORM_MAX, findUtility, reachCheck, upstreamOf, upstreamCount, sweepRow, sweepAll, radiusContrast, traceDown, traceStep, toFixedEven, riverSegments, pinOffset, EMPTY_MESSAGE, MISSING_KM_WARN } from "../../web/calllist.js";
 
 const ASHEBORO = "NC0026123001";
 const RALEIGH = "NC0392010";
@@ -520,4 +520,119 @@ test("clockAt: the Greensboro diesel pin at November 24's flow puts Pittsboro at
   assert.equal(toFixedEven(at.hours / 24, 1), "3.4");
   assert.equal(toFixedEven(at.hoursAt / 24, 1), "7.4");
   assert.deepEqual(at.gauges, ["Haw River at Haw River", "Haw River near Bynum"]);
+});
+
+test("restsOn: 63 of Asheboro's 67 buyer rows rest on a sale; Johnston Co-West > Harnett carries 16 / 167,268; Python's numbers", async () => {
+  const JOHNSTON = "NC0351070>NC0343045";
+  const cl = await callListOne(db, ASHEBORO);
+  const r = await restsOn(db, cl);
+  assert.equal(r.buyers, 67);
+  assert.equal(r.resting, 63);
+  assert.equal(r.carried.size, 63);
+  assert.equal(r.carried.get(JOHNSTON), 16);
+  const people = new Map(cl.rows.map((x) => [x.pwsid, x.people ?? 0]));
+  const on = [...r.byRow].filter(([, v]) => v.restsOn.includes(JOHNSTON)).map(([p]) => p);
+  assert.equal(on.reduce((n, p) => n + people.get(p), 0), 167_268);
+  assert.deepEqual(r.byRow.get("NC0351020").restsOn, [JOHNSTON, "NC0351020>NC0351070"]); // Clayton, river end first
+  assert.deepEqual([...r.byRow].filter(([, v]) => !v.restsOn.length).map(([p, v]) => [p, v.chains]).sort(),
+    [["NC0326020", 2], ["NC0351025", 2], ["NC0392055", 2], ["NC5026019", 2]]);
+  const jcw = r.byRow.get("NC0351070");
+  assert.deepEqual(jcw.intakes, ["NEUSE RIVER"]);
+  assert.ok(jcw.sellers.some((s) => s.name === "RALEIGH, CITY OF"));
+  const em = await restsOn(db, await callListOne(db, ASHEBORO, { includeEmergency: true }), true);
+  assert.equal(em.buyers, 104);
+  assert.equal(em.carried.size, 89);
+  assert.equal(em.carried.get("NC0382070>NC0343010"), 13); // Sampson Co Water District II > Dunn
+});
+
+test("callListOne with cut runs call_list_cut(_seg): [] is the plain list, Johnston Co-West > Harnett cut gives 61 / 1,155,617, the rows that rest on it leave", async () => {
+  const JOHNSTON = "NC0351070>NC0343045";
+  const base = await callListOne(db, ASHEBORO);
+  assert.deepEqual(await callListOne(db, ASHEBORO, { cut: [] }), base);
+  assert.deepEqual(await callListOne(db, DEEP_RIVER_PIN, { rivers, cut: [] }), await callListOne(db, DEEP_RIVER_PIN, { rivers }));
+  const nodes = (await db.query("MATCH () RETURN count(*) AS n", {})).rows[0].n;
+  const cut = await callListOne(db, ASHEBORO, { cut: [JOHNSTON] });
+  assert.equal(cut.systems, 61);
+  assert.equal(cut.people, 1_155_617);
+  const stay = new Set(cut.rows.map((r) => r.pwsid));
+  const gone = base.rows.filter((r) => !stay.has(r.pwsid)).map((r) => r.pwsid).sort();
+  const r = await restsOn(db, base);
+  assert.deepEqual(gone, [...r.byRow].filter(([, v]) => v.restsOn.includes(JOHNSTON)).map(([p]) => p).sort());
+  assert.equal((await db.query("MATCH () RETURN count(*) AS n", {})).rows[0].n, nodes);
+});
+
+test("strikeAll: every sale record on the list, struck in turn, drops exactly what rests_on counts (Asheboro 63 of 72, Chemours 9 of 9)", async () => {
+  for (const [start, n, changed] of [[ASHEBORO, 72, 63], ["NC0003573002", 9, 9]]) {
+    const base = await callListOne(db, start), rests = await restsOn(db, base);
+    const sales = salesOnList(base, rests);
+    assert.equal(sales.length, n);
+    assert.equal(new Set(sales).size, n, "a sale record listed twice");
+    const order = base.rows.map((r) => r.pwsid), at = (s) => order.indexOf(s.split(">")[0]);
+    assert.ok(sales.every((s, i) => !i || at(sales[i - 1]) <= at(s)), "sale records out of call-list order");
+    const seen = [];
+    const res = await strikeAll(db, start, base, sales, { onEach: (r, i) => { seen.push(i); } });
+    assert.deepEqual(seen, [...sales.keys()]);
+    assert.deepEqual(res.map((r) => r.sale), sales, "results keep the order given");
+    assert.equal(res.filter((r) => r.systems > 0).length, changed);
+    for (const r of res) assert.equal(r.systems, rests.carried.get(r.sale) ?? 0, `${r.sale}: drop differs from rests_on`);
+    if (start === ASHEBORO) {
+      const top = res.reduce((a, b) => (b.systems > a.systems ? b : a));
+      assert.deepEqual(top, { sale: "NC0351070>NC0343045", systems: 16, people: 167_268 });
+    }
+  }
+});
+
+// Trace it back (traceStep: trace_candidates and trace_next). tests/pipeline/test_trace.py runs every source.
+const KINGS_BLUFF = "s8831848"; // Oak Island's one intake reach, through its sellers
+const HASKETTS = "s8869838"; // Asheboro's reach: ASHEBORO WWTP and CITY OF ASHEBORO (NCL026123)
+
+test("traceStep from Oak Island's tap: 609, the Haw first, Asheboro's two permits on one reach in 9 samples", async () => {
+  const down = await traceDown(db, ASHEBORO);
+  const found = [], clear = [], left = [], names = [], ties = [];
+  let st = await traceStep(db, [KINGS_BLUFF]);
+  assert.equal(st.n, (await upstreamCount(db, OAK_ISLAND)).outfalls);
+  while (st.next) {
+    left.push(st.n);
+    names.push(st.next.name);
+    ties.push(st.next.tie_name);
+    assert.equal(st.next.n, st.n);
+    (down.has(st.next.sample) ? found : clear).push(st.next.sample);
+    st = await traceStep(db, [KINGS_BLUFF], found, clear);
+  }
+  assert.deepEqual([...left, st.n], [609, 228, 132, 65, 29, 19, 9, 5, 3, 2]);
+  assert.equal(names[0], "Haw River");
+  assert.equal(ties[0], "New Hope River"); // 381 or 228 of 609: the same distance from half
+  assert.deepEqual(st.reaches.map((r) => [r.seg, r.name, [...r.outfalls].sort()]), [[HASKETTS, "Hasketts Creek", [ASHEBORO, "NCL026123"]]]);
+  assert.ok(st.ms.next >= 0 && st.ms.candidates >= 0);
+});
+
+test("traceStep: every reach in play is listed by river km, and a sample that splits nothing is never asked", async () => {
+  const st = await traceStep(db, [KINGS_BLUFF], ["s8898016"], []); // say the Haw sample came back found
+  assert.equal(st.n, 381);
+  const km = st.reaches.map((r) => r.km);
+  assert.deepEqual(km, [...km].sort((a, b) => a - b));
+  assert.ok(st.next.above > 0 && st.next.above < st.n && st.next.rest === st.n - st.next.above);
+});
+
+test("traceStep with candidates false runs trace_next alone, until no sample splits what is left", async () => {
+  const st = await traceStep(db, [KINGS_BLUFF], [], [], { candidates: false });
+  assert.equal(st.reaches, null);
+  assert.equal(st.ms.candidates, null);
+  assert.equal(st.n, 609);
+  const end = await traceStep(db, [KINGS_BLUFF], [HASKETTS], ["s8872030", "s8872028"], { candidates: false });
+  assert.equal(end.next, null); // nothing left to split, so trace_candidates runs for the last card
+  assert.equal(end.n, 2);
+  assert.deepEqual(end.reaches.map((r) => r.seg), [HASKETTS]);
+});
+
+test("nearNames: a typo gets the closest utility names by spelling, nothing for noise (F10)", () => {
+  const u = JSON.parse(read("web/data/utilities.json"));
+  const names = (t) => nearNames(u, t).map((x) => x.name);
+  assert.deepEqual(names("Sanfrod"), ["SANFORD, CITY OF"]);
+  assert.deepEqual(names("Ashboro"), ["ASHEBORO, CITY OF"]);
+  assert.deepEqual(names("Raliegh"), ["RALEIGH, CITY OF"]);
+  assert.deepEqual(names("Johnston Co Wst"), ["JOHNSTON CO-WEST", "JOHNSTON CO-EAST"]);
+  assert.deepEqual(names("xyzzyq"), []);
+  assert.deepEqual(names("ab"), []);
+  assert.ok(nearNames(u, "Fayetville").length <= 3);
 });

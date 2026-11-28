@@ -1,0 +1,74 @@
+# Sources, licenses and prior work
+
+Moved out of the README on 2026-11-28 so its first screens stay short. The words are unchanged.
+
+## Data sources and licenses
+
+All raw data was fetched on 2026-11-13 by `pipeline/fetch.py`. None of it is committed except what `make store` derives from it.
+
+| Layer | Used for | Where it comes from | Terms |
+|---|---|---|---|
+| NHDPlus V2.1 medium-resolution flowlines | River network, length, travel time (`TOTMA`, `VA_MA`), tidal flag | US EPA and USGS; read from Esri's hosted copy (ArcGIS Online, "National_Hydrography_Dataset_Plus_Medium_Resolution", layer 2) | US government data, public domain |
+| NC DEQ public water supply surface-water intakes | The 185 intakes, their PWSIDs and locations | NC DEQ Division of Water Resources ArcGIS layer `DWR_PWS_SurfaceWaterSources_NoDoD` | NC public record; the layer states no license |
+| SDWIS, via EPA ECHO (`SDWA_latest_downloads.zip`, NC rows) | Utilities, population, active status, the sales chain (`SELLER_PWSID`, availability P/E/S) | US EPA | US government data, public domain |
+| ICIS-NPDES, via EPA ECHO (`npdes_downloads.zip`, NC rows) | Permit and facility names, permit types, major flag, stormwater flag | US EPA | US government data, public domain |
+| USGS NLDI `npdes` features | Which river reach (COMID) each outfall discharges to | USGS, `api.water.usgs.gov/nldi`, navigated upstream from the Cape Fear outlet | US government data, public domain |
+| EPA Community Water System Service Area Boundaries | Only the end points of the buyer lines on the map (service-area centroids). Not used for any count. 11 of the 67 Asheboro buyers have no boundary there and are listed without a line. | US EPA ArcGIS layer `Water_System_Boundaries` | US government data, public domain |
+| Census 2024 cartographic boundary file, states, 1:5,000,000 | The North Carolina outline on the map | US Census Bureau | US government data, public domain |
+| NC DEQ press release, July 22, 2026 | The ten notice names, 2,010 ppb, 22 ppb | [Linked in numbers.md](numbers.md#what-it-does-and-why) | Quoted |
+
+The water-sale links (`BUYS_FROM`) are the `SELLER_PWSID` of active consecutive-connection rows (facility type `CC`) in EPA ECHO's SDWIS `SDWA_FACILITIES.csv`, for active buyers (`load_sales` in `pipeline/sdwa.py`). Local Water Supply Plans cited on the page were opened by hand; no script fetches ncwater.org's LWSP pages.
+
+**Outfalls map through USGS NLDI `npdes`, not ECHO's NPDES_CATCHMENTS file,** because that file gives one point per permit and often the wrong reach: for Asheboro it points about 40 km away, near Ramseur, and it agrees with NLDI for only 466 of 1,476 NC permits (docs/decisions/outfalls.md).
+
+Vendored code:
+
+| Library | Version | License | File |
+|---|---|---|---|
+| relate-wasm (`@relate/relate-wasm`) | 1.1.0 | Apache-2.0 | `web/vendor/relate-wasm/LICENSE` |
+| Leaflet | 1.9.4 | BSD-2-Clause | `web/vendor/leaflet/LICENSE` |
+| Archivo (variable, width and weight axes) | 2.001 | OFL-1.1 | `web/vendor/fonts/OFL-Archivo.txt` |
+| JetBrains Mono (variable, weight axis) | 2.304 | OFL-1.1 | `web/vendor/fonts/OFL-JetBrainsMono.txt` |
+
+The fonts are served from `web/vendor/fonts/`, so the page looks the same on any OS and fetches nothing at runtime. Archivo is `ofl/archivo/Archivo[wdth,wght].ttf` from github.com/google/fonts at commit 95f4904; JetBrains Mono is `fonts/variable/JetBrainsMono[wght].ttf` from the v2.304 release at github.com/JetBrains/JetBrainsMono. Both were cut to a Latin subset and converted to woff2 with fontTools `pyftsubset`, keeping every OpenType feature. OFL-1.1 allows bundling them with software under any license, provided the license file travels with them.
+
+The chart sheet (wave 3 A) adds one face and one small data file, both inlined in `web/index.html` so a load stays at 29 requests; `tests/web/inline.test.mjs` checks each inlined copy against its file. Newsreader 1.003 (OFL-1.1, `web/vendor/fonts/OFL-Newsreader.txt`, The Newsreader Project Authors, github.com/productiontype/Newsreader) sets the headlines and the river and town names. Its 16pt roman and italic were cut to weights 400 to 650 with fontTools `varLib.instancer` and to ASCII plus a few marks with `pyftsubset`; the woff2 files sit beside the licence. The town names on the map are not placed by hand: `web/data/places.json` holds each town's internal point from the US Census Bureau's 2025 Gazetteer Files (NC places, `2025_gaz_place_37.txt`, fetched 2026-11-26), and river names follow the named NHDPlus reaches already in `rivers.geojson`. `web/map.js` sets each name in the first spot clear of the lit river, the other names, the sheet edge and the map furniture, and `make layout` checks that on the Asheboro, Greensboro and Coats sheets at 1440 and 390 px. The water below a start is navy with a cream casing and arrowheads pointing downstream; the legend says what that means: "Downstream from this start; not a water-quality reading."
+
+The npm package for relate-wasm ships no LICENSE or NOTICE file, so the Apache-2.0 text beside it is copied from the same project's `relate-db` 1.0.1 Python package (Relate Authors, github.com/relatedb/relate). There is no NOTICE file upstream to carry.
+
+## Sales links checked against outside sources
+
+The sales chain comes from SDWIS. Three links on the Asheboro list were checked against utility and county pages on 2026-11-13. All three agree with the store, where each is a permanent (`P`) link.
+
+| Link in the store | What the outside page says | Page |
+|---|---|---|
+| Holly Springs (NC0392050) buys from Harnett Regional Water (NC0343045) | "The Town of Holly Springs purchases water from the Cape Fear River, which is treated at Harnett County's Regional Water Treatment Plant." It lists Cary and Apex as emergency connections, matching the `E` links in SDWIS. | [Town of Holly Springs, Drinking Water](https://hollyspringsnc.gov/2191), accessed 2026-11-13 |
+| Oak Island (NC0410020) buys from Brunswick County (NC0410045) | "As of December 2024, Brunswick County's current wholesale customers include Bald Head Island, Holden Beach, Oak Island, and Ocean Isle Beach." Oak Island gets a blend of the Northwest plant (Cape Fear River) and the 211 groundwater plant. | [Brunswick County 2024 Annual Drinking Water Quality Report](https://brunswickcountync.gov/DocumentCenter/View/6738) (PDF), accessed 2026-11-13 |
+| CFPUA - Wrightsville Beach (NC0465020) buys from CFPUA-Wilmington (NC0465010) | "Wrightsville Beach has been a wholesale customer of CFPUA for years, receiving nearly half of its drinking water from the company," from the Sweeney plant; CFPUA took over the town's system in September 2025 and some water still comes from the town's wells. | [Town of Wrightsville Beach, CFPUA consolidation](https://townofwrightsvillebeach.com/543/Town-of-Wrightsville-Beach-Cape-Fear-Pub), accessed 2026-11-13 |
+
+Two of the three pages also back the people-count caveat above: Oak Island and Wrightsville Beach get part of their water from wells.
+
+### Against the 2025 local water supply plans
+
+Each buyer's 2025 local water supply plan (NC DWR, WUDC) lists its purchases with a use type, average MGD and days used. Claude fetched these on 2026-11-26. "Type" is the plan's use type; "Store" is the SDWIS availability the call list reads. The default call list follows only `P` links; with Asheboro as the start, every sales link it uses is `P` (`test_default_call_list_follows_only_permanent_sales`).
+
+| Edge (buyer buys from seller) | Plan | Type | Avg MGD, days used | Store |
+|---|---|---|---|---|
+| Harnett Regional Water (NC0343045) buys from Dunn (NC0343010) | [Harnett 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-43-045&year=2025) | Regular | 0.0261, 365 | `E` |
+| Dunn (NC0343010) buys from Harnett Regional Water (NC0343045) | [Harnett 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-43-045&year=2025), its sales table | Emergency | 0.0000, 0 | `E` |
+| Oak Island (NC0410020) buys from Brunswick County (NC0410045) | [Oak Island 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025) | Regular | 1.3357, 365 | `P` |
+| Holly Springs (NC0392050) buys from Harnett Regional Water | [Holly Springs 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-92-050&year=2025) | Regular | 3.7763, 365 | `P` |
+| Fuquay-Varina (NC0392055) buys from Harnett Regional Water | [Fuquay-Varina 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-92-055&year=2025) | Regular | 1.9860, 365 | `P` |
+| Angier (NC0343015) buys from Harnett Regional Water | [Angier 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-43-015&year=2025) | Regular | 0.7940, 365 | `P` |
+| Benson (NC0351025) buys from Dunn (NC0343010) | [Benson 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-025&year=2025) | Regular | 0.7800, 365 | `P` |
+
+The five spot checks agree with the store. The Harnett and Dunn pair is the one difference: SDWIS marks both directions `E`, while Harnett's plan lists its purchase from Dunn as a regular one ("Dunn Water System 03-43-010 is the only system that we purchase water from daily"). So the default list never reaches Harnett through Dunn; Harnett appears only where the river reaches its own intake. The store keeps SDWIS as the one source for sales; `test_harnett_dunn_pair_is_emergency_both_ways_in_the_store` pins the encoding. A plan's numbers are 2025 averages; they don't show that a link carried water on any given day. (Spring Lake's 2025 page has no purchase table, so it isn't in this list.)
+
+## Prior research
+
+Short spikes explored Relate and the data before this repo existed, in earlier spike folders (not in this repo): `alibi`, `dirstore`, `firstcall`, `license`, `upstream` and `wasm`. The `firstcall` spike first checked that a river walk from Asheboro reproduces the notice's ten names. No code was copied from any of them; this repo was written fresh from November 12, 2026. The relate-wasm browser spike written for this repo is kept in `spike/` (docs/decisions/wasm.md). The spike's verified totals (spec section 3) were used as test expectations, and the store reproduces them.
+
+The river half of this is not new. [ICWater](https://research.fs.usda.gov/pnw/products/dataandtools/incident-command-tool-protecting-drinking-water-icwater-v-3) (the Incident Command Tool for Protecting Drinking Water, now run by the Defense Threat Reduction Agency for government agencies) traces spills down NHDPlus to every surface drinking-water intake, estimates leading-edge and peak arrival from live gauges, and was used in the 2014 Elk River spill. It does that part better than First Call does. We found no public description of it following purchased-water sales between utilities, which is the part First Call adds.
+
+First Call is close to two ideas on Neo4j's [relate-ideas](https://github.com/jexp/relate-ideas) list: the water half of [Power/Water Grid Twins](https://github.com/jexp/relate-ideas/blob/main/Project/power-water-grid-twins.md), on real permits and real sales, and [Graph Overlay on Leaflet/Mapbox](https://github.com/jexp/relate-ideas/blob/main/Project/graph-overlay-on-leaflet-mapbox.md).
+

@@ -213,17 +213,17 @@ test("Storm mode: a box of major outfalls, the cap stated on screen, a hypotheti
   assert.ok(read("web/index.html").includes('id="storm"'));
 });
 
-// The guided tour: six stops in order, one Next in the caption card, and copy that passes the wording rules.
+// The guided tour: seven stops in order, one Next in the caption card, and copy that passes the wording rules.
 const tourPart = (app) => app.slice(app.indexOf("// ---------------------------------------------------------------- guided tour"), app.indexOf("// Boot: ?start=<id>"));
 const tourLines = (part) => [...part.matchAll(/line: "([^"]+)"/g)].map((m) => m[1]);
 
-test("the tour has six stops, in order, each with the one line the caption shows", () => {
+test("the tour has seven stops, in order, each with the one line the caption shows", () => {
   const part = tourPart(read("web/app.js"));
   const lines = tourLines(part);
-  assert.equal(lines.length, 6, "the tour needs exactly six stop lines");
-  const order = ["one Cypher statement", "The Plan tab", "Oak Island is downstream of this outfall", "Walking upstream from Oak Island", "Raleigh has no path", "Storm mode:"];
+  assert.equal(lines.length, 7, "the tour needs exactly seven stop lines");
+  const order = ["one Cypher statement", "The Plan tab", "Oak Island is downstream of this outfall", "Walking upstream from Oak Island", "Raleigh has no path", "Storm mode:", "Take one sale record away"];
   const at = order.map((k) => lines.findIndex((l) => l.includes(k)));
-  assert.deepEqual(at, [0, 1, 2, 3, 4, 5], "the stops are out of order or missing");
+  assert.deepEqual(at, [0, 1, 2, 3, 4, 5, 6], "the stops are out of order or missing");
   assert.ok(part.includes("[[35.5, -80.3], [36.4, -78.8]]"), "the storm stop is not the upper-basin box");
   assert.ok(part.includes('$("sheet").querySelector(`[data-pwsid="${OAK}"] [data-upstream]`)'), "the upstream stop does not press Oak Island's button");
   assert.ok(part.includes('startStorm([[35.5'), "the storm stop does not call startStorm");

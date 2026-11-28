@@ -71,12 +71,15 @@ def test_committed_figure_is_current(tmp_path):
 
 
 def test_readme_model_block_and_counts_match_the_store():
-    """The README's model block names every label and type in the store, and its count line is the script's."""
+    """The model block (docs/relate.md, moved from the README) names every label and type in the store,
+    its count line is the script's, and the figure leads both copies of "How Relate is used"."""
     nodes, rels = schema_figure.read_store(STORE)
-    readme = (ROOT / "README.md").read_text()
-    section = readme.split("## How Relate is used", 1)[1].split("\n## ", 1)[0]
+    docs = (ROOT / "docs" / "relate.md").read_text()
+    section = docs.split("## How Relate is used", 1)[1].split("\n## ", 1)[0]
     block = section.split("```", 2)[1]
     for name in [*nodes, *rels]:
         assert f":{name}" in block, name
     assert schema_figure.counts_line(nodes, rels) in section
-    assert "](docs/img/schema.svg)" in section.split("- **", 1)[0]  # the figure leads the section
+    assert "](img/schema.svg)" in section.split("- **", 1)[0]
+    readme = (ROOT / "README.md").read_text().split("## How Relate is used", 1)[1].split("\n## ", 1)[0]
+    assert "](docs/img/schema.svg)" in readme.split("- **", 1)[0]

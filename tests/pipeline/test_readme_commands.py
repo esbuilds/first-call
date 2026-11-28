@@ -1,4 +1,4 @@
-"""Every ```sh block in README.md runs here, and where the README shows its output (the ```text block
+"""Every ```sh block in README.md and the docs moved out of it runs here, and where the README shows its output (the ```text block
 right after it) the output must match line for line. A block this test can't run is listed in NOT_RUN
 with the reason. A new block is run unless it's listed, so a README command can't go stale unnoticed:
 wave 3 B's $max_sales broke the headline call-list command and nothing failed.
@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+# README.md and the files its sections moved to on 2026-11-28.
+FILES = ["README.md", "docs/relate.md", "docs/agent.md", "docs/numbers.md", "docs/page.md", "docs/sources.md"]
 
 # The block's first command line starts with this -> why it isn't run here.
 NOT_RUN = {
@@ -19,18 +21,19 @@ NOT_RUN = {
     "STORE=": "fetches the store from GitHub; tools/check_neo4j_tools.py runs this section against a local copy",
     "relate serve --database :memory: --load": "tools/check_neo4j_tools.py runs it with Neo4j Browser",
     "make agent": "needs an API key or a Claude client",
-    "python3.12 -m venv": "the setup steps this test runs inside",
+    "python3 -m venv": "the setup steps this test runs inside a venv already",
     "npm test": "the test suites themselves",
 }
 
 
 def blocks():
-    text = (ROOT / "README.md").read_text()
     out = []
-    for m in re.finditer(r"```sh\n(.*?)```", text, re.S):
-        shown = re.match(r"\s*```text\n(.*?)```", text[m.end():], re.S)
-        first = next(l for l in m.group(1).splitlines() if l.strip() and not l.startswith("#"))
-        out.append((text[:m.start()].count("\n") + 1, first, m.group(1), shown.group(1) if shown else None))
+    for name in FILES:
+        text = (ROOT / name).read_text()
+        for m in re.finditer(r"```sh\n(.*?)```", text, re.S):
+            shown = re.match(r"\s*```text\n(.*?)```", text[m.end():], re.S)
+            first = next(l for l in m.group(1).splitlines() if l.strip() and not l.startswith("#"))
+            out.append((f"{name}:{text[:m.start()].count(chr(10)) + 1}", first, m.group(1), shown.group(1) if shown else None))
     return out
 
 
@@ -38,7 +41,7 @@ def lines(s):
     return [l.strip() for l in s.strip().splitlines()]
 
 
-@pytest.mark.parametrize("line, first, cmd, shown", [pytest.param(*b, id=f"README:{b[0]}") for b in blocks()])
+@pytest.mark.parametrize("line, first, cmd, shown", [pytest.param(*b, id=b[0]) for b in blocks()])
 def test_readme_block(line, first, cmd, shown):
     reason = next((why for key, why in NOT_RUN.items() if first.startswith(key)), None)
     if reason:
@@ -49,10 +52,17 @@ def test_readme_block(line, first, cmd, shown):
     if shown is None:
         assert run.returncode == 0, run.stderr[-2000:]
     else:
-        assert lines(run.stdout) == lines(shown), f"README line {line}: output differs\nstderr: {run.stderr[-1000:]}"
+        assert lines(run.stdout) == lines(shown), f"{line}: output differs\nstderr: {run.stderr[-1000:]}"
 
 
 def test_not_run_entries_still_match_a_block():
     firsts = [b[1] for b in blocks()]
     for key in NOT_RUN:
-        assert any(f.startswith(key) for f in firsts), f"NOT_RUN entry {key!r} matches no README block; remove it"
+        assert any(f.startswith(key) for f in firsts), f"NOT_RUN entry {key!r} matches no block; remove it"
+
+
+def test_readme_is_short_and_holds_no_held_markers():
+    text = (ROOT / "README.md").read_text()
+    assert len(text.split()) < 2000, f"README.md is {len(text.split())} words; move a section to docs/"
+    for marker in ("HELD", "LANE-B", "PLACEHOLDER"):
+        assert marker not in text, marker

@@ -212,6 +212,7 @@ export function createMap(el, { nc, rivers, intakes }) {
   const result = L.layerGroup().addTo(map); // everything one start draws
   const lit = L.layerGroup().addTo(result);
   const pipes = L.layerGroup().addTo(result);
+  const pipeOf = new Map(); // buyer pwsid -> [line, dot], so a struck sale record can grey its systems
   let circle = null; // the radius beat's circle, faded once the river beat starts
   const ARROW_M = 40000; // ponytail: fixed spacing, a few arrows on a 300 km path; scale it by zoom if they crowd a close view
   let run = 0; // metres of lit river since the last arrowhead
@@ -236,6 +237,7 @@ export function createMap(el, { nc, rivers, intakes }) {
       result.clearLayers();
       result.addLayer(lit.clearLayers());
       result.addLayer(pipes.clearLayers());
+      pipeOf.clear();
       top.clearLayers();
       resetIntakes();
     },
@@ -377,10 +379,23 @@ export function createMap(el, { nc, rivers, intakes }) {
       }
     },
     /** lines are plain text (buyer name, "buys from" seller), escaped and shown one per line. */
-    pipe(from, to, lines) {
-      L.polyline([from, to], { renderer, interactive: false, color: c.water, weight: 1.2, opacity: 0.6, dashArray: "5 4" }).addTo(pipes);
-      L.circleMarker(to, { renderer, radius: 4, weight: 1.5, color: c.water, fillColor: "#fff", fillOpacity: 1 })
+    pipe(from, to, lines, pwsid) {
+      const line = L.polyline([from, to], { renderer, interactive: false, color: c.water, weight: 1.2, opacity: 0.6, dashArray: "5 4" }).addTo(pipes);
+      const dot = L.circleMarker(to, { renderer, radius: 4, weight: 1.5, color: c.water, fillColor: "#fff", fillOpacity: 1 })
         .bindTooltip(lines.map(esc).join("<br>")).addTo(pipes);
+      if (pwsid) pipeOf.set(pwsid, [line, dot]);
+    },
+    /** A struck sale record: the pipes and dots of these buyers go grey, and link's pipe (the struck sale
+     *  itself, when its buyer stays on the list); an empty set brings every pipe back. */
+    greyPipes(pwsids, link = null) {
+      let n = 0;
+      for (const [id, [line, dot]] of pipeOf) {
+        const off = pwsids.has(id), cut = off || id === link;
+        line.setStyle({ color: cut ? c.muted : c.water, opacity: cut ? 0.35 : 0.6 });
+        dot.setStyle({ color: off ? c.muted : c.water, opacity: off ? 0.5 : 1 });
+        n += off;
+      }
+      return n;
     },
     /** Fit the map to points, keeping them out from under the caption card (bottom left, over the map).
      *  The card is cleared either by reserving a strip under it or a column beside it, whichever zooms in more. */
@@ -412,4 +427,30 @@ export function createMap(el, { nc, rivers, intakes }) {
       return intakeMarks.get(id)?.getLatLng() ?? null;
     },
   };
+}
+
+// ---------------------------------------------------------------- trace it back (wave 5 T)
+/** Over the upstream view: the reaches still in play (lines of [lon, lat]) and their outfalls, and each river
+ *  sample {lat, lon, state: "found" | "clear" | "ask", label}. dots: {lat, lon, label}. Labels are plain text
+ *  (escaped here). Calling it again replaces all of it; null clears it. */
+const traceLayers = new WeakMap();
+export function showTrace(m, t) {
+  let layer = traceLayers.get(m);
+  if (!layer) {
+    layer = L.layerGroup();
+    traceLayers.set(m, layer);
+    // ponytail: wraps clear() so the next start drops the trace with everything else, without a hook in it
+    const clear = m.clear;
+    m.clear = (...a) => { layer.clearLayers(); layer.remove(); return clear(...a); };
+  }
+  layer.clearLayers();
+  if (!t) return layer.remove();
+  const ink = css("--ink"), sewer = css("--sewer");
+  for (const line of t.lines) L.polyline(line.map(ll), { interactive: false, color: sewer, weight: 5, opacity: 0.85, lineCap: "round" }).addTo(layer);
+  for (const d of t.dots) L.circleMarker([d.lat, d.lon], { radius: 4, weight: 1.5, color: "#fff", fillColor: sewer, fillOpacity: 1 }).bindTooltip(esc(d.label)).addTo(layer);
+  for (const s of t.samples) {
+    L.circleMarker([s.lat, s.lon], { radius: s.state === "ask" ? 8 : 6, weight: s.state === "ask" ? 3 : 2, color: ink,
+      fillColor: s.state === "found" ? ink : "#fff", fillOpacity: 1 }).bindTooltip(esc(s.label)).addTo(layer);
+  }
+  layer.addTo(m.leaflet);
 }

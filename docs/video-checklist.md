@@ -2,6 +2,12 @@
 
 For Eric, recording day. Target 1:50. Every number said aloud must match the shipped store that day, so do the re-run list at the bottom first.
 
+## Opener: airplane mode, on a phone (about 8 seconds, filmed by Eric)
+
+One hand, one phone, the Pages URL. Before filming: open `https://esbuilds.github.io/first-call/` on the phone with the network on and let the Asheboro story finish once (that load is what `web/sw.js` keeps). Then, on camera: a thumb switches airplane mode on, force-quits the browser, reopens it, and the page comes back; tap Greensboro and the list redraws to 78 systems and 1,330,651 people, with "Network off. Still answering: the graph and Relate are in this tab." under the headline.
+
+Voice: "Airplane mode. The database is in this tab, so it keeps answering." Say why, or it reads as a stunt. Don't pick "today's flow" under "Hours at" here: that one needs the network and says so. Numbers: Greensboro 78 / 1,330,651, `tools/check_offline.py` (the same check runs offline). If the opener is used, the 1:15 Wi-Fi beat below can be cut to save time.
+
 ## Beats, with each spoken number bound to where it comes from
 
 | Time | Screen | Voice | Numbers, and what backs them |

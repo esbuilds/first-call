@@ -9,7 +9,9 @@
   and their own server swapped for this one;
 - the deep links (/first-call/, ?tour=1, ?start=<outfall>, ?start=pin:, ?start=box:) at 1440 and 390 px:
   each finishes its story with no console error, page error or failed request;
-- relate_bg.wasm comes back as application/wasm, as on Pages.
+- relate_bg.wasm comes back as application/wasm, as on Pages;
+- tools/check_offline.py unchanged under /first-call/ (web/sw.js answers an offline reload), then a redeploy:
+  with the worker active, index.html changes on the server and the next online load shows the new one.
 The server matches names case-sensitively, as Pages does (macOS does not), and logs every request:
 any request outside /first-call/ or any 4xx or 5xx fails the run. Needs Playwright for Python, like the checks.
 """
@@ -34,6 +36,7 @@ REPO = "first-call"
 sys.path.insert(0, HERE)
 
 import check_layout  # noqa: E402
+import check_offline  # noqa: E402
 import check_tour  # noqa: E402
 from playwright.sync_api import Page, sync_playwright  # noqa: E402
 
@@ -55,6 +58,12 @@ def handler(root):
     class H(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *a, **k):
             super().__init__(*a, directory=root, **k)
+
+        def handle(self):
+            try:
+                super().handle()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # a page closed mid-download (its worker still precaching): not a failed request
 
         def send_head(self):
             # Pages is case-sensitive; macOS is not. Refuse a path whose spelling differs from the disk's.
@@ -148,6 +157,35 @@ def deep_links(root, port):
     return fails
 
 
+def redeploy(root, port):
+    """The worker must never serve a stale page: after a redeploy, an online visitor's next load is the new index.html."""
+    page_file = os.path.join(root, REPO, "index.html")
+    old = open(page_file, encoding="utf-8").read()
+    server = Server(root, port)
+    try:
+        with sync_playwright() as p:
+            browser = check_layout.launch(p)
+            page = browser.new_context().new_page()
+            page.goto(f"http://127.0.0.1:{port}/{REPO}/")
+            page.wait_for_function("document.body.dataset.stage === 'done'", timeout=90000)
+            check_offline.worker_ready(page)
+            page.reload()  # now the worker answers this tab
+            page.wait_for_function("document.body.dataset.stage === 'done'", timeout=90000)
+            served = page.evaluate("!!navigator.serviceWorker.controller")
+            with open(page_file, "w", encoding="utf-8") as f:
+                f.write(old.replace("<title>First Call</title>", "<title>First Call, redeployed</title>", 1))
+            page.reload()
+            page.wait_for_function("document.body.dataset.stage === 'done'", timeout=90000)
+            ok = served and page.title() == "First Call, redeployed"
+            print(("ok    " if ok else "FAIL  ") + f"redeploy: worker in control {served}, next online load shows {page.title()!r}")
+            browser.close()
+    finally:
+        server.terminate()
+        with open(page_file, "w", encoding="utf-8") as f:
+            f.write(old)
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ref", default="main", help="the commit Pages would deploy (default main)")
@@ -171,7 +209,11 @@ def main():
     results["layout"] = run_check(check_layout, ["--port", str(args.port)], root)
     print("\n== check_tour under the subpath")
     results["tour"] = run_check(check_tour, ["--port", str(args.port), "--shots", args.shots], root)
+    print("\n== check_offline under the subpath")
+    results["offline"] = run_check(check_offline, ["--port", str(args.port)], root)
     Page.goto = orig_goto
+    print("\n== redeploy with the worker active")
+    results["redeploy"] = redeploy(root, args.port)
     print("\n== deep links, console, wasm")
     results["deep links"] = len(deep_links(root, args.port))
 

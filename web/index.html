@@ -6,6 +6,18 @@
 <title>First Call</title>
 <meta name="description" content="Who to phone when something goes into the river: every water system below a discharge, in arrival order, including the systems that buy their water.">
 <link rel="icon" href="data:,">
+<!-- The link card (tools/link_card.py draws it; tests/pipeline/test_link_card.py holds it and its alt to #saved-answer). -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://esbuilds.github.io/first-call/">
+<meta property="og:title" content="First Call">
+<meta property="og:description" content="Who to phone when something goes into the river: every water system below a discharge, in arrival order, including the systems that buy their water.">
+<meta property="og:image" content="https://esbuilds.github.io/first-call/link-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The notice named 10. The graph finds 77.">
+<meta name="twitter:card" content="summary_large_image">
+<!-- web/sw.js keeps the page, graph and relate-wasm, so a reload with the network off still answers. -->
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js"));</script>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="preload" href="vendor/fonts/archivo-latin-wdth-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/jetbrains-mono-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
@@ -120,6 +132,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(560px, 40vw, 7
 .split span { min-width: 2px; }
 .split .river { background: var(--sewer); }
 .split .sales { background: var(--water); }
+.split .gone { background: var(--line); }
+.counter .was { font-size: 20px; color: var(--muted); }
+.caption .tour .stagecut { padding: 5px 12px; font-size: 12px; }
+.counter .was .num { color: inherit; }
 .splitkey { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0 0; font-size: 13px; }
 .left { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; }
 #map { background: var(--outside); min-height: 320px; }
@@ -144,7 +160,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(560px, 40vw, 7
 .caphead { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 10px; }
 .caphead .btn { padding: 4px 9px; font-size: 12px; }
 /* Guided tour: its line and Next sit under the card's text; while it speaks, the beat's own line steps aside. */
-#caption[data-tour] > p.line:not(.tour-line) { display: none; }
+#caption[data-tour] > p.line:not(.tour-line):not(.cutline) { display: none; } /* a strike's line stays: Johnston Co-West's own intake sits in it */
 .caption .tour { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .caption .tour-count { margin: 0; font: 600 12px/1 var(--cond); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .caption .tour-line { flex: 1 1 240px; margin: 0; }
@@ -217,6 +233,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(560px, 40vw, 7
 /* A row's path: the steps from the outfall to this system, and the statement that proves it. */
 .trail { margin: 8px 0 0; padding: 8px 10px 8px 28px; background: var(--water-wash); border-radius: 4px; font-size: 13px; line-height: 1.4; }
 .trail li + li { margin-top: 3px; }
+.rests { margin: 6px 0 0; font-size: 13px; line-height: 1.4; }
+.trail .strike { margin-left: 6px; font-size: 12px; }
+#sheet li.struck > .buyer { opacity: .38; }
+.strike-line { margin: 2px 0 0; font: 13px/1.4 var(--body); }
 .who .bt[data-whatif] { margin-left: 10px; }
 /* The what-if belongs to an opened row: collapsed rows stay one line, so more of the list fits. */
 .sys:not(:has(> .trail, > .whatif)) > .rowline .bt[data-whatif] { display: none; }
@@ -382,6 +402,7 @@ button.chip:hover { background: var(--water-wash); }
    Set after each font shorthand, which resets it. */
 .cypher pre, .cypher button, .cypher summary { font-variant-ligatures: none; }
 .qbody .params { color: #9fb2bb; margin-bottom: 8px; white-space: pre-wrap; word-break: break-all; }
+.qwalk { margin: 0 0 8px; font-size: 13px; line-height: 1.4; }
 .qbody .kw { color: #8fc7ff; }
 /* Plan: the engine's PROFILE tree, one operator per line, indented by depth (--d). */
 .qview { display: flex; gap: 0; padding: 0 16px 8px; }
@@ -439,6 +460,7 @@ button.chip:hover { background: var(--water-wash); }
   /* Stops 3 and 4 scroll the list into view, far below the caption, so while the tour runs its strip stays on screen. */
   #caption[data-tour] .tour { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; margin: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.12); }
   body:has(#caption[data-tour]) { padding-bottom: 140px; }
+  #caption[data-tour] { position: relative; z-index: 1100; } /* its fixed strip stacks inside it: above the legend (500) */
 }
 /* Phones: the six fixed columns need about 408px, so the contact moves to a line of its own
    under the name (rows, buyers and the header alike) and nothing scrolls sideways. */
@@ -449,6 +471,7 @@ button.chip:hover { background: var(--water-wash); }
   .buyer > :nth-child(3) { grid-column: 1 / -1; text-align: left; }
   .who, .buyer .bname { overflow-wrap: anywhere; }
   .who .bt[data-whatif] { display: block; margin-left: 0; text-align: left; }
+  .strike-line .wide { display: none; } /* the card under it carries the rest of the strike */
 }
 @media (prefers-reduced-motion: reduce) {
   .sys.arrive, .buyer.arrive, .cypher.flash { animation: none; }
@@ -460,7 +483,7 @@ button.chip:hover { background: var(--water-wash); }
   html, body { height: auto; }
   body { display: block; background: #fff; color: #000; font: 8pt/1.25 var(--body); }
   header.bar, .answer, .left, .status, .ask, .check, .notes, .caption, .bt, #expandall, .subrow p, .sheethead > .subrow p,
-  .incident details, .incident .lede, .incident .meta, .loading, .why, .trail, .whatif, .upstream, .sweep, .cypher, #sheetsub, .flowpick select, .flowpick label, .drill, .drillctl { display: none !important; }
+  .incident details, .incident .lede, .incident .meta, .loading, .why, .trail, .rests, .whatif, .upstream, .sweep, .cypher, #sheetsub, .flowpick select, .flowpick label, .drill, .drillctl { display: none !important; }
   main { display: block; }
   .right { display: block; overflow: visible; border: 0; }
   .incident { background: #fff; border: 0; padding: 0 0 4pt; }
@@ -541,6 +564,15 @@ body { background: var(--paper); min-height: 100dvh; }
 .picker ul { border: 1px solid var(--ink); border-radius: 0; box-shadow: none; background: var(--paper); }
 .picker li small { font-family: var(--body); font-variant-numeric: tabular-nums; }
 .toggle input { accent-color: var(--ink); }
+/* The emergency toggle's note (wave 4 S): one click in at every width, so the header row and the 360 px fold stay as they were. */
+.enote { flex-basis: 100%; }
+.enote > summary { cursor: pointer; list-style: none; font-size: 13px; color: var(--water); }
+.enote > summary::-webkit-details-marker { display: none; }
+.enote p { margin: 6px 0 0; font-size: 13px; line-height: 1.4; max-width: 34em; }
+@media (min-width: 561px) {
+  .enote { flex-basis: auto; position: relative; }
+  .enote p { position: absolute; z-index: 1100; right: 0; top: 100%; width: 320px; padding: 8px 10px; background: var(--paper); border: 1px solid var(--ink); }
+}
 
 /* Search, pin and storm sit in a <details>: folded on phones behind one line; on wider screens, where the browser
    can style its content, it opens flat into the row and its summary goes. Elsewhere it stays a plain disclosure. */
@@ -640,7 +672,7 @@ body { background: var(--paper); min-height: 100dvh; }
 .beats li[data-on="true"] { font-style: normal; font-weight: 600; text-decoration: underline 2px; text-underline-offset: 5px; }
 .beats li[data-on="true"]::before { display: none; }
 .beats li + li[data-on="true"]::before { display: inline-block; content: "\2192"; font-weight: 400; margin: 0 9px; color: var(--muted); width: auto; height: auto; background: none; }
-.caphead .btn, .caption .tour .tour-next { font-size: 12.5px; padding: 5px 11px; }
+.caphead .btn, .caption .tour .tour-next, .caption .tour .stagecut { font-size: 12.5px; padding: 5px 11px; }
 .caption .tour { border-top: 1px solid var(--ink); }
 .caption .tour-count { font: italic 400 14px/1 var(--serif); letter-spacing: 0; text-transform: none; }
 
@@ -707,6 +739,13 @@ body { background: var(--paper); min-height: 100dvh; }
 #sheet > .sys:first-child > .rowline > .phone::after { content: "First call"; display: block; margin-top: 4px;
   font: 650 10px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sewer); }
 .listnote { margin: 0; padding: 0 20px 12px; font: italic 13px/1.4 var(--serif); color: var(--muted); }
+.strikeall { padding: 0 20px 12px; }
+.strikeall .ticks { display: flex; align-items: flex-end; gap: 1px; min-height: 0; margin-top: 8px; }
+.strikeall .ticks:empty { display: none; }
+.strikeall .tick { flex: 1 1 0; min-width: 2px; max-width: 10px; padding: 0; border: 0; background: var(--water); cursor: pointer; }
+.strikeall .tick.none { background: var(--line); }
+.strikeall .tick:hover, .strikeall .tick:focus-visible { background: var(--ink); }
+.strikeall .small { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
 .buyer .num { font-size: 12.5px; }
 .bt { font: 600 12.5px/1.2 var(--body); letter-spacing: 0; text-transform: none; }
 .ktag { font: italic 400 12px/1.3 var(--serif); letter-spacing: 0; text-transform: none; }
@@ -756,6 +795,7 @@ body { background: var(--paper); min-height: 100dvh; }
   .left:has(> .cypher[open]) .legend ul { gap: 3px; }
   .answer-head { grid-area: 1 / 1; }
   .answer-status { grid-area: 2 / 1; }
+  .strike-line { grid-area: 3 / 1 / 4 / 4; }
   .sales-mode { grid-area: 1 / 2 / 3 / 3; max-width: 330px; padding-left: 32px; margin-left: -16px; border-left: 1px solid var(--line); }
   .proof { grid-area: 1 / 3 / 3 / 4; min-width: 0; padding-left: 32px; margin-left: -16px; border-left: 1px solid var(--line); }
   main { grid-template-columns: minmax(0, 1fr) var(--panelw); }
@@ -800,6 +840,7 @@ body { background: var(--paper); min-height: 100dvh; }
   .buyer > :nth-child(1) { grid-area: 2 / 1; }
   .buyer > :nth-child(2) { grid-area: 2 / 2; }
   .listnote { padding: 0 16px 12px; }
+  .strikeall { padding: 0 16px 12px; }
   .answer { padding: 10px 16px 12px; }
   .answer > * + * { margin-top: 6px; }
   .more-starts { flex-basis: 100%; }
@@ -836,6 +877,29 @@ body { background: var(--paper); min-height: 100dvh; }
   .counter::before { content: ""; order: 2; flex-basis: 100%; }
   .counter .big { font-size: 30px; }
 }
+/* trace it back (wave 5 T): the "Narrow it down" cards in the upstream panel */
+.upstream .trace { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.upstream .trace h4 { margin: 0 0 4px; font-size: 13px; }
+.upstream .tcards { list-style: none; padding: 0; max-height: none; overflow: visible; font-size: 13px; }
+.upstream .tcard { margin: 6px 0 0; padding: 6px 8px; background: #fff; border-radius: 4px; }
+.upstream .tcard.end { border-left: 3px solid var(--sewer); }
+.upstream .tproof { overflow-wrap: anywhere; }
+.upstream .tctl .bt + .bt { margin-left: 16px; }
+.upstream .tproof code { font-size: 11px; }
+/* Check every number (wave 5 N): opened from the link in "Relate ran this"; a full-width row under the strip. */
+.claims { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); font: 13px/1.4 var(--body); }
+.claims summary { font: 600 13px/1.3 var(--body); cursor: pointer; }
+.claims p { margin: 4px 0; color: var(--muted); }
+.claims ol { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.claims li b { display: inline-block; min-width: 4.6em; font-weight: 650; }
+.claims li.bad b, .claims li.bad { color: #a3221a; }
+.claims li.cli b { color: var(--muted); }
+.claims .ms { font: 11.5px var(--mono); color: var(--muted); }
+.claims .ran { display: block; padding-left: 4.6em; font: 11.5px/1.4 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+@media screen and (min-width: 981px) { .claims { grid-area: 4 / 1 / 5 / 4; } }
+/* Under 380 px the link reads "Check numbers", so it stays on the Rerun line and the first call stays in the first screen. */
+.claims-s { display: none; }
+@media (max-width: 379px) { .claims-every { display: none; } .claims-s { display: inline; } }
 </style>
 <!-- web/data/places.json, inlined so a load stays at 29 requests; tests/web/inline.test.mjs checks the copy matches. -->
 <script type="application/json" id="places">{"source":"US Census Bureau, 2025 Gazetteer Files, places, North Carolina (2025_gaz_place_37.txt): each place's internal point, INTPTLAT and INTPTLONG","url":"https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_gaz_place_37.txt","fetched":"2026-11-26","order":"The map sets these names first, then the river names, then the optional ones, and leaves off any that has no clear spot.","places":[{"name":"Asheboro","geoid":"3702080","lat":35.702596,"lon":-79.80412},{"name":"Sanford","geoid":"3759280","lat":35.493776,"lon":-79.176464},{"name":"Fayetteville","geoid":"3722920","lat":35.082766,"lon":-78.973515},{"name":"Wilmington","geoid":"3774440","lat":34.209225,"lon":-77.885767},{"name":"Raleigh","geoid":"3755000","lat":35.831868,"lon":-78.641042},{"name":"Greensboro","geoid":"3728000","lat":36.09485,"lon":-79.823624},{"name":"Lillington","geoid":"3738220","lat":35.41308,"lon":-78.811703,"optional":true},{"name":"Dunn","geoid":"3718320","lat":35.311635,"lon":-78.612962,"optional":true}]}</script>
@@ -862,12 +926,14 @@ body { background: var(--paper); min-height: 100dvh; }
       <button class="btn" id="pin" aria-pressed="false">Drop a pin</button>
       <button class="btn" id="storm" aria-pressed="false" title="Drag a box on the map, or Shift-drag at any time: every major outfall inside becomes a starting point">Storm: draw a box</button>
       <label class="toggle"><input type="checkbox" id="emergency"> Include emergency connections</label>
+      <details class="enote"><summary>Are emergency links in use?</summary><p>Emergency links are real and in use: SDWIS lists Durham as buying from Cary only in emergencies, and Durham has bought from Cary since June 2026. "So far, Durham has received invoices for 852 million gallons from Cary." (<a id="wral" target="_blank" rel="noopener">WRAL, November 18, 2026</a>)</p></details>
     </details>
   </div>
 </header>
 <section class="answer" id="answer" aria-label="The answer" hidden>
   <p class="answer-head" id="answer-head"></p>
   <p class="answer-status" id="answer-status" role="status"></p>
+  <p class="strike-line" id="strike-line" role="status" hidden></p>
   <fieldset class="sales-mode" id="sales-mode" disabled>
     <legend class="sr">Which systems to list</legend>
     <label><input type="radio" name="sales" value="0"> River only</label>
@@ -876,8 +942,15 @@ body { background: var(--paper); min-height: 100dvh; }
   </fieldset>
   <div class="proof" id="proof" hidden>
     <p><b>Relate ran this</b> in this tab: <code class="proof-pattern" id="proof-pattern"></code></p>
-    <p><span id="proof-run"></span> <button type="button" class="bt" id="proof-rerun">Rerun</button> · <button type="button" class="bt" data-q="river">Full Cypher and PROFILE</button></p>
+    <p><span id="proof-run"></span> <button type="button" class="bt" id="proof-rerun">Rerun</button> · <button type="button" class="bt" data-q="river">Full Cypher and PROFILE</button> · <button type="button" class="bt" id="claims-open" aria-controls="claims" aria-label="Check every number">Check <span class="claims-every">every </span>number<span class="claims-s">s</span></button></p>
+    <p id="proof-rests" hidden></p>
   </div>
+  <details class="claims" id="claims" hidden>
+    <summary>Check every number</summary>
+    <p>Reruns the README's headline numbers in this tab, each against the value read from the store when the page was built. The last check walks the graph in plain JavaScript, with no Relate. Works offline.</p>
+    <p><button type="button" class="btn" id="claims-run">Run the checks</button> <span id="claims-sum" role="status"></span></p>
+    <ol id="claims-lines"></ol>
+  </details>
 </section>
 <script type="application/json" id="saved-answer">
 {"built": "2026-11-26", "graph_sha256": "8d1bdb93ee16369b1aa90bc83c5e74faf395ae402cfc2154c83a6585486eaf49", "start_id": "NC0026123001", "systems": 77, "people": 1322885, "rows": [
@@ -970,7 +1043,7 @@ body { background: var(--paper); min-height: 100dvh; }
       <summary><span id="qtitle">Cypher</span><span class="ms" id="qms"></span></summary>
       <div class="qtabs" id="qtabs"></div>
       <div class="qview" role="group" aria-label="Show the statement or its plan"><button type="button" data-view="cypher" aria-pressed="true">Cypher</button><button type="button" data-view="plan" aria-pressed="false">Plan</button><button type="button" data-view="edit" aria-pressed="false">Edit</button></div>
-      <div class="qbody"><pre class="params" id="qparams"></pre><pre id="qtext"></pre><div class="qplan" id="qplan" hidden></div>
+      <div class="qbody"><p class="qwalk" id="qwalk" hidden></p><pre class="params" id="qparams"></pre><pre id="qtext"></pre><div class="qplan" id="qplan" hidden></div>
         <div class="qedit" id="qedit" hidden>
           <p class="qnote">Edits run read-only in this tab and change nothing.</p>
           <label class="qlab" for="qedit-text">Statement</label>
@@ -1047,9 +1120,13 @@ body { background: var(--paper); min-height: 100dvh; }
       </div>
     </details>
     <ol class="sheet" id="sheet"></ol>
+    <p class="listnote" id="rests-line" hidden></p>
+    <div class="strikeall" id="strikeall" hidden></div>
     <p class="listnote">Listed contacts, not emergency lines.</p>
     <div class="notes" id="notes"></div>
     <p class="foot" id="foot"></p>
+    <p class="foot"><a href="judges.html">For judges: each criterion, its number and the command that checks it</a></p>
+    <p class="foot"><a href="watch.html">Reported upstream: DEQ's overflow reports above a water system's sources</a></p>
   </aside>
 </main>
 <script src="vendor/leaflet/leaflet.js"></script>

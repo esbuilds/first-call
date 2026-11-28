@@ -2,6 +2,25 @@
 // Distances use a local flat-earth projection at the pin's latitude, which is accurate to well
 // under 1% over the 2 km search radius.
 export const NO_STREAM = "No stream within 2 km of this point";
+// A ?start=pin: link whose numbers do not parse (parseStart gives NaN). A real point with no stream gets NO_STREAM.
+export const BAD_PIN = "This pin link has no readable latitude and longitude";
+
+// Near the basin divide: web/data/divide.json (tools/divide_cells.py) marks the grid cells where a mapped stream that is
+// not in the store's river network is closer than any reach that is. Fetched the first time a hand pin is shown, never on a cold load.
+// It catches NC DEQ report 202601763 (Durham, indexed to Ellerbe Creek, Neuse) but not 202601702 (Kernersville,
+// indexed to the Yadkin): there Reedy Fork really is the nearest mapped reach, 118 m away.
+let divideP = null;
+export const loadDivide = () =>
+  (divideP ??= fetch(new URL("./data/divide.json", import.meta.url)).then((r) => r.json()).catch(() => (divideP = null)));
+export function outsideCloser(lat, lon, divide) {
+  const i = Math.floor(lon / divide.cell), row = divide.rows[Math.floor(lat / divide.cell)] ?? [];
+  for (let k = 0; k < row.length; k += 2) if (i >= row[k] && i < row[k] + row[k + 1]) return true;
+  return false;
+}
+// "Not in this river network" is all a marked cell knows: no basin code is on hand, so a Cape Fear creek the store
+// leaves out would count too.
+export const divideWarning = (name) =>
+  `A closer stream is not in this river network (it may drain to another basin). This list follows ${name ?? "the unnamed stream it took"}.`;
 
 // ?start=pin:<lat>,<lon>, up to 5 decimals. The page writes the clicked point rounded to 5 decimals,
 // so a copied address snaps to the same reach the drop did.
@@ -71,11 +90,14 @@ function distKm(lat, lon, p) {
 }
 
 /**
- * The reach nearest to (lat, lon): {segId, comid, index} where index is the reach's position in
- * the segment's comids, or {error: NO_STREAM} when nothing lies within maxKm. Never throws.
+ * The reach nearest to (lat, lon): {segId, comid, index, m} where index is the reach's position in
+ * the segment's comids and m the metres from the point to it, or {error: NO_STREAM} when nothing lies
+ * within maxKm. Never throws. Nearest only: a point near a basin divide can take the other side's
+ * stream, so the page names the stream and its distance.
  */
 export function snapPin(lat, lon, segIndex, maxKm = 2) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) >= 90) return { error: NO_STREAM };
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { error: BAD_PIN };
+  if (Math.abs(lat) >= 90) return { error: NO_STREAM };
   const dLat = maxKm / KM_PER_DEG;
   const dLon = maxKm / (KM_PER_DEG * Math.cos((lat * Math.PI) / 180));
   let best = null, bestKm = Infinity;
@@ -88,5 +110,5 @@ export function snapPin(lat, lon, segIndex, maxKm = 2) {
     }
   }
   if (!best || bestKm > maxKm) return { error: NO_STREAM };
-  return { segId: best.segId, comid: best.comid, index: best.index };
+  return { segId: best.segId, comid: best.comid, index: best.index, m: Math.round(bestKm * 1000) };
 }
