@@ -9,6 +9,7 @@ const FILES = [
   "./", "app.js", "calllist.js", "claims.js", "db.js", "drill.js", "esc.js", "map.js", "nwps.js", "snap.js",
   "judges.html", // the judges page (wave 5 D), a page of its own
   "watch.html", "watch.js", "data/reports.json", // the overflow watch (wave 5 D), a page of its own
+  "eval.html", "eval.js", "data/eval.json", "data/eval-open.json", // the eval board (wave 4 V, its open-weights section in wave 5 W), a page of its own
   "agent/panel.js", "agent/replay.js", "agent/tools.js",
   "data/claims.json", "data/divide.json", "data/graph.json", "data/intakes.geojson", "data/nc.geojson", "data/prompt.md", "data/queries.json",
   "data/rivers.geojson", "data/runs/index.json", "data/sweep.json", "data/utilities.json", "data/zones.json",

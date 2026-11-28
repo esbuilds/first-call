@@ -21,6 +21,9 @@ What it checks, on the Asheboro call list (77 systems, every buyer list open):
   and warns that a closer stream is not in this river network.
 - Print (US letter): no cell runs into its neighbour or out of its column, and the sheet is
   two pages.
+- The eval board (eval.html) at 1440 and 390 px: the recorded answers paint within 2 s of navigation,
+  every request goes to this server, the tab grades every run (with the graph on Asheboro names all
+  77 in the dry-run fixture), and nothing scrolls sideways.
 """
 import argparse
 import glob
@@ -264,6 +267,24 @@ def main():
             page.pdf(path=pdf, format="Letter", prefer_css_page_size=True)
             pages = len(re.findall(rb"/Type\s*/Page[^s]", open(pdf, "rb").read()))
             check(pages == 2, f"print: {pages} pages on US letter ({pdf})")
+
+            for width, height in ((1440, 900), (390, 844)):
+                page = browser.new_page(viewport={"width": width, "height": height})
+                requests, failed = [], []
+                page.on("request", lambda r: requests.append(r.url))
+                page.on("requestfailed", lambda r: failed.append(r.url))
+                page.goto(f"http://127.0.0.1:{args.port}/eval.html")
+                page.wait_for_function("document.body.dataset.graded", timeout=30000)
+                painted, graded = page.evaluate("[+document.body.dataset.painted, +document.body.dataset.graded]")
+                arms = page.evaluate("document.querySelectorAll('.arm').length")
+                ungraded = page.evaluate("[...document.querySelectorAll('[data-run]')].filter((e) => e.textContent.endsWith('grading')).length")
+                hosts = sorted({u.split("/")[2] for u in requests})
+                check(painted < 2000 and arms >= 6, f"eval, {width} px: {arms} answer columns painted {painted} ms after navigation (graded at {graded} ms)")
+                check(hosts == [f"127.0.0.1:{args.port}"] and not failed, f"eval, {width} px: {len(requests)} requests, to {', '.join(hosts)}, {len(failed)} failed")
+                check(ungraded == 0 and page.locator("#event-asheboro .arm-relate .grade").inner_text().startswith("Named 77 of 77"),
+                      f"eval, {width} px: every run graded in the tab, {ungraded} left")
+                check(page.evaluate("document.documentElement.scrollWidth") <= width, f"eval, {width} px: no sideways scroll")
+                page.close()
             browser.close()
     finally:
         server.terminate()

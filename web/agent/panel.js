@@ -4,10 +4,19 @@
 // recorded tool calls again in this tab and shows the recorded answer, labelled as a recording.
 // Under either kind of answer, chips show the graph's verdict on each system it names (checkClaims):
 // computed when the answer is shown, beside the text, which is never changed.
-import { ask, checkClaims, chipText, claimStart, MODELS } from "./tools.js";
+// After an answer that ran downstream_call_list, the graph's list sits beneath it (rerun in this tab from
+// the call's input) with a count of how many of its systems the answer names by PWSID (listLine).
+import { ask, checkClaims, chipText, claimStart, runTool, MODELS } from "./tools.js";
 import { loadIndex, replayById, stepLine, answerLabel, pageLoader } from "./replay.js";
 
 let promptText = null;
+
+/** How many of a call list's rows text names by PWSID: {named, n, said, line}. said is the set of row PWSIDs named. */
+export function listLine(text, rows) {
+  const inText = new Set((String(text).match(/\bNC\d{7}\b/gi) ?? []).map((p) => p.toUpperCase()));
+  const said = new Set(rows.map((r) => r.pwsid).filter((p) => inText.has(p)));
+  return { named: said.size, n: rows.length, said, line: `The model named ${said.size} of these ${rows.length}. The list is the graph's.` };
+}
 
 async function loadPrompt() {
   if (promptText) return promptText;
@@ -85,6 +94,47 @@ export function initPanel({ db, doc = document, askFn = ask, getPrompt = loadPro
     checks.hidden = false;
   }
 
+  // The graph's list under an answer whose calls include downstream_call_list (the last one that ran).
+  let listBox = $("ask-list");
+  function clearList() {
+    if (!listBox) return;
+    listBox.replaceChildren();
+    listBox.hidden = true;
+  }
+  async function drawList(text, calls) {
+    const call = [...calls].reverse().find((c) => (c.tool ?? c.name) === "downstream_call_list" && !c.error);
+    if (!call) return;
+    let res;
+    try {
+      res = await runTool(db, "downstream_call_list", call.input ?? {});
+    } catch {
+      return; // a call that no longer runs shows no list; the answer is untouched either way
+    }
+    if (!res.rows?.length) return;
+    if (!listBox) {
+      if (!out.after) return; // a page without a place for it
+      listBox = doc.createElement("div");
+      listBox.id = "ask-list";
+      out.after(listBox);
+    }
+    const { line, said } = listLine(text, res.rows);
+    const head = doc.createElement("p");
+    head.className = "ask-list-head";
+    head.textContent = line;
+    const more = doc.createElement("details"), sum = doc.createElement("summary"), ol = doc.createElement("ol");
+    more.open = res.rows.length <= 20;
+    sum.textContent = `The graph's call list, ${res.rows.length} systems in the order the water reaches them`;
+    ol.append(...res.rows.map((r) => {
+      const li = doc.createElement("li");
+      li.textContent = `${r.name} (${r.pwsid})`;
+      if (said.has(r.pwsid)) li.className = "named";
+      return li;
+    }));
+    more.append(sum, ol);
+    listBox.replaceChildren(head, more);
+    listBox.hidden = false;
+  }
+
   function renderRuns() {
     const list = $("ask-runs");
     list.hidden = !runs.length;
@@ -104,6 +154,7 @@ export function initPanel({ db, doc = document, askFn = ask, getPrompt = loadPro
     out.textContent = "";
     clearReplay();
     clearChecks();
+    clearList();
     if (!apiKey) {
       msg.textContent = "Paste an Anthropic API key above. It is only needed for this panel.";
       msg.classList.add("error");
@@ -128,6 +179,7 @@ export function initPanel({ db, doc = document, askFn = ask, getPrompt = loadPro
         runs.unshift(res.run);
         renderRuns();
         await drawChecks(res.text, res.toolCalls);
+        await drawList(res.text, res.toolCalls);
       }
     } catch (err) {
       msg.textContent = String(err.message).replace(/\s+/g, " ");
@@ -172,6 +224,7 @@ export function initPanel({ db, doc = document, askFn = ask, getPrompt = loadPro
     out.textContent = "";
     clearReplay();
     clearChecks();
+    clearList();
     msg.textContent = "Running the recorded queries in this tab.";
     try {
       const r = await replayById(db, entry, loader);
@@ -182,6 +235,7 @@ export function initPanel({ db, doc = document, askFn = ask, getPrompt = loadPro
       out.classList.add("replayed");
       out.textContent = r.rec.answer;
       await drawChecks(r.rec.answer, r.rec.steps);
+      await drawList(r.rec.answer, r.rec.steps);
       msg.textContent = "Replayed a recording. No model was called.";
     } catch (err) {
       msg.textContent = String(err.message).replace(/\s+/g, " ");

@@ -77,7 +77,9 @@ More in `docs/`: [numbers](docs/numbers.md), [Relate](docs/relate.md), [the page
 
 Why a graph and not SQL: a recursive SQL query could return these rows as well. The case for the graph is that one statement walks the river and the sales chain together and returns each path. The path is the deliverable: the breadcrumb a duty officer reads out on the phone. More in [Relate in First Call](docs/relate.md).
 
-The agent and the pre-registered eval: [docs/agent.md](docs/agent.md).
+The agent and the pre-registered eval: [docs/agent.md](docs/agent.md). Median recall: 1.00 with the graph, 0.50 to 1.00 without.
+
+An open-weights model run in the tab, with no key: [we tried a model in the tab](docs/agent.md#we-tried-a-model-in-the-tab).
 
 ## Limits
 
