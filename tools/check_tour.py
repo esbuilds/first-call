@@ -187,7 +187,7 @@ def main():
                 page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
                 page.goto(base)
                 page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
-                check(page.locator("#caption [data-tour-next]").text_content() == "Next", f"{tag}: the finished story shows a Next button")
+                check(page.locator("#caption [data-tour-next]").text_content() == "Start the 7-step tour", f"{tag}: the finished story shows the tour's start button")
                 check(page.locator("#caption .tour-count").count() == 0, f"{tag}: no progress before the first press")
 
                 for i, (count, drawer, line) in enumerate(EXPECT, start=1):
@@ -259,10 +259,10 @@ def main():
                 page.wait_for_function("(b => b && !b.disabled)(document.querySelector('#caption [data-tour-next]'))", timeout=90000)
                 page.wait_for_timeout(300)
                 s = page.evaluate(STATE)
-                check(s["button"] == "Start over" or s["button"] == "Next", f"{tag}: button after stop 7 reads {s['button']!r}")
+                check(s["button"] in ("Start over", "Start the 7-step tour"), f"{tag}: button after stop 7 reads {s['button']!r}")
                 check(s["head"] is not None and "ASHEBORO" in s["head"].upper(), f"{tag}: the Start over press brings back the Asheboro list ({s['head']!r})")
                 check(s["stage"] == "done", f"{tag}: back to the finished state")
-                check(page.locator("#caption .tour-count").count() == 0 and s["button"] == "Next", f"{tag}: after Start over the strip reads Next, with no progress")
+                check(page.locator("#caption .tour-count").count() == 0 and s["button"] == "Start the 7-step tour", f"{tag}: after Start over the strip offers the tour again, with no progress")
                 st = page.evaluate("[document.getElementById('answer-head').textContent, location.search]")
                 check(st[0].startswith("77 water systems") and "cut=" not in st[1], f"{tag}: Start over drops the strike ({st!r})")
                 check(not errors, f"{tag}: no console or page errors {errors[:3]}")

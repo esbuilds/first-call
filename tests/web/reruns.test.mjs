@@ -60,5 +60,6 @@ test("recorded statements still can't write: a write, a write inside CALL { }, a
     assert.equal(r.refused, true, cypher);
   }
   assert.equal((await db.editRun("CALL db.index.fulltext.queryNodes('facility_name_ft', 'asheboro') YIELD node RETURN node.name", {}, { recorded: true })).ok, true);
-  assert.equal((await db.editRun("CALL db.index.fulltext.queryNodes('facility_name_ft', 'asheboro') YIELD node RETURN node.name", {})).refused, true, "typed text keeps the keyword scan");
+  // Wave 11: typed text runs the same read-only CALLs (the Edit tab no longer refuses them as writes).
+  assert.equal((await db.editRun("CALL db.index.fulltext.queryNodes('facility_name_ft', 'asheboro') YIELD node RETURN node.name", {})).ok, true, "typed text refuses the read-only full-text CALL");
 });

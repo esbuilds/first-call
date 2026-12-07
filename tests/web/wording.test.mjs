@@ -29,7 +29,8 @@ test("no banned phrase anywhere under web/ (vendor excluded)", () => {
 
 test("the Asheboro card uses DEQ's framing and the contract's contact header", () => {
   const app = readFileSync(join(ROOT, "web/app.js"), "utf8"), html = readFileSync(join(ROOT, "web/index.html"), "utf8");
-  assert.match(app, /DEQ's safe level for the discharge: \$\{deq\("22 ppb monthly average"\)\}/);
+  // Wave 11: "stated level" (DEQ's own figure, linked to its release), not "safe level".
+  assert.match(app, /DEQ's stated level for the discharge: \$\{deq\("22 ppb monthly average"\)\}/);
   assert.match(html, /Public administrative contact \(SDWIS\)/);
   assert.match(html, /Listed contacts, not emergency lines\./);
 });

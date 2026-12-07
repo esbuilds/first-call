@@ -13,6 +13,8 @@
 export const DRILL_ID = "drill";
 export const STATUSES = ["called", "acknowledged"];
 export const FORMAT = "first-call.drill/v1";
+// The scripted sample (web/drill-play.js) carries this label; the page never saves it in the browser.
+export const SAMPLE_LABEL = "Sample handoff (an exercise)";
 // The call-list statements a drill may wrap (the page's three starts).
 const LIST_QUERIES = new Set(["call_list_one", "call_list_one_seg", "call_list_many"]);
 
@@ -81,6 +83,45 @@ WITH members, cur, collect(u.pwsid) AS acked
 RETURN cur.n AS revision, size(members) AS listed, [p IN members WHERE NOT p IN acked] AS open_set`;
 }
 
+/** Each seller that has acknowledged, with how many systems on the list buy water from it and have not. */
+export function sellersStatement(listCypher) {
+  return `CALL {
+${listCypher}
+}
+WITH collect(pwsid) AS members
+${CURRENT}
+MATCH (cur)<-[:FOR_REVISION]-(:Attempt {status: 'acknowledged'})-[:TO]->(s:Utility)<-[l:BUYS_FROM]-(b:Utility)
+WHERE b.pwsid IN members AND (l.availability = 'P' OR $include_emergency) AND NOT (b.pwsid + '>' + s.pwsid) IN $cut
+  AND NOT EXISTS { (cur)<-[:FOR_REVISION]-(:Attempt {status: 'acknowledged'})-[:TO]->(b) }
+RETURN s.pwsid AS pwsid, s.name AS seller, count(DISTINCT b) AS buyers_open
+ORDER BY buyers_open DESC, seller`;
+}
+
+/** The handoff: the list the drill was started on and the list now (each in a CALL subquery), and this revision's
+ * replies. pending keeps the list's own order (river order first), so pending[0] is who is next. */
+export function handoffStatement(startedCypher, nowCypher) {
+  return `CALL {
+${startedCypher}
+}
+WITH collect(pwsid) AS started
+CALL {
+${nowCypher}
+}
+WITH started, collect(pwsid) AS now
+${CURRENT}
+OPTIONAL MATCH (cur)<-[:FOR_REVISION]-(:Attempt {status: 'acknowledged'})-[:TO]->(u:Utility)
+WITH started, now, cur, collect(u.pwsid) AS acked
+RETURN cur.n AS revision, size(now) AS listed, [p IN now WHERE p IN acked] AS retained,
+       [p IN now WHERE NOT p IN acked] AS pending, [p IN started WHERE NOT p IN now] AS removed,
+       [p IN acked WHERE NOT p IN now] AS kept_off_list`;
+}
+
+// With a sale struck on the page, the drill's list is the same start's list without it (storm mode has no cut).
+const CUT_OF = { call_list_one: "call_list_cut", call_list_one_seg: "call_list_cut_seg" };
+const listOf = (info, cut) => (cut?.length && CUT_OF[info.query]
+  ? { name: CUT_OF[info.query], params: { ...info.params, cut, drill: DRILL_ID } }
+  : { name: info.query, params: { ...info.params, drill: DRILL_ID } });
+
 // A drill saved or exported before $max_sales existed ran the full list: three sales deep.
 const withSales = (params) => ({ ...params, max_sales: params.max_sales ?? 3 }); // last, as the page passes it: drills compare params as JSON
 const run = async (db, cypher, params = {}) => db.query(cypher, { drill: DRILL_ID, ...params });
@@ -113,15 +154,38 @@ export async function statuses(db) {
   return new Map((await run(db, Q.drill_statuses)).rows.map((r) => [r.pwsid, new Set(r.statuses)]));
 }
 
-/** {revision, listed, open, openSet, cypher, params, ms}, or null when no drill is open. One statement. */
-export async function openNow(db, info = null) {
+/** {revision, listed, open, openSet, cypher, params, ms}, or null when no drill is open. One statement.
+ * cut: sales struck on the page ("buyer>seller"). The list is recomputed without them; every acknowledgment stays. */
+export async function openNow(db, info = null, { cut = null } = {}) {
   info ??= await drillInfo(db);
   if (!info) return null;
-  const cypher = openStatement(db.queries[info.query]);
-  const params = { ...info.params, drill: DRILL_ID };
+  const { name, params } = listOf(info, cut);
+  const cypher = openStatement(db.queries[name]);
   const r = await db.query(cypher, params);
   const [row] = r.rows;
-  return { revision: row.revision, listed: row.listed, open: row.open_set.length, openSet: row.open_set, cypher, params, ms: r.ms, label: info.label };
+  return { revision: row.revision, listed: row.listed, open: row.open_set.length, openSet: row.open_set, cypher, params, ms: r.ms, label: info.label, query: name };
+}
+
+/** {rows: [{pwsid, seller, buyers_open}], cypher, params, ms}: sellers that have acknowledged, most open buyers first. */
+export async function sellersOpen(db, info = null, { cut = null } = {}) {
+  info ??= await drillInfo(db);
+  if (!info) return null;
+  const { name, params } = listOf(info, cut);
+  const cypher = sellersStatement(db.queries[name]);
+  const r = await db.query(cypher, { include_emergency: false, cut: [], ...params });
+  return { rows: r.rows, cypher, params, ms: r.ms };
+}
+
+/** {revision, listed, retained, pending, removed, kept_off_list, cypher, params, ms}: what changed since the drill
+ * started (the sales struck now) and where the replies stand. One statement. */
+export async function handoff(db, info = null, { cut = null } = {}) {
+  info ??= await drillInfo(db);
+  if (!info) return null;
+  const now = listOf(info, cut);
+  const cypher = handoffStatement(db.queries[info.query], db.queries[now.name]);
+  const params = { cut: [], ...now.params };
+  const r = await db.query(cypher, params);
+  return { ...r.rows[0], cypher, params, ms: r.ms };
 }
 
 export async function endDrill(db) {
@@ -140,6 +204,40 @@ export async function exportDrill(db) {
     revisions: rows.map((r) => ({ n: r.n, at: r.at, supersedes: r.supersedes })),
     attempts: rows.flatMap((r) => r.attempts.filter(Boolean).map((a) => ({ n: r.n, ...a })))
       .sort((a, b) => a.n - b.n || a.pwsid.localeCompare(b.pwsid) || a.status.localeCompare(b.status)),
+  };
+}
+
+// A drill as a link (?drill=): the export, packed so a 77-row drill fits a URL. Per revision: its time, the
+// system IDs run together (a PWSID is always 9 characters) and one digit each for its statuses (1 called,
+// 2 acknowledged, 3 both). An attempt takes its revision's time, the one thing a link drops.
+const b64url = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+const BIT = { called: 1, acknowledged: 2 };
+export function packDrill(x) {
+  const r = x.revisions.map((v) => {
+    const code = new Map();
+    for (const a of x.attempts) if (a.n === v.n) code.set(a.pwsid, (code.get(a.pwsid) ?? 0) | BIT[a.status]);
+    return { at: v.at, i: [...code.keys()].join(""), s: [...code.values()].join("") };
+  });
+  return b64url(JSON.stringify({ v: 2, ...x.drill, r }));
+}
+/** The export a link holds. Throws on a link that is not one; importDrill then checks it like any file. */
+export function unpackDrill(s) {
+  let p;
+  try {
+    p = JSON.parse(unb64url(String(s)));
+  } catch {
+    throw new Error("Not a drill link: it does not decode.");
+  }
+  const ok = (v) => typeof v?.i === "string" && typeof v.s === "string" && v.i.length === 9 * v.s.length && /^[1-3]*$/.test(v.s);
+  if (p?.v !== 2 || !Array.isArray(p.r) || !p.r.every(ok)) throw new Error("Not a drill link.");
+  const { label, query, params, started } = p;
+  return {
+    format: FORMAT,
+    drill: { label, query, params, started },
+    revisions: p.r.map((v, i) => ({ n: i + 1, at: v.at, supersedes: i ? i : null })),
+    attempts: p.r.flatMap((v, i) => [...v.s].flatMap((c, k) => STATUSES.filter((st) => c & BIT[st])
+      .map((status) => ({ n: i + 1, pwsid: v.i.slice(9 * k, 9 * k + 9), status, at: v.at })))),
   };
 }
 

@@ -4,7 +4,7 @@
 import { EDIT_EXAMPLES, EDIT_STOP, EDIT_STOP_MS, openDb } from "./db.js";
 import { callListMany, callListOne, clockAt, findUtility, nearNames, radiusContrast, reachCheck, restsOn, riverSegments, salesOnList, STORM_MAX, strikeAll, sweepAll, toFixedEven, upstreamCount, upstreamOf } from "./calllist.js";
 import { esc } from "./esc.js";
-import { drillInfo, endDrill, exportDrill, importDrill, mark, newRevision, openNow, startDrill, statuses } from "./drill.js";
+import { SAMPLE_LABEL, drillInfo, endDrill, exportDrill, importDrill, mark, newRevision, openNow, startDrill, statuses } from "./drill.js";
 import { BAD_BOX, buildSegIndex, parseStart, pinParam, roundPin, snapPin } from "./snap.js";
 import { createMap } from "./map.js";
 
@@ -229,8 +229,21 @@ document.addEventListener("click", (e) => {
   document.querySelector(".right").dataset.lens = lens;
   for (const b of document.querySelectorAll(".lenses [data-lens]")) b.setAttribute("aria-pressed", b.dataset.lens === lens);
   moveInk();
-  // On a phone the panel opens under the tabs, below the answer: bring the tabs to the top so it is in view.
-  if (matchMedia("(max-width: 560px)").matches) document.querySelector(".lenses").scrollIntoView({ block: "start" });
+  // On a phone the panel opens under the tabs, below the answer: bring the tabs to the top so it is in view. On a wide
+  // screen (wave 11) the tabs sit on the first screen over the list, so a tab's own panel scrolls up to them too.
+  if (matchMedia("(max-width: 560px)").matches || lens !== "list") document.querySelector(".lenses").scrollIntoView({ block: "start" });
+  // Wave 11: the Notice chain tab opens its chain (its toggle draws it), not a closed disclosure on a blank pane.
+  if (lens === "tree") $("tree").querySelector("details").open = true;
+});
+// More (wave 11) shows or hides the four secondary tabs; a deep link to one of them still opens it, since the
+// [data-lens] handler above presses the button whether or not it is shown.
+document.addEventListener("click", (e) => {
+  const m = e.target.closest("[data-more]");
+  if (!m) return;
+  const open = m.getAttribute("aria-expanded") !== "true";
+  m.setAttribute("aria-expanded", String(open));
+  m.closest(".lenses").toggleAttribute("data-more-open", open);
+  moveInk();
 });
 // One underline slides under the open tab (CSS animates its transform).
 function moveInk() {
@@ -416,7 +429,7 @@ function setView(view) {
 // steps under it with actual: null; those lines say so instead of showing counts.
 const opLine = (n, d) => `<div class="op" style="--d: ${d}"><span class="opn">${esc(n.operator)}</span><span class="opd">${esc(n.details ?? "")}</span>`
   + `<span class="opa">${n.actual ? `rows ${int(n.actual.rows)} · db hits ${int(n.actual.db_hits)} · ${n.actual.time_ms.toFixed(2)} ms` : "counted in the operator above"}</span>`
-  + `${n.warnings?.length ? `<span class="opw">${esc(n.warnings.map(warnText).join("; "))}</span>` : ""}</div>`;
+  + (pf?.engineLine(n) ?? "") + `${n.warnings?.length ? `<span class="opw">${esc(n.warnings.map(warnText).join("; "))}</span>` : ""}</div>`;
 // relate-wasm 1.5.0's plan warnings are notification objects ({title, description, ...}); older ones were strings.
 const warnText = (w) => (typeof w === "string" ? w : [w.title, w.description].filter(Boolean).join(": ") || w.code || "warning");
 async function showPlan() {
@@ -428,7 +441,7 @@ async function showPlan() {
     return;
   }
   $("qplan").innerHTML = `<p class="phead">Profiling ${esc(name)} in this tab...</p>`;
-  await frame();
+  await Promise.all([frame(), planFields()]);
   let r;
   try {
     r = await db.query(textOf(name), run.params, { profile: true });
@@ -438,9 +451,14 @@ async function showPlan() {
   }
   if (shownQuery !== name) return; // another statement was shown while this one ran
   const lines = planLines(r.plan);
-  $("qplan").innerHTML = `<p class="phead">PROFILE ${esc(name)} · ${esc(r.plan.schema)} · ${lines.length} operators · ${int(r.rows.length)} rows · ${r.ms.toFixed(1)} ms</p>${lines.join("")}`;
+  $("qplan").innerHTML = `<p class="phead">PROFILE ${esc(name)} · ${esc(r.plan.schema)} · ${lines.length} operators · ${int(r.rows.length)} rows · ${r.ms.toFixed(1)} ms</p>${planHead(r)}${lines.join("")}`;
   window.__firstCall.plan = { name, schema: r.plan.schema, operators: lines.length, root: r.plan.root.operator, rows: r.rows.length };
 }
+// The engine's own split and the legend for its grey lines (plan-fields.js), under each Plan header.
+// It loads on the first Plan press, so the first screen's requests stay as they were (tools/check_layout.py counts them).
+let pf = null;
+const planFields = async () => (pf ??= await import("./plan-fields.js").catch(() => null));
+const planHead = (r) => (pf?.phaseSplit(r.times) ? `<p class="phead">${pf.phaseSplit(r.times)}</p>` : "") + (pf?.LEGEND ?? "");
 // The operator tree as lines, shared by the shown statement's Plan and the Edit view's Plan.
 function planLines(plan) {
   const lines = [];
@@ -493,18 +511,39 @@ function resultTable(r) {
     + `<tbody>${shown.map((row) => `<tr>${cols.map((c) => `<td>${esc(cellText(row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 let editWorker = null, editReady = null, stopEdit = null, editT0 = 0;
+// Wave 12 D2: the worker tries the store saved in this browser, opened read-only by the engine (edit-store.js). A worker ended
+// while busy holds that store's lock for about 2.3 s (kill test 2026-12-07), so for 3 s after a Stop, a timeout or a trap the
+// next worker takes the in-memory copy, as before. One line above the editor says which engine answers.
+let savedAfter = 0;
 function endEditWorker() {
   editWorker?.terminate();
   editWorker = editReady = null;
+  savedAfter = performance.now() + 3000;
+}
+function storeLine(store) {
+  let el = $("qedit-store");
+  if (!el) {
+    el = Object.assign(document.createElement("p"), { id: "qedit-store", className: "qnote" });
+    document.querySelector(".qedit .qnote")?.after(el);
+  }
+  const s = (ms) => (ms / 1000).toFixed(1);
+  el.textContent = !store ? "Opening the Edit engine in this tab..."
+    : store.kind === "saved" ? `Runs on a Relate store saved in this browser (OPFS), opened read-only by the engine: ${store.how === "built" ? `built and saved in ${s(store.ms)} s` : `reopened in ${s(store.ms)} s, no rebuild`}. Relate itself refuses any write.`
+    : `Runs on this tab's in-memory copy${store.why ? ` (${store.why})` : ""}; the page's own checks refuse writes.`;
 }
 function editEngine() {
   if (editReady) return editReady;
   const w = (editWorker = new Worker(new URL("./edit-worker.js", import.meta.url), { type: "module" }));
+  storeLine(null);
   editReady = new Promise((resolve, reject) => {
-    w.onmessage = ({ data }) => (data.ready ? resolve(w) : reject(new Error(data.error)));
+    w.onmessage = ({ data }) => {
+      if (data.ready) storeLine(data.store);
+      data.ready ? resolve(w) : reject(new Error(data.error));
+    };
     w.onerror = (e) => reject(new Error(e.message || "edit-worker.js did not load"));
   });
-  w.postMessage({ open: { wasm: db.wasmModule, graph: db.graph } });
+  const why = performance.now() < savedAfter ? "the saved store is still closing after the last stop" : null;
+  w.postMessage({ open: { wasm: db.wasmModule, graph: db.graph, saved: true, why } });
   return editReady;
 }
 // One edited run in the worker. Resolves with db.editRun's result, or {ok: false, error} when stopped.
@@ -547,7 +586,7 @@ async function runEdit(profile) {
   editT0 = performance.now();
   const call = editCall({ cypher: $("qedit-text").value, params: p.value, profile });
   editBusy(true);
-  const r = await call;
+  const [r] = await Promise.all([call, profile && planFields()]);
   editBusy(false);
   if (!r.ok) {
     out.innerHTML = `<p class="phead err">${esc(r.error)}</p>`;
@@ -558,7 +597,7 @@ async function runEdit(profile) {
     return;
   }
   const lines = planLines(r.plan);
-  out.innerHTML = `<p class="phead">PROFILE edited · ${esc(r.plan.schema)} · ${lines.length} operators · ${r.ms.toFixed(1)} ms</p>${lines.join("")}`;
+  out.innerHTML = `<p class="phead">PROFILE edited · ${esc(r.plan.schema)} · ${lines.length} operators · ${r.ms.toFixed(1)} ms</p>${planHead(r)}<div class="qplan">${lines.join("")}</div>`;
 }
 $("qedit-run").addEventListener("click", () => runEdit(false));
 $("qedit-plan").addEventListener("click", () => runEdit(true));
@@ -568,6 +607,29 @@ document.querySelectorAll("[data-example]").forEach((b) => b.addEventListener("c
   $("qedit-params").value = "";
   runEdit(false);
 }));
+// The plan's own remedy (remedy.js, wave 12 D3): call_list_one and its intake match started from Intake, both profiled in the
+// Edit worker, compared in the engine's own counts. The button sits after the other examples; remedy.js loads on its press.
+const remedyBtn = Object.assign(document.createElement("button"), { type: "button", id: "qedit-remedy", textContent: "The plan's own remedy" });
+document.querySelector(".qedit .qtry")?.append(remedyBtn);
+remedyBtn.addEventListener("click", async () => {
+  if (stopEdit) return;
+  const out = $("qedit-out");
+  const rm = await import("./remedy.js");
+  const text = rm.remedyText(db.queries.call_list_one);
+  if (!text) return void (out.innerHTML = `<p class="phead err">call_list_one no longer has the intake match this example reorders.</p>`);
+  $("qedit-text").value = text;
+  $("qedit-params").value = JSON.stringify(rm.REMEDY_PARAMS, null, 2);
+  out.innerHTML = `<p class="phead">Profiling call_list_one and its remedy in this tab...</p>`;
+  editBusy(true);
+  remedyBtn.disabled = true;
+  editT0 = performance.now();
+  const [first, second] = rm.remedyRuns(db.queries.call_list_one, text);
+  const [orig] = await Promise.all([editCall(first), planFields()]);
+  const rem = orig.ok ? await editCall(second) : orig;
+  editBusy(false);
+  remedyBtn.disabled = false;
+  out.innerHTML = orig.ok && rem.ok ? rm.remedyHtml(orig, rem) + `<div class="qplan">${planLines(rem.plan).join("")}</div>` : `<p class="phead err">${esc(rem.error)}</p>`;
+});
 $("qedit-stop").addEventListener("click", () => stopEdit?.(`Stopped after ${((performance.now() - editT0) / 1000).toFixed(1)} s.`));
 for (const id of ["qedit-text", "qedit-params"]) {
   $(id).addEventListener("keydown", (e) => {
@@ -659,8 +721,13 @@ function showsWhy(r, rank) {
 }
 const peopleCell = (r, q) => (r.people == null ? `<span class="na">not reported</span>` : num(q, int(r.people)));
 // Public administrative contact (SDWIS). Shared numbers repeat across systems; that is expected.
+// Wave 11: the number dials on a phone (tel:, the extension after a pause); the text is SDWIS's as before.
+const telHref = (r) => {
+  const d = String(r.phone).replace(/\D/g, "");
+  return `tel:${d.length === 10 ? `+1${d}` : d}${r.phoneExt ? `,${String(r.phoneExt).replace(/\D/g, "")}` : ""}`;
+};
 const phoneCell = (r) => (r.phone
-  ? `<span class="phone">${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</span>`
+  ? `<a class="phone" href="${telHref(r)}">${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</a>`
   : `<span class="na">no number on file</span>`);
 
 // A river row shows its name and numbers; the intake name moves to the name's tooltip, and the
@@ -799,7 +866,7 @@ function captionPipe(systems, people, deep = 0, n = 0) {
     setCaption("pipe", `${head("pipe")}
       <div class="counter"><span class="big">${counter("river", "systems", int(systems))}</span><span class="unit">systems</span>
       <span class="big">${counter("river", "people", int(people))}</span><span class="unit">people served</span></div>
-      <p class="line" data-count="wave">Then the pipe: buyers, up to three sales deep.</p>`, true);
+      <p class="line" data-count="wave">Then water sales: buyers, up to three sales deep.</p>`, true);
   }
   setCount("systems", int(systems));
   setCount("people", int(people));
@@ -821,7 +888,7 @@ function captionDone() {
   // Asheboro's line is the notice, so its river/pipe split moves behind the "*" with the counting note.
   const line = salesMax() === 0 ? `${isAsheboro() ? "The notice named 10. " : ""}River only: ${num("river", view.river.length)} with an intake below the start. Include water sales to add the systems that buy from them.`
     : isAsheboro() ? `The notice named ${num("river", int(view.river.length))} of these systems. The other ${num("river", int(added))} are reached through water sales.`
-    : `${num("river", view.river.length)} from the river, ${num("river", int(added))} more through the pipe.`;
+    : `${num("river", view.river.length)} from the river, ${num("river", int(added))} more through water sales.`;
   const split = isAsheboro() ? `The river walk finds ${num("river", view.river.length)} systems with intakes below the outfall, and the systems that buy from them add ${num("river", int(added))} more. ` : "";
   setCaption("done", `${playHead()}
     <div class="counter"><span class="big">${num("river", int(cl.systems))}</span><span class="unit">systems</span>
@@ -890,14 +957,16 @@ function renderNotes() {
 }
 
 function renderHead() {
-  const inc = $("incident");
+  const inc = $("incident"), line = $("incline");
+  line.hidden = true; // wave 11: an incident preset names itself above the figures, on the List view too
+  const say = (what, amount, when) => { line.hidden = false; line.innerHTML = `<b>${what}</b> · ${amount} · ${when}`; };
   if (isAsheboro()) {
     inc.hidden = false;
     inc.innerHTML = `<h2>Asheboro WWTP, Hasketts Creek</h2>
-      <p class="lede">${deq("2,010 ppb")} of 1,4-dioxane · DEQ's safe level for the discharge: ${deq("22 ppb monthly average")}</p>
+      <p class="lede">${deq("2,010 ppb")} of 1,4-dioxane · DEQ's stated level for the discharge: ${deq("22 ppb monthly average")}</p>
       <details class="more"><summary>Details</summary>
       <p>On July 10, 2026, the City of Asheboro's wastewater plant measured ${deq("2,010 ppb")} of 1,4-dioxane, a likely carcinogen.
-      DEQ's safe level for the discharge is ${deq("22 ppb as a monthly average")}. In its July 22 release, NC DEQ said it had notified downstream water systems; ${deq("the notice named 10")}.</p>
+      DEQ's stated level for the discharge is ${deq("22 ppb as a monthly average")}. In its July 22 release, NC DEQ said it had notified downstream water systems; ${deq("the notice named 10")}.</p>
       <p class="meta">Permit NC0026123, outfall ${ASHEBORO}. ${deq("NC DEQ release, July 22, 2026")}</p></details>`;
   } else if (view.kind === "storm") {
     const n = view.start.ids.length, majors = outfalls.filter((o) => o.major).length;
@@ -907,6 +976,7 @@ function renderHead() {
       <p class="meta">Major outfalls only, at most ${STORM_MAX} to a box; the basin has ${int(majors)}.</p>`;
   } else if (isGreensboro()) {
     inc.hidden = false;
+    say("Diesel in North Buffalo Creek, Greensboro", "about 205 gallons", "Monday, November 16, 2026");
     inc.innerHTML = `<h2>Diesel in North Buffalo Creek, Greensboro</h2>
       <p class="lede">About 205 gallons · Monday, November 16, 2026</p>
       <details class="more"><summary>Details</summary>
@@ -916,6 +986,7 @@ function renderHead() {
       <p class="meta">Pin on NHDPlus reach ${view.start.comid}. <a href="${GSO_URL}" target="_blank" rel="noopener">WXII, November 17, 2026</a></p></details>`;
   } else if (isCoats()) {
     inc.hidden = false;
+    say("Sewer overflow to Thorntons Creek, Coats", "about 900 gallons, about 500 of them to the creek", "Sunday, November 22, 2026");
     inc.innerHTML = `<h2>Sewer overflow to Thorntons Creek, Coats</h2>
       <p class="lede">About 900 gallons, about 500 of them to the creek · Sunday, November 22, 2026</p>
       <p class="meta">Reported overflow (DEQ incident 202601886). Modeled route from the nearest reach.</p>
@@ -960,6 +1031,9 @@ function renderHead() {
 // "Hours at": mean annual flow (the store's hours), or clock_at at the flows the gauges recorded from a date.
 // flowAt is clock_at's map for the shown start, or null. Storm mode keeps mean flow (many starts).
 const FLOW_LABEL = { "2026-07-10": "the flows USGS recorded from July 10, 2026", "2026-11-24": "November 24's flow, if it holds" };
+// Wave 11: the column header names the hours' basis; the print header gives it in full.
+const FLOW_SHORT = { "2026-07-10": "flows from July 10, 2026", "2026-11-24": "November 24's flow", live: "today's flow" };
+const hoursBasis = (full) => (!flowAt ? "mean annual flow" : full ? ($("flow").value === "live" ? liveLabel() : FLOW_LABEL[$("flow").value]) : FLOW_SHORT[$("flow").value]);
 let flowAt = null;
 // "live": today's USGS flow and the NWS forecast (web/nwps.js), fetched once per load, written into this tab's
 // graph as readings from today while picked and cleared when another option is picked.
@@ -1025,6 +1099,7 @@ async function applyFlowNow() {
     if (cell) cell.innerHTML = clockCell(r);
   }
   $("flowline").textContent = flowLine(date);
+  $("hours-basis").textContent = hoursBasis(false);
   window.__firstCall.flow = flowAt ? Object.fromEntries([...flowAt].map(([k, v]) => [k, v.hoursAt])) : null;
   window.__firstCall.live = date === "live" ? { today: live.fc.today, issued: live.fc.issued, withForecast: live.fc.withForecast } : null;
   await showGaugeMarks(date);
@@ -1077,6 +1152,7 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   const cut = kind !== "storm" && salesMax() === 3 ? cutParam() : null;
   if (!cut) setCutParam(null, true);
   flowAt = null; // the flow hours belong to one start; applyFlow runs again when this one is done
+  $("hours-basis").textContent = hoursBasis(false);
   $("flowline").textContent = "";
   if (closed) await reopenIntake(); // a what-if belongs to one start: its flag goes back before the next
   skip = !animate || reduceMotion || !!cut;
@@ -1186,6 +1262,7 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
     document.body.dataset.stage = "done";
     applyFlow();
     paintDrill();
+    sampleView();
     return;
   }
 
@@ -1232,6 +1309,7 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   if (cut) await strike(cut);
   const row = rowParam();
   if (row && my === gen) await openRowFromUrl(row);
+  if (my === gen) await sampleView(); // wave 12 W4: the sample handoff and ?drill= links
 }
 
 // ---------------------------------------------------------------- a row's path, and Check a system
@@ -1709,6 +1787,7 @@ const drillLabel = () => `${$("incident").querySelector("h2")?.textContent ?? "t
 const drillOnView = () => !!(drill && view && drill.query === riverQuery()
   && JSON.stringify(drill.params) === JSON.stringify(runs.get(riverQuery())?.params));
 function saveDrill(file) {
+  if (file?.drill.label === SAMPLE_LABEL) return; // the scripted sample (drill-play.js) is never kept
   try {
     if (file) localStorage.setItem(DRILL_KEY, JSON.stringify(file));
     else localStorage.removeItem(DRILL_KEY);
@@ -1720,12 +1799,13 @@ const drillCtl = () => `<span class="drillctl"><button class="bt" type="button" 
 async function paintDrill() {
   drill = await drillInfo(db);
   const on = drillOnView();
-  for (const id of ["drill-revise", "drill-export", "drill-end"]) $(id).hidden = !drill;
+  for (const id of ["drill-revise", "drill-export", "drill-link", "drill-end"]) $(id).hidden = !drill;
   $("drill-start").hidden = !!drill;
   $("drill-start").disabled = !view?.cl?.rows.length;
   document.body.classList.toggle("drilling", on);
   if (!on) $("sheet").querySelectorAll(".drillctl").forEach((c) => c.remove());
   if (!drill) {
+    window.__firstCall.drill = null;
     $("drill-sum").textContent = "";
     $("drill-line").textContent = restoreError
       ? `The drill saved in this browser could not be restored (${restoreError}). Starting or importing a drill replaces it.`
@@ -1734,7 +1814,7 @@ async function paintDrill() {
   }
   let s;
   try {
-    s = await openNow(db, drill);
+    s = await openNow(db, drill, { cut: view?.cut ? [view.cut] : null }); // a struck sale: the list without it, replies kept
   } catch (err) {
     $("drill-line").textContent = `Could not count who is open: ${err.message}`;
     return;
@@ -1804,6 +1884,16 @@ $("drill-import").addEventListener("change", async (e) => {
   }
   drillWrite(() => importDrill(db, x));
 });
+// Wave 12 W4: the sample handoff and drill links live in drill-play.js, loaded on the first press or a ?drill= link.
+const samplePage = { db, slot: $("sample-drill"), showQuery, repaint: paintDrill,
+  list: () => ({ query: riverQuery(), params: runs.get(riverQuery()).params, rows: view.cl.rows }),
+  ok: () => !!view && isAsheboro() && salesMax() === 3, name: (p) => view?.names.get(p) ?? p, cut: () => view?.cut ?? null,
+  strike: (c) => { setCutParam(c); return strike(c); }, unstrike: () => { setCutParam(null); unstrike(); } };
+let sample = null;
+const loadSample = () => (sample ??= import("./drill-play.js").then((m) => m.mountSample(samplePage)));
+const sampleView = async () => ((sample || new URLSearchParams(location.search).has("drill")) ? (await loadSample()).onView() : ($("sample-drill").hidden = !samplePage.ok()));
+$("sample-drill").addEventListener("click", (e) => { if (!sample && e.target.closest("[data-sample-play]")) loadSample().then((s) => s.play()); });
+$("drill-link").addEventListener("click", async () => (await loadSample()).copyLink($("drill-line")));
 // A drill saved in this browser comes back on load. A saved copy that does not import stays saved (paintDrill
 // says so) until a new drill or an import replaces it.
 let restoreError = null;
@@ -1894,6 +1984,7 @@ function unstrike() {
   hideSecond();
   timeStruck(false);
   view.cut = view.cutCl = null;
+  paintDrill();
   document.querySelectorAll("#sheet .struck").forEach((li) => li.classList.remove("struck"));
   for (const btn of view.cutOpened ?? []) setGroup(btn, false);
   view.cutOpened = null;
@@ -1921,6 +2012,7 @@ async function strike(cut) {
   const gone = view.cl.rows.filter((r) => !stay.has(r.pwsid));
   view.cut = cut;
   view.cutCl = cl;
+  paintDrill();
   timeStruck(true);
   const [b, s] = cut.split(">");
   // Grey rows sit inside their river system's collapsed buyers: open those groups (Undo closes them again).
@@ -2189,7 +2281,7 @@ function renderTour() {
   if (!(tourStep > 0 || (document.body.dataset.stage === "done" && isAsheboro()))) return;
   const last = tourStep === TOUR.length;
   cap.insertAdjacentHTML("beforeend", `<div class="tour">${tourStep
-    ? `<p class="tour-count">${tourStep} of ${TOUR.length}</p><p class="line tour-line">${TOUR[tourStep - 1].line}</p>` : stageCut()}<button type="button" class="btn tour-next" data-tour-next${tourBusy ? " disabled" : ""}>${last ? "Start over" : "Next"}</button></div>`);
+    ? `<p class="tour-count">${tourStep} of ${TOUR.length}</p><p class="line tour-line">${TOUR[tourStep - 1].line}</p>` : stageCut()}<button type="button" class="btn tour-next" data-tour-next${tourBusy ? " disabled" : ""}>${last ? "Start over" : tourStep ? "Next" : `Start the ${TOUR.length}-step tour`}</button></div>`);
 }
 async function tourAdvance() {
   const hadFocus = !!document.activeElement?.closest?.(".tour"); // the button is rebuilt, so focus goes back to it
@@ -2313,6 +2405,50 @@ addEventListener("popstate", () => {
     return;
   }
   openFromUrl();
+});
+
+// ---------------------------------------------------------------- print and copy (wave 11)
+// The printed sheet opens with what a caller needs on paper: the start, the incident, the totals, the data date, the
+// hours' basis, where it came from and when, and what the numbers are. Filled before every print, from the page itself.
+const listCl = () => (view?.cut && view.cutCl ? view.cutCl : view?.cl);
+function fillPrintHead() {
+  if (!view) return;
+  const inc = $("incident"), h2 = !inc.hidden && inc.querySelector("h2")?.textContent;
+  const lede = !inc.hidden && inc.querySelector(".lede")?.textContent;
+  const o = typeof view.start === "string" ? outfallById.get(view.start) : null;
+  const start = h2 || (o ? `${o.name}, outfall ${view.start}` : view.kind === "storm" ? "Storm mode" : "A pin on the river");
+  const data = document.querySelector("#answer .dates")?.textContent ?? "";
+  const when = new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" });
+  $("printhead").innerHTML = `<p class="ph-start">Call sheet: ${esc(start)}</p>${lede ? `<p>${esc(lede)}</p>` : ""}
+    <p>${esc($("answer-head").textContent)}. Hours at ${esc(hoursBasis(true))}. ${esc(data)}</p>
+    <p>Phone numbers are SDWIS administrative contacts, not duty lines.</p>
+    <p>Printed ${esc(when)} from ${esc(location.href)}</p>`;
+}
+addEventListener("beforeprint", fillPrintHead);
+$("print-sheet").addEventListener("click", () => {
+  fillPrintHead();
+  print();
+});
+// Copy list: one system per line, tab-separated, in list order, with a header row (pastes into a sheet as columns).
+function listText() {
+  const cl = listCl(), basis = "mean annual flow"; // the rows' own hours; the flow clock times river rows only
+  const hours = (r) => (r.clock === "refused" ? "no estimate, tidal" : r.hours == null ? "" : `${r.clock === "warning" ? "at least " : ""}${toFixedEven(r.hours, 0)}`);
+  const lines = cl.rows.map((r, i) => [i + 1, r.name, r.pwsid, r.people ?? "", km1(r.riverKm), hours(r), r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : ""].join("\t"));
+  return [["Order", "System", "PWSID", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\t"), ...lines].join("\n") + "\n";
+}
+$("copy-list").addEventListener("click", async () => {
+  if (!view) return;
+  const text = listText(), n = listCl().rows.length;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = Object.assign(document.createElement("textarea"), { value: text });
+    document.body.append(t);
+    t.select();
+    document.execCommand("copy");
+    t.remove();
+  }
+  $("copy-status").textContent = `Copied ${int(n)} ${n === 1 ? "system" : "systems"}, tab-separated.`;
 });
 
 // ---------------------------------------------------------------- network off (wave 4 O)

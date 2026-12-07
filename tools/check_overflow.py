@@ -133,6 +133,7 @@ def main():
                 page.wait_for_timeout(1500)
                 before = len(found)
                 found += page.evaluate(SCAN, f"{w} px, finished")
+                page.click(".lenses [data-more]")  # wave 11: the four secondary tabs sit under More; open it, and check that row too
                 for lens in page.eval_on_selector_all(".lenses [data-lens]", "bs => bs.map((b) => b.dataset.lens)"):
                     page.click(f'.lenses [data-lens="{lens}"]')
                     page.wait_for_timeout(300)

@@ -10,6 +10,7 @@ Files over 400 KB are reduced to a 256-color palette (no dithering); the pixels 
 """
 import argparse, functools, http.server, os, subprocess, sys, threading, time
 from playwright.sync_api import sync_playwright
+import ui_reveal  # noqa: F401,E402  (wave 11: opens More before pressing a secondary tab)
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

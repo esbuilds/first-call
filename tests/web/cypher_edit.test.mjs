@@ -154,6 +154,9 @@ test("the keyword layer ignores literals, backtick names and comments, and sees 
   assert.equal(keywordHit("MATCH (u) WHERE u.x = 'a\\'b' DELETE u"), "DELETE");
   assert.equal(keywordHit("CALL db.labels()"), "CALL");
   assert.equal(keywordHit("MATCH (u) RETURN u.created"), null, "created is not CREATE");
+  assert.equal(keywordHit("MATCH (n) RETURN n.set"), null, "a property named set is not SET");
+  assert.equal(keywordHit("RETURN {set: 1, create: 2}"), null, "a map key is not a clause");
+  assert.equal(keywordHit("MATCH (n) SET n:Probe"), "SET");
   assert.ok(!scrubLiterals("RETURN 'CREATE'").includes("CREATE"));
 });
 
@@ -162,4 +165,18 @@ test("writeOperators finds write operators at any depth and ignores read operato
   assert.deepEqual(writeOperators(plan), ["DetachDelete"]);
   assert.deepEqual(writeOperators({ root: { operator: "NodeByLabelScan", children: [] } }), []);
   assert.deepEqual(writeOperators(null), []);
+});
+
+test("read-only CALLs run from the Edit tab, and a procedure it can't check is refused without claiming a write (wave 11)", async () => {
+  const before = await snapshot();
+  for (const q of ["MATCH (u:Utility {pwsid: 'NC0410020'}) RETURN u.set AS s",
+    "CALL db.index.fulltext.queryNodes('facility_name_ft', 'asheboro') YIELD node RETURN node.name",
+    "CALL { MATCH (u:Utility {pwsid: 'NC0410020'}) RETURN u.name AS n } RETURN n"]) {
+    const r = await db.editRun(q, null);
+    assert.equal(r.ok, true, `${q}: ${r.error}`);
+  }
+  const r = await db.editRun("CALL db.labels() YIELD label RETURN label", null);
+  assert.equal(r.refused, true);
+  assert.ok(!/would change the graph/.test(r.error), r.error);
+  assert.equal(await snapshot(), before, "a read-only CALL changed the graph");
 });

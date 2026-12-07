@@ -94,11 +94,11 @@ More in [the page in detail](docs/page.md).
 
 | Criterion | Where to look | Rerun it |
 |---|---|---|
-| Relate and connected context (30) | [How Relate is used](#how-relate-is-used). [Without one sale record](https://esbuilds.github.io/first-call/?start=NC0026123001&cut=NC0351070%3ENC0343045), the list is 61 systems. | the full call list command in [Explore the store with Relate](docs/relate.md#explore-the-store-with-relate) prints `77 systems, 1,322,885 people`; `.venv/bin/pytest -q tests/pipeline/test_strike.py` |
+| Relate and connected context (30) | [How Relate is used](#how-relate-is-used). Plan shows each operator's `PROFILE` fields. [Without one sale record](https://esbuilds.github.io/first-call/?start=NC0026123001&cut=NC0351070%3ENC0343045), the list is 61 systems. | the full call list command in [Explore the store with Relate](docs/relate.md#explore-the-store-with-relate) prints `77 systems, 1,322,885 people`; `.venv/bin/pytest -q tests/pipeline/test_strike.py` |
 | Functionality and completeness (25) | [Setup and run](#setup-and-run). The hosted page or `make demo`, no install or key, online or off. A plain-Python walk agrees with the Cypher on all 759 outfalls. | `.venv/bin/pytest -q tests/pipeline/test_oracle.py` |
 | Usefulness (20) | 77 systems in arrival order with river km, hours, people served and an SDWIS contact, printable as a call sheet. [Five DEQ notices, replayed](docs/numbers.md#five-deq-notices-replayed): every system they name is on the list. | `.venv/bin/pytest -q tests/pipeline/test_notices.py` |
 | Documentation and reproducibility (15) | [The numbers](docs/numbers.md) maps every figure to its query and its test; every command here and in `docs/` runs in the test suite. [Rebuild and test](docs/relate.md#rebuild-and-test) rebuilds the store from public data. | `.venv/bin/pytest -q tests/pipeline/test_readme_commands.py` |
-| Creativity (10) | A 50-mile circle holds 2 of the 10 notice systems; the river walk finds all ten, then the path leaves the river for the towns that buy the water. | `node --test tests/web/calllist.test.mjs` |
+| Creativity (10) | A 50-mile circle holds 2 of the 10 notice systems; the river walk finds all ten. A sample handoff plays a two-shift exercise, written to the graph in the tab. | `node --test tests/web/calllist.test.mjs` |
 | AI and agentic capabilities (not scored on its own) | [The agent](docs/agent.md): every system an answer names is marked "path" or "no path in the graph". | `node --test tests/web/agent.test.mjs` |
 
 Apart from the oracle, the commands need [Rebuild and test](docs/relate.md#rebuild-and-test). The [judges page](https://esbuilds.github.io/first-call/judges.html) can copy each one.
@@ -117,7 +117,7 @@ Load a graph takes your own graph.json, or copies one in from Neo4j, read-only, 
 - **Why this mode.** A judge can open the one file read-only with the `relate` CLI, in Neo4j Browser over Bolt or from a Claude client over MCP ([Neo4j's tools](docs/relate.md#open-it-in-neo4js-tools), [the agent](docs/agent.md)), and the tests run on the same bytes.
 - **In the page: in memory.** relate-wasm 1.5.0 can't open `.rl` bytes, so the tab rebuilds the same graph from `web/data/graph.json`, written by the same build (docs/decisions/wasm.md).
 - **Quantified path patterns with `ALL SHORTEST`.** `call_list_one` and the no-clone line in Setup.
-- **The engine's own plan, and your own Cypher.** "Plan" reruns the shown statement as `PROFILE` and draws the operator tree Relate returns. The Edit tab runs your edit of it, read-only: a plan with a write operator is refused.
+- **The engine's own plan, and your own Cypher.** "Plan" draws the shown statement's `PROFILE` tree. The Edit tab runs your edit of it, read-only: a plan with a write operator is refused.
 - **Rollback deletion in a worker.** Supporting records deletes each relationship on a store copy and recreates it when the list changes. Fixes for the two Relate gaps behind this are merged, not released ([issues](docs/relate.md#reported-upstream)).
 
 Why a graph and not SQL: one statement walks the river and the sales chain together and returns each path, which a duty officer reads out on the phone. Without the graph, the eval's model needed 11 to 26 tool calls, not 2 or 3.

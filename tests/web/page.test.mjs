@@ -61,7 +61,8 @@ test("the phone column is labelled as a public administrative contact from SDWIS
   assert.ok(html.includes("<span>Public administrative contact (SDWIS)</span>"), "the phone column header is missing");
   assert.ok(html.includes(">Listed contacts, not emergency lines.</p>"), "the line under the list is missing");
   assert.ok(app.includes("no number on file"), "a missing number is not labelled");
-  for (const text of [app, html]) assert.ok(!/duty line|emergency number|after-hours/i.test(text), "a phone is called a duty or emergency line");
+  // The print header's "not duty lines" says the opposite, so only an unnegated "duty line" fails.
+  for (const text of [app, html]) assert.ok(!/(?<!not )duty line|emergency number|after-hours/i.test(text), "a phone is called a duty or emergency line");
 });
 
 test("the print sheet: US letter, the warning labels kept, and the footer counts from graph.json", () => {
@@ -104,8 +105,9 @@ test("on screen the phone comes first: rank, number, name, then the figures, at 
 test("the print sheet's People column holds a seven-character figure at print size, so it cannot run into the phone", () => {
   const html = read("web/index.html");
   const print = html.slice(html.indexOf("@media print {"));
-  const cols = print.match(/\.cols, \.sys > \.rowline \{ grid-template-columns: 14px minmax\(0, 1fr\) 36px 92px (\d+)px 112px;/);
-  const buyer = print.match(/\.buyer \{ grid-template-columns: minmax\(0, 1fr\) (\d+)px 112px;/);
+  // Wave 11: a seventh, blank column after the phone ("Called / time / reached").
+  const cols = print.match(/\.cols, \.sys > \.rowline \{ grid-template-columns: 14px minmax\(0, 1fr\) 36px 92px (\d+)px 112px 66px;/);
+  const buyer = print.match(/\.buyer \{ grid-template-columns: minmax\(0, 1fr\) (\d+)px 112px 66px;/);
   const size = print.match(/\.rowline \.num \{ font-size: ([\d.]+)pt; \}/);
   assert.ok(cols && buyer && size, "the print grid or the print size of a row's figures is missing");
   // JetBrains Mono advances 0.6 em; pt to px is 96 / 72. "226,441" is seven characters.
@@ -263,6 +265,7 @@ test("the tour copy passes the wording rules: no source, no harm words, Oak Isla
   assert.ok(tourLines(part)[3].includes("permitted outfalls upstream"), "the upstream stop does not say permitted outfalls upstream");
   assert.ok(tourLines(part)[5].includes("starting points"), "the storm stop does not say starting points");
   assert.ok(copy.includes("Start over") && copy.includes("Next"), "the button copy is missing");
+  assert.ok(part.includes("`Start the ${TOUR.length}-step tour`"), "the finished card's button does not say what it starts");
 });
 
 test("the Next button is a real type=button in the caption, which is the page's live region", () => {
@@ -330,8 +333,20 @@ test("one proof row: only Oak Island's sale from Brunswick County carries a publ
 
 test("the first screen says what the page is for, and the finished card keeps the story one press away", () => {
   const app = read("web/app.js"), html = read("web/index.html");
-  assert.ok(html.includes('<p class="purpose">Pick a river outfall. This lists every water system downstream of it and every system that buys water from them, in the order the water arrives.</p>\n      <p class="answer-head"'), "no purpose line above the figures");
+  assert.ok(html.includes('<p class="purpose">For the duty officer after a discharge into a river: every water system downstream and every system that buys water from them, in the order the water arrives.</p>\n      <p class="incline" id="incline" hidden></p>\n      <p class="answer-head"'), "no purpose line above the figures");
   assert.ok(html.includes('<p class="gloss">Relate is Neo4j\'s embedded graph database; here it runs inside this tab.</p>'), "no line on what Relate is");
   assert.ok(app.includes('<button type="button" class="bt" data-play>Play it step by step</button>') && /setCaption\("done", `\$\{playHead\(\)\}\n/.test(app), "the finished card has no Play it step by step");
   assert.ok(app.includes('if (e.target.closest("[data-play]") && view) show(view.start, { at: { lat: view.lat, lon: view.lon } });'), "Play it step by step does not replay this start's story");
+});
+
+test("the list prints and copies as a call sheet, its numbers dial, and its hours say their basis (wave 11)", () => {
+  const app = read("web/app.js"), html = read("web/index.html");
+  // The video's capture finds the button by this exact name.
+  assert.ok(html.includes('<button type="button" class="bt" id="print-sheet">Print call sheet</button><button type="button" class="bt" id="copy-list">Copy list</button>'), "no Print call sheet and Copy list by the list");
+  assert.ok(app.includes('addEventListener("beforeprint", fillPrintHead)') && app.includes("Phone numbers are SDWIS administrative contacts, not duty lines.") && app.includes("Hours at ${esc(hoursBasis(true))}"), "the printed sheet has no header");
+  assert.ok(html.includes('.cols::after { content: "Called / time / reached"; }'), "the printed sheet has no column to note each call");
+  assert.ok(app.includes('`<a class="phone" href="${telHref(r)}">'), "the numbers are not tel: links");
+  assert.ok(html.includes('Hours<span class="wide">, <span id="hours-basis">mean annual flow</span></span>') && app.includes('$("hours-basis").textContent = hoursBasis(false);'), "the column header does not name the hours' basis");
+  assert.ok(app.includes('["Order", "System", "PWSID", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\\t")'), "Copy list has no header row");
+  assert.ok(app.includes('say("Diesel in North Buffalo Creek, Greensboro"') && app.includes('say("Sewer overflow to Thorntons Creek, Coats"'), "an incident preset does not name itself above the figures");
 });

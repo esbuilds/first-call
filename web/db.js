@@ -19,7 +19,8 @@ const BATCH = 5000; // same batch size as pipeline/build_store.py
 // outside string literals, backtick names and comments. A property named `set` is refused too; that is
 // the price of a plain scan.
 const WRITE_OP = /^(Create|Merge|Set|Remove|Delete|Detach|Drop|Load|Foreach|Call|Catalog|Procedure)/;
-const WRITE_WORD = /\b(CREATE|MERGE|SET|DELETE|REMOVE|DROP|LOAD|CALL|FOREACH)\b/i;
+// Not after a dot (a property, n.set) and not before a colon (a map key, {set: 1}): those are names, not clauses.
+const WRITE_WORD = /(?<!\.\s*)\b(CREATE|MERGE|SET|DELETE|REMOVE|DROP|LOAD|CALL|FOREACH)\b(?!\s*:)/i;
 
 /** Cypher with string literals, backtick names and comments blanked, so a keyword inside them does not count. */
 export function scrubLiterals(cypher) {
@@ -104,6 +105,25 @@ export function parseError(message) {
   return `Relate couldn't parse that: ${m[1].replace(/^( *)EXPLAIN /m, "$1").replace(/^ {8}( *\^)$/m, "$1")}`;
 }
 
+// The engine's parse / plan / execute split from a run's envelope (relate-wasm 1.5.0 returns all three on every run).
+const phases = (r) => ({ parse_ms: r.parse_ms, plan_ms: r.plan_ms, execute_ms: r.execute_ms });
+
+/** Load graph.json into an open engine with its own load statements (indexes, then node and relationship batches). */
+export function loadGraph(exec, graph) {
+  for (const stmt of graph.load.indexes) exec(stmt);
+  const loadBatches = (stmts, data) => {
+    for (const [name, stmt] of Object.entries(stmts)) {
+      const rows = data[name] ?? [];
+      for (let i = 0; i < rows.length; i += BATCH) exec(stmt, { rows: rows.slice(i, i + BATCH) });
+    }
+  };
+  loadBatches(graph.load.nodes, graph.nodes);
+  loadBatches(graph.load.rels, graph.rels);
+}
+
+// The engine's words when a read-only store refuses a write (relate-wasm 1.5.0).
+const READ_ONLY_REFUSAL = /WriteOnReadOnlyAccessDatabase/;
+
 // A failed fetch names the file, whether the server answered with an error or never answered.
 async function fetchOk(url, what) {
   let r;
@@ -141,7 +161,10 @@ export async function openDb(opts = {}) {
   const graph = opts.graph ?? (await graphP);
   const queries = opts.queries ?? (await queriesP);
 
-  const raw = new RelateDb();
+  // opts.raw: an engine already holding this graph (the Edit worker's saved store, edit-store.js), so nothing loads.
+  // opts.readOnly: that engine was opened read-only, so the engine itself refuses every write (see editRun).
+  const raw = opts.raw ?? new RelateDb();
+  const engineReadOnly = Boolean(opts.raw && opts.readOnly);
   const exec = (cypher, params) => {
     const r = JSON.parse(raw.execute(cypher, params == null ? null : JSON.stringify(params)));
     if (r.error) throw new Error(`relate: ${typeof r.error === "string" ? r.error : JSON.stringify(r.error)}`);
@@ -149,15 +172,7 @@ export async function openDb(opts = {}) {
   };
 
   const t0 = Date.now();
-  for (const stmt of graph.load.indexes) exec(stmt);
-  const loadBatches = (stmts, data) => {
-    for (const [name, stmt] of Object.entries(stmts)) {
-      const rows = data[name] ?? [];
-      for (let i = 0; i < rows.length; i += BATCH) exec(stmt, { rows: rows.slice(i, i + BATCH) });
-    }
-  };
-  loadBatches(graph.load.nodes, graph.nodes);
-  loadBatches(graph.load.rels, graph.rels);
+  if (!opts.raw) loadGraph(exec, graph);
   const loadMs = Date.now() - t0;
 
   return {
@@ -168,6 +183,7 @@ export async function openDb(opts = {}) {
     // with no second graph.json request. Drop it after the worker is built if memory ever matters.
     graph,
     wasmModule,
+    engineReadOnly,
     /** opts.profile: run it as PROFILE (the statement still executes) and return the engine's plan tree too. */
     async query(cypher, params, { profile = false } = {}) {
       if (!profile) {
@@ -175,23 +191,36 @@ export async function openDb(opts = {}) {
         return { rows: r.rows, ms: r.elapsed_ms, ...(r.plan && { plan: r.plan }) }; // EXPLAIN plans for web/engine.js guard
       }
       const r = exec(`PROFILE ${cypher}`, params);
-      return { rows: r.rows, ms: r.elapsed_ms, plan: r.plan };
+      return { rows: r.rows, ms: r.elapsed_ms, plan: r.plan, times: phases(r) };
     },
     /**
      * The Edit view's run. Never throws. Returns {ok: true, columns, rows, ms, plan?} when it ran, or
      * {ok: false, refused, error}: refused is true when the guard stopped it before it ran, false when
      * the engine failed while running a statement the guard let through.
      * profile: run it as PROFILE and return the plan tree (the statement still runs, so the guard applies).
-     * recorded: a statement from a committed recording (eval.html's Rerun all), not typed text. The keyword scan is
-     * on for every write word but CALL, since the recorded statements call the read-only full-text index and use CALL { }
-     * subqueries. In the plan check a ProcedureCall passes only when every CALL in it is that full-text query, and a
-     * CallSubquery passes because the keyword scan found no write inside it (a SET inside CALL { } plans as the
-     * CallSubquery alone). Any other write operator is still refused.
+     * The keyword scan is on for every write word but CALL, which the plan judges (wave 11: typed text too, not only the
+     * committed recordings of eval.html's Rerun all, which call the read-only full-text index and use CALL { }). In the
+     * plan a ProcedureCall passes only when every CALL in it is that full-text query, and a CallSubquery passes because
+     * the keyword scan found no write inside it (a SET inside CALL { } plans as the CallSubquery alone). Any other write
+     * operator is refused. recorded is kept for callers and no longer changes anything.
      */
     async editRun(cypher, params, { profile = false, recorded = false } = {}) {
       const text = String(cypher ?? "").trim();
       if (!text) return { ok: false, refused: true, error: "Nothing to run." };
-      const word = keywordHit(recorded ? text.replace(/\bCALL\b/gi, " ") : text);
+      // On a store the engine opened read-only, the engine is the guard: every statement goes to it, read-only CALLs run,
+      // and a write comes back as the engine's own refusal. The two checks below are for the in-memory copy, which can write.
+      if (engineReadOnly) {
+        try {
+          const r = exec(profile ? `PROFILE ${text}` : text, params);
+          return { ok: true, columns: r.columns ?? [], rows: r.rows, ms: r.elapsed_ms, plan: profile ? r.plan : undefined, times: profile ? phases(r) : undefined };
+        } catch (err) {
+          if (isTrap(err)) return { ok: false, refused: false, trap: true, error: EDIT_TRAP };
+          const msg = err.message.replace(/^relate: /, "");
+          if (READ_ONLY_REFUSAL.test(msg)) return { ok: false, refused: true, byEngine: true, error: `Relate refused it: ${msg}` };
+          return { ok: false, refused: false, error: parseError(err.message) ?? err.message };
+        }
+      }
+      const word = keywordHit(text.replace(/\bCALL\b/gi, " "));
       if (word) return { ok: false, refused: true, error: `Not run: ${word} would change the graph. Edits run read-only in this tab.` };
       let ex;
       try {
@@ -201,12 +230,15 @@ export async function openDb(opts = {}) {
         return { ok: false, refused: true, error: parseError(err.message) ?? `Not run: the engine could not plan it, so it cannot be checked. ${err.message}` };
       }
       if (!ex.plan?.root) return { ok: false, refused: true, error: "Not run: EXPLAIN gave no plan, so it cannot be checked." };
-      const fulltextOnly = recorded && (scrubLiterals(text).match(/\bCALL\s+[\w.]+/gi) ?? []).every((c) => /^CALL\s+db\.index\.fulltext\.queryNodes$/i.test(c));
-      const writes = writeOperators(ex.plan).filter((op) => !(fulltextOnly && op === "ProcedureCall") && !(recorded && op === "CallSubquery"));
+      const calls = scrubLiterals(text).match(/\bCALL\s+[\w.]+/gi) ?? [];
+      const fulltextOnly = calls.every((c) => /^CALL\s+db\.index\.fulltext\.queryNodes$/i.test(c));
+      const writes = writeOperators(ex.plan).filter((op) => !(fulltextOnly && op === "ProcedureCall") && op !== "CallSubquery");
+      // A procedure other than the full-text index may not write, but this tab can't tell from the plan, so say that.
+      if (writes.length && writes.every((op) => op === "ProcedureCall")) return { ok: false, refused: true, error: `Not run: ${calls.map((c) => c.replace(/^CALL\s+/i, "")).filter((c) => !/^db\.index\.fulltext\.queryNodes$/i.test(c)).join(", ")} is a procedure this tab can't check as read-only. Only CALL db.index.fulltext.queryNodes runs here.` };
       if (writes.length) return { ok: false, refused: true, error: `Not run: its plan has ${[...new Set(writes)].join(", ")}, which would change the graph. Edits run read-only in this tab.` };
       try {
         const r = exec(profile ? `PROFILE ${text}` : text, params);
-        return { ok: true, columns: r.columns ?? [], rows: r.rows, ms: r.elapsed_ms, plan: profile ? r.plan : undefined };
+        return { ok: true, columns: r.columns ?? [], rows: r.rows, ms: r.elapsed_ms, plan: profile ? r.plan : undefined, times: profile ? phases(r) : undefined };
       } catch (err) {
         if (isTrap(err)) return { ok: false, refused: false, trap: true, error: EDIT_TRAP };
         return { ok: false, refused: false, error: err.message };

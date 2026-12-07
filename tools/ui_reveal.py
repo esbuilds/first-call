@@ -12,6 +12,8 @@ REVEAL = """(sel) => {
   let e;
   try { e = document.querySelector(sel); } catch { return; }
   if (!e || e.checkVisibility()) return;
+  // Wave 11: a secondary tab sits under More; open More, as a person would, and the tab is in view.
+  if (e.matches('.lenses .lens-extra')) { const more = document.querySelector('.lenses [data-more]'); if (more?.getAttribute('aria-expanded') !== 'true') more.click(); return; }
   const menu = e.closest('details.menu');
   if (menu) menu.open = true;
   const right = document.querySelector('.right');

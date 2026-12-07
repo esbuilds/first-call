@@ -39,6 +39,7 @@ sys.path.insert(0, HERE)
 
 from check_layout import launch  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
+import ui_reveal  # noqa: F401,E402  (wave 11: opens More before pressing a secondary tab)
 
 LENSES = ["list", "tree", "holds", "second", "time", "strike", "tools"]
 # Visible text set in italic, outside the map's SVG (where the river names are the one italic).
@@ -79,6 +80,9 @@ def board():
     return out
 
 
+TOUR_START = "Start the 7-step tour"  # wave 11: the only filled button says what it starts
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8993)
@@ -94,7 +98,8 @@ def main():
     (g_ok, g_n), (w_ok, w_n) = b["graph"], b["web"]
     times = {2: "two", 3: "three", 4: "four", 5: "five"}.get(b["runs"], str(b["runs"]))
     strip_text = (f"{g_ok} of {g_n} list and count answers right when Claude asked the graph. With web search, {w_ok} of {w_n}. "
-                  f"Both ran Sonnet 5.5 on {b['questions']} questions, {times} times.")
+                  f"Both ran Sonnet 5.5 on {b['questions']} questions, {times} times. "
+                  "The key comes from the same store; Source check ties the store to EPA and USGS.")
 
     probe = socket.socket()
     in_use = probe.connect_ex(("127.0.0.1", args.port)) == 0
@@ -160,7 +165,7 @@ def main():
             check(c["cypher"]["n"] is None, f"1440 px: the Cypher card has no figure ({c['cypher']['n']})")
             btn = page.locator("[data-second]").inner_text().strip()
             check(btn == f"Check all {x['hops']} links with EPA and USGS", f"Second opinion button: {btn!r}")
-            check(page.evaluate(FILLED) == ["Next"], f"1440 px, List: one filled button ({page.evaluate(FILLED)})")
+            check(page.evaluate(FILLED) == [TOUR_START], f"1440 px, List: one filled button ({page.evaluate(FILLED)})")
 
             for name in ("second", "holds", "time"):
                 page.click('.lenses [data-lens="list"]')  # the cards show on the List tab only
@@ -172,13 +177,13 @@ def main():
                 if name == "holds":
                     m = re.search(r"([\d,]+) relationships in the store\. ([\d,]+) of them are enough to give the same ([\d,]+) systems", said)
                     check(m is not None and m.group(1) == "19,046" and c["holds"]["n"] == m.group(2)
-                          and c["holds"]["o"] == f"of {m.group(1)} relationships give the same {m.group(3)} systems",
+                          and c["holds"]["o"] == f"of {m.group(1)} relationships: one minimal set the {m.group(3)} rest on",
                           f"holds card {c['holds']['n']} / {c['holds']['o']!r} matches its run ({m and m.groups()})")
                 if name == "time":
                     check(f"in {snap_day.year}" in said, f"Past records card replayed {snap_day.year}: {said[:80]!r}")
                 page.wait_for_timeout(300)
                 filled = page.evaluate(FILLED)
-                check(len(filled) == 1 and filled != ["Next"], f"1440 px, {name} after its press: one filled button, the tab's own ({filled})")
+                check(len(filled) == 1 and filled != [TOUR_START], f"1440 px, {name} after its press: one filled button, the tab's own ({filled})")
             page.click('.lenses [data-lens="list"]')
             page.click('.try [data-try="cypher"]')
             page.wait_for_timeout(300)
@@ -235,13 +240,13 @@ def main():
                 st = strip(page)
                 check(st and st["text"] == strip_text and st["shown"] and st["above"], f"{w} px: the board strip shows above the card ({st})")
                 check(cards(page)[0]["o"] == f"matched {d:%b} {d.day}. Check live with EPA, USGS", f"{w} px: the card's short wording, dated {d} ({cards(page)[0]['o']!r})")
-                check(page.evaluate(FILLED) == ["Next"], f"{w} px, List: one filled button ({page.evaluate(FILLED)})")
+                check(page.evaluate(FILLED) == [TOUR_START], f"{w} px, List: one filled button ({page.evaluate(FILLED)})")
                 if w == 390:
                     page.click('.try [data-try="second"]')
                     result(page, "second")
                     page.wait_for_timeout(300)
                     filled = page.evaluate(FILLED)
-                    check(len(filled) == 1 and filled != ["Next"], f"390 px, second after its press: one filled button ({filled})")
+                    check(len(filled) == 1 and filled != [TOUR_START], f"390 px, second after its press: one filled button ({filled})")
                     if args.shots:
                         page.screenshot(path=os.path.join(args.shots, "cro-390.png"))
                 ctx.close()
