@@ -6,7 +6,7 @@
 
 *In navy, the walk every call list takes: outfall to river (`DISCHARGES_TO`, `FLOWS_TO`) to intake (`DRAWS_FROM`) to utility (`OPERATES`) to buyers (`BUYS_FROM`). Drawn from the store by `tools/schema_figure.py`.*
 
-- **The committed store.** `store/first-call.rl` (0.93 MB) is the whole graph: 12,874 nodes and 19,046 relationships, under 9 labels and 11 relationship types. Open it with the `relate` CLI or the Python package to inspect it.
+- **The committed store.** `store/first-call.rl` (0.97 MB) is the whole graph: 12,874 nodes and 19,046 relationships, under 9 labels and 11 relationship types. Open it with the `relate` CLI or the Python package to inspect it.
 
   ```
   (:Facility {uin, name})-[:HOLDS]->(:Permit {npdes_id, name, type, major, stormwater})
@@ -33,7 +33,7 @@
 - **Check every number.** "Check every number" (the last link in "Relate ran this") reruns ten headline numbers from the README and [the numbers](numbers.md) in the tab against values `tools/claims.py` read from the store at build time, each line saying what it ran, "matches" or "differs", and its ms; the last is a plain JavaScript walk of `graph.json`, with no Relate, that agrees with `sweep_all` on all 759 swept outfalls. It takes about a second and works offline.
 - **Each sale record, taken away in turn.** "Take each sale record away in turn" reruns `call_list_cut` in the tab once for every sale record on the list; 63 of them change the list, and each count matches `rests_on`, a separate statement. A runaway query in the Edit tab stops at 5 s with a hint (`ALL SHORTEST`), and three examples run in one click.
 - **Trace it back from a tap.** Under "What's upstream of this tap?", "Narrow it down" lets the graph choose where to look: `trace_next` keeps the permitted outfalls still consistent with the river samples so far and names the reach whose next sample would split them most evenly. From Oak Island's 609, the answers DEQ's July 2026 notice implies end on 2 permitted outfalls on one reach in 9 samples. A permit is not a finding.
-- **Reported upstream.** [The watch page](https://esbuilds.github.io/first-call/watch.html?watch=NC0353010) lists DEQ's public overflow reports upstream of one system's sources with one statement, `watch_starts` ([watch.md](watch.md)).
+- **Overflow reports upstream of a system.** [The watch page](https://esbuilds.github.io/first-call/watch.html?watch=NC0353010) lists DEQ's public overflow reports upstream of one system's sources with one statement, `watch_starts` ([watch.md](watch.md)).
 - **The MCP server.** `relate serve --read-only --mcp stdio` gives a Claude client `read_cypher` and `get_schema` on the store; without `--read-only`, on a work copy, it adds `write_cypher`. The one-line setup and a real call are in [Ask it from Claude](#ask-it-from-claude-over-mcp).
 
 The earlier two-query walk (river rows, then buyers, joined in code) stays in `pipeline/queries.py` and `web/calllist.js` as the tested reference: the tests check that `call_list_one` returns the same rows, row for row, in Python and in relate-wasm, for outfalls, pins and tidal starts (test "parity with Python call_list...").
@@ -60,6 +60,8 @@ Where Relate got in the way, the repro went to [relatedb/relate](https://github.
 | [#1102](https://github.com/relatedb/relate/issues/1102) | `EXISTS` over a quantified path with both ends bound takes seconds where `ANY SHORTEST` takes milliseconds. | Fix merged 2026-12-04 in [#1308](https://github.com/relatedb/relate/pull/1308/files), which adds `issue_1102_braided_river_exists_varlen` to Relate's tests, a regression test built from the repro's braided river; Relate's timing after the fix: 0.05 to 0.26 ms. Before that, another developer posted a fix branch on the thread; built and timed here: 7.1 s to 0.020 s, 13.0 s to 0.013 s, and over 300 s to 0.059 s on the 6,521-segment river network. |
 | [#1156](https://github.com/relatedb/relate/issues/1156) | relate-wasm's traversal-depth limit can't be raised in the browser, though the CLI has a flag for it. | Open; already addressed on main by [#1107](https://github.com/relatedb/relate/pull/1107) (merged 2026-12-02, before this report), not yet released. |
 
+The race in the video and its GIF (`tools/race/`, the lane labelled "Relate main 699e435, built from source, not released") was timed on a local build of main 699e435 on Dec 5; the tests don't rerun those timings.
+
 Two of the three fixes are exactly what Supporting records works around: it deletes and recreates relationships because the page had neither a rollback nor a filter that runs during the search. The third, #1308, makes `EXISTS` over a quantified path as fast as `ANY SHORTEST`. None of the three is in a release yet; the page runs `@relate/relate-wasm` 1.5.0.
 
 ### Why a graph and not SQL
@@ -68,12 +70,12 @@ A recursive SQL query could return these rows as well. The case for the graph is
 
 ## Ask it from Claude, over MCP
 
-Relate's own MCP server, `relate serve --mcp stdio`, gives a Claude client two tools on this store: `read_cypher` and `get_schema`. The line below needs only the `relate` CLI (`curl -sSfL https://relatedb.ai/install.sh | bash`), no clone: `--load` reads `store/first-call.rl` from GitHub into memory, and `--read-only` means there is no write tool and every write fails.
+Relate's own MCP server, `relate serve --mcp stdio`, gives a Claude client two tools on this store: `read_cypher` and `get_schema`. The line below needs only the `relate` CLI (`curl -sSfL https://relatedb.ai/install.sh | bash`, then `export PATH="$HOME/.local/bin:$PATH"` so the shell and Claude Code find it), no clone: `--load` reads `store/first-call.rl` from GitHub into memory, and `--read-only` means there is no write tool and every write fails.
 
 Claude Code, in one line:
 
 ```sh
-claude mcp add first-call -- relate serve --database :memory: --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --read-only --mcp stdio
+claude mcp add --scope user first-call -- relate serve --database :memory: --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --read-only --mcp stdio
 ```
 
 Claude Desktop: put this under `mcpServers` in `claude_desktop_config.json` and restart it. Claude Desktop doesn't read your shell's PATH, so `command` has to be the full path `command -v relate` prints (the install script puts it in `~/.local/bin`).
@@ -110,7 +112,7 @@ Oak Island buys water from Brunswick County, whose intake is 357.7 river km belo
 
 ## Explore the store with Relate
 
-The committed store is `store/first-call.rl`, a Relate bundle. The page reads its own copy of the graph in the tab. The `relate` CLI opens the store file itself, and `--read-only` writes nothing and checkpoints nothing. Install the CLI with `curl -sSfL https://relatedb.ai/install.sh | bash`, then run these from the repo root. The store needs CLI 1.1.0 or later (it is written by relate-db 1.1.0); `tests/pipeline/test_readme_commands.py` runs every command below against the committed store and checks the output shown (last on CLI 1.3.0, 2026-11-26).
+The committed store is `store/first-call.rl`, a Relate bundle. The page reads its own copy of the graph in the tab. The `relate` CLI opens the store file itself, and `--read-only` writes nothing and checkpoints nothing. Install the CLI with `curl -sSfL https://relatedb.ai/install.sh | bash`, put it on your PATH with `export PATH="$HOME/.local/bin:$PATH"`, then run these from the repo root. The store needs CLI 1.1.0 or later (it is written by relate-db 1.1.0); `tests/pipeline/test_readme_commands.py` runs every command below against the committed store and checks the output shown (last on CLI 1.3.0, 2026-11-26).
 
 With no clone, `--load` reads the store from GitHub into memory, read-only, and runs one statement:
 
@@ -280,8 +282,8 @@ Two ways to look at the store with nothing but the `relate` CLI (install line ab
 **Query it from its URL.** `--load` fetches the store into memory, read-only, and runs the statement. This one is the river walk: the ten systems with an intake below the Asheboro outfall.
 
 ```sh
-STORE=https://raw.githubusercontent.com/esbuilds/first-call/PUBLISH_COMMIT/store/first-call.rl
-curl -sL "$STORE" | shasum -a 256   # sha256sum on Linux; should print PUBLISH_SHA256
+STORE=https://raw.githubusercontent.com/esbuilds/first-call/0db7edde38ced3ebf9c492fb2ebbb135aab2b774/store/first-call.rl
+curl -sL "$STORE" | shasum -a 256   # sha256sum on Linux; should print a2735e1b25f29d7eaa47c0cc4514fd75e5c621dacd7dcc87ad378bcd0f82ac29
 relate --load "$STORE" --mode table -c "MATCH (o:Outfall {id: 'NC0026123001'})-[:DISCHARGES_TO]->(s0:Seg)
 MATCH (s:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(u:Utility)
 MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
@@ -320,16 +322,17 @@ Press Connect (leave the password empty; the server checks none), then Run. The 
 
 Only needed to rebuild the store or run the tests. The demo needs none of it.
 
-Requirements: Python 3.10 or later, Node 22 or later (tested with 23), network access, and the `relate` CLI.
+Requirements: Python 3.10 or later for the full suite (3.9 for the judge commands), Node 22 or later (tested with 23), network access, and the `relate` CLI.
 
 ```sh
-python3 -m venv .venv                       # Python 3.10 or later; see the note below
+python3 -m venv .venv                       # 3.10 or later for the full suite; see the note below
 .venv/bin/pip install -r requirements.txt   # pytest, relate-db 1.1.0
 npm ci                                      # @relate/relate-wasm 1.5.0, for the Node tests
-curl -sSfL https://relatedb.ai/install.sh | bash   # relate CLI into ~/.local/bin (1.1.0 or later; tested with 1.3.0)
+curl -sSfL https://relatedb.ai/install.sh | bash   # relate CLI into ~/.local/bin (1.1.0 or later; tested with 1.5.0)
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-The venv must not be built from macOS's own `python3`, which is 3.9: the pipeline uses `str | None` annotations that 3.9 rejects, and `npm test` then fails in its Python parity test. Use Homebrew's (`brew install python@3.12`) or one from python.org. `make demo` is unaffected and runs on 3.9.
+The judge commands (the README's and judges.html's rows) run on macOS's own `python3`, which is 3.9. The full `pytest` run needs 3.10 or later, because some modules in `tools/` and `eval/` use `str | None` annotations at import. If `.venv` was made with 3.9, rebuild it with `python3.12 -m venv --clear .venv` (Homebrew's `brew install python@3.12`, or python.org) and install the requirements again. `make demo` runs on 3.9.
 
 Then:
 

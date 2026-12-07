@@ -1,3 +1,4 @@
+from __future__ import annotations
 import pytest
 from test_nhd import CAPE_FEAR_BBOX
 from test_segments import INTAKES

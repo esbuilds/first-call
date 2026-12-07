@@ -4,6 +4,7 @@ tests/web/nc.test.mjs holds the Cape Fear rows to the main page's. Here, in ever
 call_list_one returns equal the utilities whose intakes a breadth-first walk down FLOWS_TO reaches, and state_line
 answers exactly when that walk reaches a segment that leaves North Carolina.
 """
+from __future__ import annotations
 import json
 import sys
 from collections import defaultdict

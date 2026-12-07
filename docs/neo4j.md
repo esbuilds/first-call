@@ -8,6 +8,7 @@ The scripts below need the `relate` CLI. If you don't have it, this puts it in `
 
 ```sh
 curl -sSfL https://relatedb.ai/install.sh | bash
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ![Neo4j Browser on the First Call store: the July 22 notice, the Asheboro outfall it is about, the ten systems it named and the systems that buy water from them](img/neo4j-browser.png)
@@ -166,7 +167,7 @@ NEO4J_PASSWORD=anything tools/neo4j/serve.sh
 Without a clone, with the Relate CLI installed (the install line is at the top of this page):
 
 ```sh
-STORE=https://raw.githubusercontent.com/esbuilds/first-call/PUBLISH_COMMIT/store/first-call.rl
+STORE=https://raw.githubusercontent.com/esbuilds/first-call/0db7edde38ced3ebf9c492fb2ebbb135aab2b774/store/first-call.rl
 RELATE_AUTH=neo4j:anything relate serve --database :memory: --load "$STORE" --read-only --bolt 7687 --ws-allow-origin https://esbuilds.github.io
 ```
 

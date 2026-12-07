@@ -6,6 +6,7 @@ the pwsids in its reach's zone are exactly the pwsids call_list_one returns for 
 are the numbers the page and the report state. web/data/zones.json is generated (make store) and must
 match a rebuild from the store byte for byte.
 """
+from __future__ import annotations
 import json
 
 import pytest

@@ -5,6 +5,7 @@ this pins the committed counts: the statement reruns in relate-db to the file's 
 claim the page's four lines make is checked against the store. tests/web/lab.test.mjs runs the same
 statement in relate-wasm against the same rows. Counts only: no names, no result values.
 """
+from __future__ import annotations
 import json
 import re
 from pathlib import Path

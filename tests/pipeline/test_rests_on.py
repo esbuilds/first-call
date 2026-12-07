@@ -3,6 +3,7 @@
 The reference is brute force: rerun call_list_one with each sale in play excluded, one at a time, and see
 which rows leave. rests_on must name exactly those sales for exactly those rows. Numbers are graph.md's G1.
 """
+from __future__ import annotations
 import pytest
 import relate
 

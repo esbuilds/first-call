@@ -4,6 +4,7 @@ Intake: {id, name, pwsid, lat, lon, availability}. id is "PWSID-Facility_ID" (th
 PWS_ID carries trailing spaces and one system has several intakes). availability is the
 layer's Source_Availability (Permanent or Emergency).
 """
+from __future__ import annotations
 import json
 import math
 import re

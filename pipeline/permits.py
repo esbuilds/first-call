@@ -38,6 +38,7 @@ permits whose NGP master permit title in ICIS contains "Stormwater" (or is the c
 The decision per family is in docs/decisions/outfalls.md. Blank-title families (NCG22,
 NCG54) and the MS4 title (NCG23) are not flagged.
 """
+from __future__ import annotations
 import csv
 import json
 from pathlib import Path

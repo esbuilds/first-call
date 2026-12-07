@@ -15,6 +15,7 @@ matches row for row, and writes nothing.
 Run: .venv/bin/python -m pipeline.sweep (make store runs it after build_store);
      .venv/bin/python -m pipeline.sweep --check
 """
+from __future__ import annotations
 import hashlib
 import json
 import sys

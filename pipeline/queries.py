@@ -6,7 +6,7 @@ anchors its start node on an indexed key, as Task 1 found unanchored quantified 
 about a minute.
 
 Why ALL SHORTEST. The Cape Fear segment graph is braided: from the Asheboro outfall there
-are about 4.8 billion distinct downstream paths, so enumerating every path (and picking the
+are more than two billion distinct downstream paths, so enumerating every path (and picking the
 least km) never finishes. Relate has no weighted shortest path, so the walk takes every
 path with the fewest segment hops to each intake segment (1 to 4 per intake from Asheboro,
 about 12 ms) and keeps the one with the least km. That is within 0.3 km of the true least-km
@@ -56,6 +56,7 @@ call_list post-processing, step by step (port this 1:1 to JS):
 Two fields go beyond the brief's shapes: Row.name (the SDWIS system name, for display) and
 CallList.systems_conservative (the row count behind people_conservative).
 """
+from __future__ import annotations
 import json
 from functools import cache
 from pathlib import Path

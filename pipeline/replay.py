@@ -16,6 +16,7 @@ The flow clock (pipeline/flow.py) runs here too, as its gate: ELK_GAUGES with th
 flow become Gauge and Reading nodes, and QUERIES["clock_at_seg"] from ELK_RELEASE steps through them. USGS
 first measured the chemical at Louisville about day 8; the mean-flow clock says 10.6 days.
 """
+from __future__ import annotations
 import json
 from pathlib import Path
 

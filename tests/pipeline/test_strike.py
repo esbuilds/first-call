@@ -2,6 +2,7 @@
 
 $cut [] must give call_list_one's rows exactly; a cut changes only which chains are walked, never the store.
 """
+from __future__ import annotations
 import pytest
 import relate
 

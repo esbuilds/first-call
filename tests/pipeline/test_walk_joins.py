@@ -10,6 +10,7 @@ Joins to each of Asheboro's ten river systems' intakes, measured Nov 27, 2026 (b
 Pride 122, Sanford 168, Harnett 203, Dunn 223, Fayetteville PWC 250, Bladen Bluffs 274, Brunswick County,
 CFPUA and Pender County 304 (one reach), Global Cellulose Fiber 307.
 """
+from __future__ import annotations
 import json
 from collections import defaultdict, deque
 from pathlib import Path

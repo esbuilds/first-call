@@ -4,6 +4,7 @@ It must name only labels and relationship types the store has, each of them used
 on, and as a comment it must change no row (relate-db here; relate-wasm in tests/web/calllist.test.mjs,
 the CLI's MCP serve in tests/agent/test_mcp.py).
 """
+from __future__ import annotations
 import re
 
 import pytest

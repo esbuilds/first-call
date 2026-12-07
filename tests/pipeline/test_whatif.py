@@ -1,4 +1,5 @@
 """The what-if in a real Relate transaction: write, read inside it, roll back (run `make store` first)."""
+from __future__ import annotations
 import hashlib
 
 from pipeline.build_store import STORE

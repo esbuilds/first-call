@@ -1,4 +1,5 @@
 """make film's dry run: the beats and the on-screen text each asserts, with no browser and no ffmpeg."""
+from __future__ import annotations
 import json
 import os
 import subprocess

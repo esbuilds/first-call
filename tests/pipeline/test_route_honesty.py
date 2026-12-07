@@ -7,6 +7,7 @@
    gap is 1.345 km at worst over every outfall in the store, and 0.25 to 0.26 km on Asheboro's ten
    river rows (README, "Reading the numbers honestly").
 """
+from __future__ import annotations
 import heapq
 import json
 from collections import defaultdict, deque
@@ -92,3 +93,18 @@ def test_asheboro_rows_are_a_quarter_km_over(river):
             gaps[u] = min(hop_km[t] for t in reached) - min(best[t] for t in reached)
     assert len(gaps) == 10
     assert all(0.25 <= round(g, 2) <= 0.26 for g in gaps.values()), gaps
+
+
+def test_more_than_two_billion_paths_from_asheboro(river):
+    """docs/numbers.md: "more than two billion distinct downstream paths". Counted, not enumerated:
+    the river graph has no cycles, so the paths from a segment are 1 (stop here) plus the paths from
+    each segment it flows to."""
+    down, _, _, start = river
+    paths = {}
+    def n(x):
+        if x not in paths:
+            paths[x] = 1 + sum(n(t) for t, _ in down[x])
+        return paths[x]
+    import sys
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
+    assert n(start[ASHEBORO]) == 2_300_735_603

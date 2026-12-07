@@ -1,4 +1,5 @@
 """Fetch NHDPlus V2.1 flowlines from the Esri-hosted service, cached under data/raw/."""
+from __future__ import annotations
 import csv
 import hashlib
 import io

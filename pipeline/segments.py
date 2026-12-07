@@ -25,6 +25,7 @@ comid where the edge enters b, so a map can light only the part of b below it.
 km_to_mouth is the shortest km from a segment's downstream end to a terminal segment (one
 with no outgoing edge) of the loaded network, counting each segment entered along the way.
 """
+from __future__ import annotations
 import heapq
 from collections import defaultdict
 from typing import TypedDict

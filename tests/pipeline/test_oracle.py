@@ -9,6 +9,7 @@ The walk: from the outfall's segment, every segment downstream over FLOWS_TO (no
 utilities whose intakes draw from those segments (the river systems), then permanent BUYS_FROM
 sales to active buyers, up to three deep (the buyers). People are SDWIS population served.
 """
+from __future__ import annotations
 import json
 from collections import defaultdict, deque
 from pathlib import Path

@@ -3,6 +3,7 @@
 web/data/sweep.json is generated (make store). This rebuilds it from the committed store and
 requires the shipped file to match byte for byte, then pins the numbers the page states.
 """
+from __future__ import annotations
 import json
 import statistics
 

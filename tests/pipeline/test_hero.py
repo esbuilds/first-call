@@ -3,6 +3,7 @@
 Contract numbers are the spike's (spec section 3). The ten notice PWSIDs come from the
 intake ids in test_intakes.NOTICE ("PWSID-Facility_ID").
 """
+from __future__ import annotations
 import json
 import re
 import shutil

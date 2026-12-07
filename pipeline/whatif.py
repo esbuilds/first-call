@@ -11,6 +11,7 @@ writing. Wording: buyers with no other permanent seller in SDWIS, never "no wate
 
 Usage: python -m pipeline.whatif NC0353010
 """
+from __future__ import annotations
 import shutil
 import sys
 import tempfile

@@ -5,6 +5,7 @@ outfall id, so the names cannot shape the list. Every named system must be on th
 and (so far) every one is a river intake: no release names a buyer, so the sales chain is
 not backtested here. Name-to-PWSID mapping and quotes: README "Five DEQ notices, replayed".
 """
+from __future__ import annotations
 import pytest
 import relate
 

@@ -6,6 +6,7 @@ answered truthfully from its downstream set. Sources that get the same answers s
 engine runs once per node of the decision tree, and at every node its split and candidates must equal
 the brute count.
 """
+from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path

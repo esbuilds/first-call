@@ -4,6 +4,7 @@ test_mcp.py serves a writable work copy and expects write_cypher. This serves th
 itself with --read-only: no write_cypher tool, a CREATE through read_cypher is refused, nothing is
 written, and the store's bytes don't change.
 """
+from __future__ import annotations
 import queue
 import subprocess
 import sys

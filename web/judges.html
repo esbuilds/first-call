@@ -44,7 +44,7 @@ code { font: 13px/1.45 var(--mono); font-variant-ligatures: none; }
 button { font: 600 13px var(--body); border: 1px solid var(--sewer); background: var(--paper); color: var(--sewer); padding: 4px 8px; cursor: pointer; }
 button:hover { background: var(--water-wash); }
 pre { margin: 8px 0; background: var(--water-wash); padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.setup { background: var(--land); padding: 10px 12px; }
+.setup { background: var(--land); padding: 10px 12px; margin-top: 20px; }
 .setup p { margin: 0 0 6px; }
 ul { padding-left: 20px; }
 li { margin: 4px 0; }
@@ -63,11 +63,31 @@ footer { margin-top: 28px; padding-top: 10px; padding-bottom: 24px; border-top: 
   <p>Each criterion with its number, the link that shows it on the page, and the one command that checks it. <a href="./">Back to the call list.</a></p>
 </header>
 <main>
+  <h2 id="quick">Five minutes, nothing to install</h2>
+  <ol>
+    <li><a href="./?start=NC0026123001">Asheboro</a>: 77 systems, 1,322,885 people.</li>
+    <li><a href="./?start=NC0026123001&amp;try=second">Check all 139 links</a> with EPA and USGS, live: 139 of 139 matched on Dec 2.</li>
+    <li><a href="./?start=NC0026123001&amp;row=NC0410020">Oak Island's row</a>: it buys from Brunswick County, whose intake is 357.7 river km below the outfall.</li>
+  </ol>
+  <p>No clone, with Relate's CLI (it installs into <code>~/.local/bin</code>): the same headline, read from <code>store/first-call.rl</code> on GitHub.</p>
+  <div class="cmd"><code>curl -sSfL https://relatedb.ai/install.sh | bash</code><button type="button">Copy</button></div>
+  <div class="cmd"><code>export PATH=&quot;$HOME/.local/bin:$PATH&quot;</code><button type="button">Copy</button></div>
+  <div class="cmd"><code>relate --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --mode table -c &quot;MATCH (:Outfall {id: 'NC0026123001'})-[:DISCHARGES_TO]-&gt;(s0:Seg) MATCH (s:Seg)&lt;-[:DRAWS_FROM]-(:Intake)&lt;-[:OPERATES]-(u:Utility) MATCH ALL SHORTEST (s0)-[:FLOWS_TO]-&gt;{0,200}(s) MATCH sales = (u)&lt;-[:BUYS_FROM]-{0,3}(b:Utility) WHERE all(r IN relationships(sales) WHERE r.availability = 'P') AND all(x IN nodes(sales)[1..-1] WHERE x.active) AND (size(relationships(sales)) = 0 OR b.active) WITH DISTINCT b RETURN count(b) AS systems, sum(b.population) AS people&quot;</code><button type="button">Copy</button></div>
+  <pre><code>+---------+---------+
+| systems | people  |
++---------+---------+
+| 77      | 1322885 |
++---------+---------+</code></pre>
+  <p>relate also prints a download line and, on its first run, a telemetry notice. The same store in Claude Code, read-only, from any folder:</p>
+  <div class="cmd"><code>claude mcp add --scope user first-call -- relate serve --database :memory: --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --read-only --mcp stdio</code><button type="button">Copy</button></div>
+
+
   <div class="setup">
-    <p>The commands run from a clone of the repo. Set it up once (Python 3.10 or later; macOS's own <code>python3</code> is 3.9, so use Homebrew's; the CLI line is only for the first row):</p>
+    <p>To rerun the checks from a clone, set it up once (<code>python3</code> 3.9 or later, macOS's own included; the CLI lines are only for the first row). The <code>node</code> rows need Node 22 or later and no npm install; each takes up to 40 s.</p>
     <div class="cmd"><code>python3 -m venv .venv</code><button type="button">Copy</button></div>
     <div class="cmd"><code>.venv/bin/pip install -r requirements.txt</code><button type="button">Copy</button></div>
     <div class="cmd"><code>curl -sSfL https://relatedb.ai/install.sh | bash</code><button type="button">Copy</button></div>
+    <div class="cmd"><code>export PATH=&quot;$HOME/.local/bin:$PATH&quot;</code><button type="button">Copy</button></div>
   </div>
 
   <table>
@@ -87,7 +107,7 @@ footer { margin-top: 28px; padding-top: 10px; padding-bottom: 24px; border-top: 
       </tr>
       <tr id="anygraph">
         <td class="c">Relate and connected context (30)</td>
-        <td><span class="n">4 graphs, one engine</span>The same tools on NC water, Relate's own Cargo workspace, Neo4j's npm packages and FDA predicate lineage, each from a short JSON profile, one read-only hop per statement in relate-wasm. The check recomputes every number on that page with the network blocked. It needs Playwright and Chrome; <code>--port</code> picks a free port.</td>
+        <td><span class="n">4 graphs, one engine</span>The same tools on NC water, Relate's own Cargo workspace, Neo4j's npm packages and FDA predicate lineage, each from a short JSON profile, one read-only hop per statement in relate-wasm. The check recomputes every number on that page with the network blocked. It needs Chrome and Playwright (<code>/usr/bin/python3 -m pip install --user playwright</code>, once; it uses your installed Chrome) and takes about 2 minutes; <code>--port</code> picks a free port.</td>
         <td><a href="./anygraph.html">The any-graph page</a></td>
         <td><div class="cmd"><code>/usr/bin/python3 tools/check_anygraph.py</code><button type="button">Copy</button></div></td>
       </tr>
@@ -138,25 +158,17 @@ footer { margin-top: 28px; padding-top: 10px; padding-bottom: 24px; border-top: 
     <li>Plan reruns the shown statement as <code>PROFILE</code> and draws Relate's own operator tree. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/wasm_smoke.test.mjs">tests/web/wasm_smoke.test.mjs</a></li>
     <li>One <code>.rl</code> file, opened four ways: the <code>relate</code> CLI (<a href="https://github.com/esbuilds/first-call/blob/main/tests/pipeline/test_readme_commands.py">tests/pipeline/test_readme_commands.py</a>), the Python package (<a href="https://github.com/esbuilds/first-call/blob/main/tests/web/calllist.test.mjs">tests/web/calllist.test.mjs</a>), Bolt through <code>relate serve</code> (<a href="https://github.com/esbuilds/first-call/blob/main/tools/check_neo4j_tools.py">tools/check_neo4j_tools.py</a>) and MCP (<a href="https://github.com/esbuilds/first-call/blob/main/tests/agent/test_serve_readonly.py">tests/agent/test_serve_readonly.py</a>).</li>
     <li>The Edit tab runs your own Cypher read-only: each edit goes through <code>EXPLAIN</code> first and is refused if its plan holds a write operator. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/cypher_edit.test.mjs">tests/web/cypher_edit.test.mjs</a></li>
-    <li>Supporting records deletes each relationship in the tab in turn and recreates the ones the list needs: 143 of 19,046 give Asheboro's 77 systems. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/holds.test.mjs">tests/web/holds.test.mjs</a></li>
+    <li>Supporting records deletes each relationship in the tab in turn and recreates the ones the list needs. One minimal set, 143 river links, intake links and sale records of the store's 19,046 relationships, gives Asheboro's 77 systems. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/holds.test.mjs">tests/web/holds.test.mjs</a></li>
     <li>Rerun all: 207 of the 209 Cypher statements the graph agent wrote on Nov 30 give the same rows in the tab. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/reruns.test.mjs">tests/web/reruns.test.mjs</a></li>
     <li>Three fixes from our reports, merged upstream: #1251 on Dec 3, #1270 and #1308 on Dec 4. None is in a release yet. <a href="https://github.com/esbuilds/first-call/blob/main/docs/relate.md#reported-upstream">Reported upstream</a></li>
   </ul>
 
   <h2 id="rl">The tab and the .rl file</h2>
   <p>The page, hosted or from <code>make demo</code>, runs relate-wasm 1.5.0 on <code>web/data/graph.json</code>, not on <code>store/first-call.rl</code>. relate-wasm has no way to open <code>.rl</code> bytes (<a href="https://github.com/esbuilds/first-call/blob/main/docs/decisions/wasm.md">docs/decisions/wasm.md</a>), so <code>make store</code> writes both from one build. The tab and the CLI run the same statements, from <code>web/data/queries.json</code>, and the tests hold the tab's rows to the rows Python gets from the <code>.rl</code> file (<a href="https://github.com/esbuilds/first-call/blob/main/tests/web/calllist.test.mjs">tests/web/calllist.test.mjs</a>).</p>
-  <p>To query the <code>.rl</code> file itself, with no clone, install Relate's CLI and load the store from GitHub:</p>
-  <div class="cmd"><code>curl -sSfL https://relatedb.ai/install.sh | bash</code><button type="button">Copy</button></div>
-  <div class="cmd"><code>relate --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --mode table -c "MATCH (n:Notice)-[:NAMED]-&gt;(u:Utility) RETURN n.date AS date, count(u) AS named"</code><button type="button">Copy</button></div>
-  <pre><code>+--------------+-------+
-| date         | named |
-+--------------+-------+
-| &quot;2026-07-22&quot; | 10    |
-+--------------+-------+</code></pre>
+  <p>The <code>relate --load</code> line <a href="#quick">at the top</a> queries the <code>.rl</code> file itself, with no clone.</p>
 
   <h2 id="claude">Ask it from Claude</h2>
-  <p>Relate's own MCP server puts the store in front of Claude Code with one line and no clone; it needs only the <code>relate</code> CLI (the third setup line above). It loads <code>store/first-call.rl</code> from GitHub read-only, so Claude gets <code>read_cypher</code> and <code>get_schema</code> and no write tool.</p>
-  <div class="cmd"><code>claude mcp add first-call -- relate serve --database :memory: --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --read-only --mcp stdio</code><button type="button">Copy</button></div>
+  <p>The <code>claude mcp add</code> line <a href="#quick">at the top</a> puts the store in front of Claude Code through Relate's own MCP server, with no clone. It loads <code>store/first-call.rl</code> from GitHub read-only, so Claude gets <code>read_cypher</code> and <code>get_schema</code> and no write tool.</p>
   <p>One <code>read_cypher</code> call, sent to that server with no model involved: does Oak Island's water come from below the Asheboro outfall, and through whom?</p>
   <pre><code>MATCH (:Outfall {id: 'NC0026123001'})-[d:DISCHARGES_TO]-&gt;(s0:Seg)
 MATCH sales = (:Utility {pwsid: 'NC0410020'})-[:BUYS_FROM]-&gt;{0,3}(u:Utility)
@@ -169,13 +181,14 @@ ORDER BY size(buys_from), river_km LIMIT 1</code></pre>
   <pre><code>"rows":[{"buys_from":["OAK ISLAND, TOWN OF","BRUNSWICK COUNTY WATER SYSTEM"],"river_km":357.7}]   4.5 ms</code></pre>
   <p>The same 357.7 river km the page shows on Oak Island's row. The Claude Desktop config is in <a href="https://github.com/esbuilds/first-call/blob/main/docs/relate.md#ask-it-from-claude-over-mcp">Ask it from Claude</a> in docs/relate.md.</p>
 
-  <h2>What the list does not say</h2>
+  <h2 id="limits">What the list does not say</h2>
   <ul>
-    <li>Who is downstream of an outfall, not who caused anything, and nothing about concentrations at anyone's tap.</li>
+    <li>Who is downstream of an outfall, not who caused anything; the call list carries nothing about concentrations at anyone's tap. One tab, Lab record, counts EPA's 2013 to 2016 survey samples for 1,4-dioxane against the list; it isn't a statement about anyone's water today, or about where the chemical came from.</li>
     <li>A river row draws from a reach below the outfall. It does not say its water came from this outfall.</li>
     <li>A buyer row buys from the seller shown over a permanent SDWIS link. It may also have wells or other sellers.</li>
     <li>People served is SDWIS's figure for each system, not people drinking Cape Fear water.</li>
-    <li>Hours are at mean annual flow, not a forecast; summer low flow is slower. Tidal water gets no clock.</li>
+    <li>Hours are when the peak of a release arrives, not its leading edge, at mean annual flow; they are not a forecast. Summer low flow is slower, and a release that lasts days arrives over days. Tidal water gets no clock.</li>
+    <li>Source check asks the same agency datasets the store was built from, so it catches build errors and stale records, not errors in the agencies' own data. It confirms each river reach is downstream of the start, not the route between. If an agency doesn't answer, it uses responses recorded Dec 2 and says so.</li>
     <li>Phone numbers are SDWIS administrative contacts, not duty lines.</li>
     <li>A struck sale record reruns the list in the tab only. It says nothing about any system's water.</li>
   </ul>

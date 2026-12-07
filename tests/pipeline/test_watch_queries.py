@@ -1,6 +1,7 @@
 """watch_starts (wave 5 D, P1) is a new key only: the 25 statements main had at 4a01849 stay byte-identical,
 and both shipped copies of the contract are QUERIES as build_store writes it. The watch's own proof, against
 call_list_one_seg for every utility, is tests/web/watch.test.mjs (it needs web/snap.js)."""
+from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path

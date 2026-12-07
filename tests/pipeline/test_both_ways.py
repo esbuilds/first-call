@@ -3,6 +3,7 @@
 162 pairs, 6 permanent both ways; 41 chains into Sanford under the default path mode, 35 with ACYCLIC; and
 call_list_one with ACYCLIC on its sales chain returns the same rows from Asheboro.
 """
+from __future__ import annotations
 import pytest
 import relate
 

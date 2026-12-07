@@ -11,6 +11,7 @@ tests/pipeline/test_saved_answer.py fails when the block drifts from the store o
 
 Run: .venv/bin/python -m pipeline.saved_answer (make store runs it after the sweep).
 """
+from __future__ import annotations
 import datetime
 import hashlib
 import json

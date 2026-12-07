@@ -1,4 +1,5 @@
 """The flow clock (pipeline/flow.py, QUERIES clock_at): the method, its Elk River gate, and the store."""
+from __future__ import annotations
 import json
 from pathlib import Path
 

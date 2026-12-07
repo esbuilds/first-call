@@ -41,6 +41,7 @@ Map files:
   where the map draws a buyer; the page says so.
 - nc.geojson: the NC outline from the Census 1:5,000,000 cartographic boundary file.
 """
+from __future__ import annotations
 import json
 import math
 import os

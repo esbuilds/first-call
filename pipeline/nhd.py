@@ -17,6 +17,7 @@ so ids like 250028857 come back rounded to 250028800 and collide (445 distinct v
 across 35,777 reaches); they cannot be joined, so the node is recovered from geometry.
 Hydroseq is not used. Divergences (one node feeding several reaches) yield several edges.
 """
+from __future__ import annotations
 import json
 import math
 from collections import defaultdict

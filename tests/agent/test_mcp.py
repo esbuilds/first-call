@@ -2,6 +2,7 @@
 
 Drives `relate serve --mcp stdio` with newline-delimited JSON-RPC over subprocess pipes.
 """
+from __future__ import annotations
 import hashlib
 import json
 import queue

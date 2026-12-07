@@ -17,6 +17,7 @@ Limits: eq. 12 is a regression on 939 tracer measurements, mostly at flows well 
 drought lows, so very low R is an extrapolation; one gauge stands for every segment assigned to it; S is
 fixed at 1e-3 because the factor moves under 8 percent between 1e-4 and 1e-2.
 """
+from __future__ import annotations
 import csv
 import io
 import json

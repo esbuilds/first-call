@@ -3,6 +3,7 @@
 call_list_one bounds the sales chain at {0,3}; depths 4 and 5 run a copy with only that bound raised to
 {0,5}, built here so pipeline/queries.py stays as it is.
 """
+from __future__ import annotations
 import sys
 from pathlib import Path
 

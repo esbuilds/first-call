@@ -3,6 +3,7 @@
 The card's sentence is written into the PNG as a tEXt "Comment" by the same run that draws it, so a store
 whose counts move fails here until the card is redrawn.
 """
+from __future__ import annotations
 import re
 import sys
 from pathlib import Path

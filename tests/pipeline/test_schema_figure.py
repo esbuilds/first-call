@@ -3,6 +3,7 @@
 The figure is regenerated here from store/first-call.rl, and the committed file must match it apart from
 the embedded fonts, so a rebuilt store with stale art fails.
 """
+from __future__ import annotations
 import re
 import sys
 import xml.etree.ElementTree as ET

@@ -12,6 +12,7 @@ row, permanent (P) over emergency (E) over seasonal (S) over other (O). With cws
 default) the buyer must also be a community water system, which gives 864 edges; without it
 879 (active buyers of any type), 452 P / 424 E / 3 S.
 """
+from __future__ import annotations
 import csv
 import re
 from pathlib import Path

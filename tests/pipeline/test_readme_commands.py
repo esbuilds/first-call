@@ -3,6 +3,7 @@ right after it) the output must match line for line. A block this test can't run
 with the reason. A new block is run unless it's listed, so a README command can't go stale unnoticed:
 wave 3 B's $max_sales broke the headline call-list command and nothing failed.
 """
+from __future__ import annotations
 import re
 import shutil
 import subprocess
@@ -23,7 +24,7 @@ NOT_RUN = {
     "make agent": "needs an API key or a Claude client",
     "python3 -m venv": "the setup steps this test runs inside a venv already",
     "npm test": "the test suites themselves",
-    "relate --load https://": "fetches the store from GitHub; the Bolt example's statement, which gives the same row on the local store",
+    "relate --load https://": "fetches the store from GitHub; test_no_clone_blocks runs it on the committed store",
     "claude mcp add": "changes the reader's Claude Code config; tests/agent/test_serve_readonly.py runs the server it adds",
 }
 
@@ -68,3 +69,18 @@ def test_readme_is_short_and_holds_no_held_markers():
     assert len(text.split()) < 2000, f"README.md is {len(text.split())} words; move a section to docs/"
     for marker in ("HELD", "LANE-B", "PLACEHOLDER"):
         assert marker not in text, marker
+
+
+LOAD = "relate --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl"
+
+
+@pytest.mark.parametrize("line, first, cmd, shown", [pytest.param(*b, id=b[0]) for b in blocks() if b[1].startswith(LOAD)])
+def test_no_clone_blocks(line, first, cmd, shown):
+    """The no-clone `relate --load <raw GitHub URL>` blocks, run on the committed store (the same bytes as
+    GitHub's main): the output shown must match line for line."""
+    if not shutil.which("relate"):
+        pytest.skip("the relate CLI isn't on PATH")
+    assert shown is not None, f"{line}: no output shown"
+    run = subprocess.run(["bash", "-c", cmd.replace(LOAD, "relate -d store/first-call.rl --read-only")],
+                         cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert lines(run.stdout) == lines(shown), f"{line}: output differs\nstderr: {run.stderr[-1000:]}"

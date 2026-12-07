@@ -1,4 +1,5 @@
 """Wave 3 audit pins: numbers a judge can check against the store and against NC's 2025 water supply plans."""
+from __future__ import annotations
 import json
 
 import pytest

@@ -3,6 +3,7 @@
 The page shows it at first paint and only then reruns call_list_one in the tab, so a stale block would
 put the wrong answer on screen for the first second. This fails before that can ship.
 """
+from __future__ import annotations
 import pytest
 import relate
 

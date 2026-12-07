@@ -98,7 +98,7 @@ test("judges page: every command appears verbatim in the README or in docs/", ()
 test("judges page: every link is the page itself, a deep link into it or the eval page, the README, docs/relate.md's Reported upstream or Ask it from Claude, a repo file, or the mark's icons", () => {
   for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
     if (href.startsWith("data:image/svg+xml,")) continue; // the inline favicon (tests/web/logo.test.mjs holds it to web/favicon.svg)
-    assert.match(decode(href), /^(favicon-32\.png|apple-touch-icon\.png|\.\/((anygraph|eval)\.html)?(\?.*)?|https:\/\/github\.com\/esbuilds\/first-call(#readme|\/blob\/main\/(docs\/relate\.md#(reported-upstream|ask-it-from-claude-over-mcp)|(docs|pipeline|tests|tools|web)\/[\w\/.-]+)))$/, href);
+    assert.match(decode(href), /^(#[a-z]+|favicon-32\.png|apple-touch-icon\.png|\.\/((anygraph|eval)\.html)?(\?.*)?|https:\/\/github\.com\/esbuilds\/first-call(#readme|\/blob\/main\/(docs\/relate\.md#(reported-upstream|ask-it-from-claude-over-mcp)|(docs|pipeline|tests|tools|web)\/[\w\/.-]+)))$/, href);
   }
 });
 
@@ -124,7 +124,8 @@ test("judges page: What Relate does here links files that exist, and each number
   }
 });
 
-test("judges page: the .rl query's output is the one docs/relate.md shows", () => {
-  const shown = decode(html.slice(html.indexOf('id="rl"')).match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)[1]);
-  assert.ok(read("docs/relate.md").includes("```text\n" + shown + "\n```"));
+test("judges page: the no-clone query's output is the one the README shows (test_readme_commands.py runs it)", () => {
+  const shown = decode(html.slice(html.indexOf('id="quick"')).match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)[1]);
+  assert.ok(read("README.md").includes("```text\n" + shown + "\n```"));
+  assert.match(shown, /\| 77 +\| 1322885 \|/);
 });

@@ -9,6 +9,7 @@ and no names. A detection is EPA's AnalyticalResultsSign "=", a result at or abo
 The join to the list is one Relate statement (LAB_RECORD), run here on the store and again in the tab.
 tests/pipeline/test_lab_record.py and tests/web/lab.test.mjs pin both runs to the same rows.
 """
+from __future__ import annotations
 import csv
 import json
 import sys

@@ -1,4 +1,5 @@
 """B2, the Elk River 2014 replay: fetch caches (no network in these tests) and the corridor walk."""
+from __future__ import annotations
 import json
 from collections import defaultdict
 

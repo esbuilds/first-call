@@ -1,4 +1,5 @@
 """Terminated permits (ICIS PERMIT_STATUS_CODE TRM): carried onto Permit, tagged on the page, kept in every count."""
+from __future__ import annotations
 import json
 
 import pytest

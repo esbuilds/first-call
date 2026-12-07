@@ -1,4 +1,5 @@
 """tools/gifs.py's dry run: the four Devpost gallery GIFs and the on-screen text each asserts, no browser, no ffmpeg."""
+from __future__ import annotations
 import json
 import os
 import subprocess
