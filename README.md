@@ -2,11 +2,13 @@
 
 Rivers and water sales, walked as one Relate graph.
 
+Relate, Neo4j's embedded graph database, runs it in your browser tab.
+
 1.3 million people are served by water systems fed by the river below one NC outfall. The state's notice named 10. Following the river and the pipes finds 77.
 
 Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got all 57 list and count answers right. With web search it got 3 of 57 ([the board](docs/agent.md#two-agents-same-25-questions)).
 
-The graph is checked against the government. Source check sends every hop on the list, live, to the agency that owns it: each water sale to EPA's SDWIS record, each river reach to USGS. On Dec 2 all 139 of Asheboro's hops matched, and so did all 879 sale records in the graph. And Supporting records names the records the answer rests on: 143 of 19,046.
+Source check sends every hop on the list, live, to the agency that owns it: each water sale to EPA's SDWIS record, each river reach to USGS. On Dec 2 all 139 of Asheboro's hops matched, and so did all 879 sale records in the graph. And Supporting records names the records the answer rests on: 143 of 19,046.
 
 Four Relate issues found here went upstream with repros; three were fixed and merged within 3 days ([the list](docs/relate.md#reported-upstream)).
 
@@ -30,7 +32,7 @@ When something goes into a river, a duty officer has to work out which water sys
 
 Which relationships matter: one Cypher statement, `call_list_one`, walks the river from the outfall (`FLOWS_TO`), then the water sales up to three deep (`BUYS_FROM`), and returns the path behind every row.
 
-Three more tabs sit beside the list and Source check:
+Beside the list, three more tabs:
 
 - **Supporting records.** 143 relationships are enough to give Asheboro's 77; with only those left, taking any one away changes the list. It is one such set: another order gives 142 ([how](docs/relate.md)).
 - **Notice chain.** The list as the path a notice takes: at the top, the 10 river systems DEQ's notice named; under each, the systems that buy water from it, by SDWIS sale record. That is the channel the federal public-notice rule (40 CFR 141.201(c)(1)) sets for violations and the other situations it lists. A buyer with two sellers could sit under either; this is one way to draw it ([more](docs/numbers.md)).
