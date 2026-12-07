@@ -349,7 +349,7 @@ test("the list prints and copies as a call sheet, its numbers dial, and its hour
   assert.ok(html.includes('.cols::after { content: "Called / time / reached"; }'), "the printed sheet has no column to note each call");
   assert.ok(app.includes('`<a class="phone" href="${telHref(r)}">'), "the numbers are not tel: links");
   assert.ok(html.includes('Hours<span class="wide">, <span id="hours-basis">mean annual flow</span></span>') && app.includes('$("hours-basis").textContent = hoursBasis(false);'), "the column header does not name the hours' basis");
-  assert.ok(app.includes('["Order", "System", "PWSID", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\\t")'), "Copy list has no header row");
+  assert.ok(app.includes('["Order", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\\t")'), "Copy list has no header row with Buys from");
   assert.ok(app.includes('say("Diesel in North Buffalo Creek, Greensboro"') && app.includes('say("Sewer overflow to Thorntons Creek, Coats"'), "an incident preset does not name itself above the figures");
 });
 

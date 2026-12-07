@@ -6,6 +6,10 @@ For the duty officer after a discharge into a river: every water system downstre
 
 Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
+[Open the page](https://esbuilds.github.io/first-call/), [the judges page](https://esbuilds.github.io/first-call/judges.html), [five minutes](#setup-and-run)<!--video-link-->, [each criterion](#where-each-criterion-is-answered), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
+
+![First Call on Asheboro's 77 systems, with Oak Island's row and its path open](docs/img/first-call.png)
+
 1.3 million people are served by water systems that draw from the river below one NC outfall, or buy from one that does. The state's notice named 10. First Call lists 77: all 10, and 67 that buy water from a system on the list.
 
 Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got all 57 list and count answers right. With web search it got 3 of 57 ([the board](docs/agent.md#two-agents-same-25-questions)).
@@ -13,8 +17,6 @@ Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got a
 Source check sends every hop on the list, live, to the agency that owns it: each water sale to EPA's SDWIS record, each river reach to USGS. On Dec 2 all 139 of Asheboro's hops matched, and so did all 879 sale records in the graph.
 
 Four Relate issues found here went upstream with repros; fixes for three are merged in relatedb/relate (#1251, #1270, #1308); none is in a release yet ([the list](docs/relate.md#reported-upstream)).
-
-[Open the page](https://esbuilds.github.io/first-call/), [the video](https://youtu.be/_j8Phscvm4g), [where each criterion is answered](#where-each-criterion-is-answered), [five minutes](#setup-and-run), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
 
 To check the Cypher without Relate, 35 lines of plain Python walk `web/data/graph.json` and agree with `call_list_one` on all 759 non-stormwater outfalls, with only pytest:
 
@@ -43,8 +45,6 @@ Beside the list, three more tabs:
 **Two agents, same 25 questions.** One answered with Cypher over the store, one with web search, scored against answers timestamped with OpenTimestamps in a Bitcoin block before the scored run. Yes/no: both 18 of 18. The key and the graph agent read the same store, so this measures agreement with it; [Setup, caveats, transcripts](docs/agent.md#two-agents-same-25-questions).
 
 Measured in a [pre-registered eval](docs/agent.md#the-same-question-with-and-without-the-graph): with the graph, every run named every system; with raw files, Osborne's median run named 39 of 78.
-
-![First Call on Asheboro's 77 systems, with Oak Island's row and its path open](docs/img/first-call.png)
 
 ## Setup and run
 

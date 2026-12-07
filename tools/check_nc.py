@@ -103,6 +103,26 @@ def main():
             check(s == yadkin, f"offline, Yadkin pin: {s['head']!r}, {s['rows']} rows, state line kept")
             ctx.close()
 
+            # A failed data load (cold judge 3: a 503 on graph.json) shows an error line and Retry, then Retry loads it.
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900}, service_workers="block")
+            page = ctx.new_page()
+            fail_once = {"left": 1}
+            def graph_503(route):
+                if fail_once["left"]:
+                    fail_once["left"] -= 1
+                    return route.fulfill(status=503, body="Service Unavailable")
+                return route.continue_()
+            page.route("**/data/nc/graph.json", graph_503)
+            page.goto(url + "nc.html?start=NC0026123001")
+            page.wait_for_function("document.getElementById('status').dataset.failed === 'true'", timeout=60000)
+            st = page.evaluate("document.getElementById('status').textContent")
+            check("didn't load" in st and "503" in st and page.locator("#status button").inner_text() == "Retry",
+                  f"503 on graph.json: {st!r} with a Retry button")
+            page.click("#status button")
+            page.wait_for_function(READY, timeout=120000)
+            check(page.evaluate(STATE)["head"] == "77 water systems · 1,322,885 people served", "Retry loads the graph: Asheboro answers")
+            ctx.close()
+
             ctx = browser.new_context(viewport={"width": 360, "height": 800})
             page = ctx.new_page()
             page.goto(url + YADKIN)

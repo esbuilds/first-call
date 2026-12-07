@@ -72,7 +72,7 @@ def main():
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(url)
                 ready(page)
-                page.click("[data-sample-play]")
+                page.locator("[data-sample-play]:visible, [data-sample-start]:visible").first.click()  # wave 12 (H1): idle, wide screens show Play on the list's line
                 page.wait_for_function(STEP, arg="shift1", timeout=60000)
                 s = page.evaluate("window.__firstCall.sample")
                 check(s.get("open") == 54 and s.get("listed") == 61 and CLOSING in s.get("line", ""), f"{w} px: shift 1 ends on 54 of 61 and the Harnett line ({s.get('open')} of {s.get('listed')})")

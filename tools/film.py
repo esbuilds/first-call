@@ -313,7 +313,7 @@ def image_page(paths, wrap, img):
 
 
 def readme_board():
-    """README.md paragraph 3's two-agent numbers: (questions, graph, of, web, of). "All N" means N of N."""
+    """README.md's board sentence (found by its wording, not its paragraph), the two-agent numbers: (questions, graph, of, web, of). "All N" means N of N."""
     text = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
     m = re.search(r"Asked the same (\d+) questions three times, .*? with this graph got all (\d+) list and count answers right\. With web search it got (\d+) of (\d+) ", text)
     if not m:

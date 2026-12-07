@@ -241,8 +241,15 @@ def main():
                         page.wait_for_timeout(200)
                         w = page.evaluate("window.__traceStop()")
                         check(not w["bad"] and w["last"] == ["609", "609"], f"{tag} stop 4 trace: after Undo, caption and cards read 609 (last {w['last']}, differ {w['bad'][:3]})")
+                    if i in (1, 2) and tag == "phone":
+                        # Wave 12 (M2): "shown here" means on screen; on a phone the drawer sits under the whole list.
+                        inview = page.evaluate("(() => { const b = document.getElementById('cypher').getBoundingClientRect(); return b.top < innerHeight && b.bottom > 0; })()")
+                        check(inview, f"{tag} stop {i}: the Cypher drawer is on screen")
                     if i == 5:
                         check("no path" in s["checkout"].lower() and "raleigh" in s["checkout"].lower(), f"{tag} stop 5: Raleigh shows no path ({s['checkout'][:80]!r})")
+                        # Wave 12 (M1): and the answer is on screen, not written into a hidden tab.
+                        r = page.evaluate("(() => { const e = document.getElementById('checkout'), b = e.getBoundingClientRect(); return e.checkVisibility() && b.bottom > 0 && b.top < innerHeight; })()")
+                        check(r, f"{tag} stop 5: the Raleigh answer is visible on screen")
                     if i == 6:
                         check((s["head"] or "").upper() == "STORM MODE: 29 STARTING POINTS", f"{tag} stop 6: header {s['head']!r}")
                         check(page.evaluate("document.getElementById('strikeall').hidden"), f"{tag} stop 6: no strike-all strip in storm mode")

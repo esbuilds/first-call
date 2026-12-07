@@ -7,12 +7,24 @@ import { ncList, PLACED, sourcesByBasin, sourceText, stateLineText } from "./nc-
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (n ?? 0).toLocaleString("en-US");
-const status = (t) => ($("status").textContent = t);
-const json = async (p) => {
-  const r = await fetch(new URL(p, import.meta.url));
-  if (!r.ok) throw new Error(`Could not load ${p}: ${r.status}`);
-  return r.json();
-};
+const status = (t) => { if (!$("status").dataset.failed) $("status").textContent = t; }; // a failure line stays
+// A failed load (a 503, the network gone) says so, with a Retry that loads the page and its data again, instead of
+// leaving "Loading" on screen. Every load below goes through json() or openDb, so this is the one place it stops.
+function failed(err) {
+  if (!$("status").dataset.failed) {
+    $("status").textContent = `The statewide graph didn't load: ${err.message}. `;
+    $("status").dataset.failed = "true";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Retry";
+    b.addEventListener("click", () => location.reload());
+    $("status").append(b);
+  }
+  throw err;
+}
+const json = (p) => fetch(new URL(p, import.meta.url))
+  .then((r) => { if (!r.ok) throw new Error(`${p} answered ${r.status}`); return r.json(); })
+  .catch(failed);
 
 const t0 = performance.now();
 const graphP = json("data/nc/graph.json");
@@ -43,7 +55,7 @@ const graph = await graphP;
 const outfalls = new Map(graph.nodes.Outfall.map((o) => [o.id, o]));
 const picker = graph.nodes.Outfall.filter((o) => !o.stormwater);
 $("outfalls").innerHTML = picker.map((o) => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join("");
-const db = await openDb({ graph });
+const db = await openDb({ graph }).catch(failed);
 const seconds = ((performance.now() - t0) / 1000).toFixed(1);
 const n = Object.fromEntries(Object.entries(graph.nodes).map(([k, v]) => [k, v.length]));
 status(`Statewide graph ready in ${seconds} s: ${fmt(n.Seg)} river segments in the tab.`);

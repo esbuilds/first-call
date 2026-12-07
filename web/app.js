@@ -1938,6 +1938,8 @@ let sample = null;
 const loadSample = () => (sample ??= import("./drill-play.js").then((m) => m.mountSample(samplePage)));
 const sampleView = async () => ((sample || new URLSearchParams(location.search).has("drill")) ? (await loadSample()).onView() : ($("sample-drill").hidden = !samplePage.ok()));
 $("sample-drill").addEventListener("click", (e) => { if (!sample && e.target.closest("[data-sample-play]")) loadSample().then((s) => s.play()); });
+// Wave 12 (H1): the list line's Play control presses the box's own button, which opens the box.
+document.addEventListener("click", (e) => { if (e.target.closest("[data-sample-start]")) $("sample-drill").querySelector("[data-sample-play]").click(); });
 $("drill-link").addEventListener("click", async () => (await loadSample()).copyLink($("drill-line")));
 // A drill saved in this browser comes back on load. A saved copy that does not import stays saved (paintDrill
 // says so) until a new drill or an import replaces it.
@@ -2266,16 +2268,20 @@ const until = (test, ms = 30000) => new Promise((resolve, reject) => {
   tick();
 });
 const OAK = "NC0410020"; // Oak Island: a buyer under Brunswick County
+// Wave 12 (M2): on a phone the drawer sits under the whole list, so a stop that shows it brings it into view.
+const narrow = () => matchMedia("(max-width: 560px)").matches;
 const TOUR = [
   { line: "The whole call list comes from one Cypher statement, shown here in full.",
     run: async () => {
       $("caption").querySelector('[data-q="river"]').click(); // the systems count opens the statement behind the list
       await until(() => $("cypher").open);
+      if (narrow()) $("cypher").scrollIntoView({ block: "start" });
     } },
   { line: "The Plan tab shows the steps the engine runs for that same statement.",
     run: async () => {
       document.querySelector('.qview [data-view="plan"]').click();
       await until(() => !$("qplan").hidden && $("qplan").innerText.length > 50);
+      if (narrow()) $("cypher").scrollIntoView({ block: "start" });
     } },
   { line: "Oak Island is downstream of this outfall and buys water from Brunswick County.",
     run: async () => {
@@ -2302,11 +2308,16 @@ const TOUR = [
       $("checkname").value = "Raleigh";
       $("check").requestSubmit();
       await until(() => $("checkout").querySelector("p"));
+      // Wave 12 (M1): the answer lives in the Tools tab; open it, so the stop shows what it says.
+      document.querySelector('.lenses [data-lens="tools"]').click();
+      $("checkout").scrollIntoView({ block: "center" });
     } },
   { line: "Storm mode: the major outfalls in this upper-basin box, all as starting points at once.",
     run: async () => {
+      document.querySelector('.lenses [data-lens="list"]').click(); // back from stop 5's Tools tab
       if (!startStorm([[35.5, -80.3], [36.4, -78.8]])) throw new Error("tour: no major outfall in the storm box");
       await until(() => view?.kind === "storm" && document.body.dataset.stage === "done", 60000);
+      $("caption").scrollIntoView({ block: "start" }); // wave 12 (M2): the storm's headline, not mid-list
     } },
   { line: "Take one sale record away: without Johnston Co-West buying from Harnett, the list goes from 77 to 61.",
     run: async () => {
@@ -2506,6 +2517,7 @@ function fillPrintHead() {
   const when = new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" });
   $("printhead").innerHTML = `<p class="ph-start">Call sheet: ${esc(start)}</p>${lede ? `<p>${esc(lede)}</p>` : ""}
     <p>${esc($("answer-head").textContent)}. Hours at ${esc(hoursBasis(true))}. ${esc(data)}</p>
+    ${view.cut ? `<p>${saleLine(view.cut)}: ${int(view.cl.systems - listCl().systems)} systems left the list and are not on this sheet. Undo the strike to print all ${int(view.cl.systems)}.</p>` : ""}
     <p>Phone numbers are SDWIS administrative contacts, not duty lines.</p>
     <p>Printed ${esc(when)} from ${esc(location.href)}</p>`;
 }
@@ -2518,8 +2530,12 @@ $("print-sheet").addEventListener("click", () => {
 function listText() {
   const cl = listCl(), basis = "mean annual flow"; // the rows' own hours; the flow clock times river rows only
   const hours = (r) => (r.clock === "refused" ? "no estimate, tidal" : r.hours == null ? "" : `${r.clock === "warning" ? "at least " : ""}${toFixedEven(r.hours, 0)}`);
-  const lines = cl.rows.map((r, i) => [i + 1, r.name, r.pwsid, r.people ?? "", km1(r.riverKm), hours(r), r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : ""].join("\t"));
-  return [["Order", "System", "PWSID", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\t"), ...lines].join("\n") + "\n";
+  // Wave 12 (M5): the order of the sheet on screen and on paper, each river system followed by its buyers.
+  const at = new Map([...$("sheet").querySelectorAll("[data-pwsid]")].map((li, i) => [li.dataset.pwsid, i]));
+  const rows = [...cl.rows].sort((a, b) => (at.get(a.pwsid) ?? 1e9) - (at.get(b.pwsid) ?? 1e9));
+  const lines = rows.map((r, i) => [i + 1, r.name, r.pwsid, r.via ? view.names.get(r.via) ?? r.via : "", r.people ?? "", km1(r.riverKm), hours(r),
+    r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : ""].join("\t"));
+  return [["Order", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\t"), ...lines].join("\n") + "\n";
 }
 $("copy-list").addEventListener("click", async () => {
   if (!view) return;

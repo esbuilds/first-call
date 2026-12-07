@@ -208,6 +208,18 @@ def main():
                       f"{width} px: headline, then a {y['map'][2]:.0f} px map strip, then the first call (ends at {y['first'][1]:.0f} of {height} px)")
                 page.close()
 
+            # Wave 12 (H1): the call list on the first screen of a wide window, with phones: rows 1 to 4 at 1440x900, row 1 at
+            # 1024x768. The idle Sample handoff box gives its room back (its Play control sits on the list's own line).
+            for width, height, n in ((1440, 900, 4), (1024, 768, 1)):
+                page = browser.new_page(viewport={"width": width, "height": height})
+                page.goto(url)  # not load(): it presses Expand all; a judge's first screen has the groups closed
+                skip_story(page, 20000)
+                page.wait_for_function("document.body.dataset.stage === 'done'", timeout=30000)
+                page.wait_for_timeout(1500)
+                bottom = page.evaluate(f"document.querySelector('#sheet > .sys:nth-child({n})').getBoundingClientRect().bottom")
+                check(bottom <= height, f"{width}x{height}: row {n} of the call list ends at {bottom:.0f}, on the first screen")
+                page.close()
+
             # map.fit once framed empty river here: a padding option that left no map won the zoom comparison.
             for width, height in ((1024, 800), (1100, 800)):
                 page = browser.new_page(viewport={"width": width, "height": height})
