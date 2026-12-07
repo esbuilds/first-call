@@ -91,11 +91,11 @@ Claude Desktop: put this under `mcpServers` in `claude_desktop_config.json` and 
 
 From a clone, `--database /full/path/to/store/first-call.rl` in place of `--database :memory: --load ...` serves the file itself, read-only. `make agent` prints a Desktop config for a writable work copy ([agent.md](agent.md)).
 
-**One call, as the server answers it.** The question: does Oak Island's water come from below the Asheboro outfall, and through whom? This is the `read_cypher` call, written by hand to show its shape (a Claude client writes its own):
+**One call, as the server answers it.** The question: does Holly Springs' water come from below the Asheboro outfall, and through whom? This is the `read_cypher` call, written by hand to show its shape (a Claude client writes its own):
 
 ```cypher
 MATCH (:Outfall {id: 'NC0026123001'})-[d:DISCHARGES_TO]->(s0:Seg)
-MATCH sales = (:Utility {pwsid: 'NC0410020'})-[:BUYS_FROM]->{0,3}(u:Utility)
+MATCH sales = (:Utility {pwsid: 'NC0392050'})-[:BUYS_FROM]->{0,3}(u:Utility)
 WHERE all(r IN relationships(sales) WHERE r.availability = 'P')
 MATCH (u)-[:OPERATES]->(:Intake)-[:DRAWS_FROM]->(s:Seg)
 MATCH river = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
@@ -107,10 +107,10 @@ ORDER BY size(buys_from), river_km LIMIT 1
 The server's reply (its `stats` and `plan` fields cut here):
 
 ```text
-{"columns":["buys_from","river_km"],"columnTypes":["LIST","FLOAT"],"rows":[{"buys_from":["OAK ISLAND, TOWN OF","BRUNSWICK COUNTY WATER SYSTEM"],"river_km":357.7}], ... "elapsed_ms":4.53, ...}
+{"columns":["buys_from","river_km"],"columnTypes":["LIST","FLOAT"],"rows":[{"buys_from":["HOLLY SPRINGS, TOWN OF","HARNETT REGIONAL WATER"],"river_km":174.4}], ... "elapsed_ms":0.83, ...}
 ```
 
-Oak Island buys water from Brunswick County, whose intake is 357.7 river km below the outfall, the number the page shows on Oak Island's row. A `CREATE` sent through the same tool comes back `isError: true`, "Only MATCH queries are allowed for read-query". Run on CLI 1.3.0 on 2026-12-06, with no model in the loop; `tests/agent/test_serve_readonly.py` sends this statement, read from this page, through a read-only server and checks the row. The pre-registered spill eval ran Claude through this server on a work copy ([agent.md](agent.md)).
+Holly Springs buys water from Harnett Regional Water, whose intake is 174.4 river km below the outfall, the number the page shows on Holly Springs' row. A `CREATE` sent through the same tool comes back `isError: true`, "Only MATCH queries are allowed for read-query". Run on CLI 1.3.0 on 2026-12-07, with no model in the loop; `tests/agent/test_serve_readonly.py` sends this statement, read from this page, through a read-only server and checks the row. The pre-registered spill eval ran Claude through this server on a work copy ([agent.md](agent.md)).
 
 ## Explore the store with Relate
 

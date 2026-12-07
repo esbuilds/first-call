@@ -57,6 +57,16 @@ def f_oak(pg):
     top(pg, '#sheet [data-pwsid="NC0410020"]', 160)
 
 
+def f_holly(pg):
+    """The lead example (wave 12 flagship): Holly Springs' path and its receipt."""
+    pg.evaluate("""() => { const row = document.querySelector('#sheet [data-pwsid="NC0392050"]');
+      const b = row.closest('.sys').querySelector('[data-buyers]');
+      if (b.getAttribute('aria-expanded') !== 'true') b.click();
+      row.querySelector('.buyer').click(); }""")
+    pg.wait_for_selector('#sheet [data-pwsid="NC0392050"] .trail')
+    top(pg, '#sheet [data-pwsid="NC0392050"]', 160)
+
+
 def f_upstream(pg):
     f_oak(pg)
     pg.click('#sheet [data-pwsid="NC0410020"] [data-upstream]')
@@ -120,7 +130,7 @@ FRAMES = {
     "04": (ASH, f_time, None, "done", "6 joined and 6 left"),
     "05": (ASH, f_tree, None, "done", "read 72 sale records"),
     "06": (ASH + "&pace=slow", f_radius, None, "radius", "The circle holds 2 of the 10 systems the notice named."),
-    "07": (ASH, f_oak, None, "done", "357.7 river km to the intake"),
+    "07": (ASH, f_holly, None, "done", "174.4 river km to the intake"),
     "08": (ASH, f_upstream, None, "done", "609 permitted outfalls upstream"),
     "10": (ASH, f_plan, None, "done", "16 operators"),
     "11": (ASH, f_zones, None, "done", "21 call lists cover the basin"),

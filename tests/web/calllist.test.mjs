@@ -648,3 +648,17 @@ test("Outfall 002 (NC0003573002): river only 5 systems; with water sales 14 syst
   assert.ok(river.rows.some((r) => r.pwsid === "NC0410045" && r.kind === "intake"));
   assert.ok(sales.rows.some((r) => r.pwsid === "NC0410020" && r.via === "NC0410045"));
 });
+
+// Wave 12 flagship: tour stop 3 and Holly Springs' row, the lead example.
+test("Holly Springs (NC0392050): 51,947 people served, one sale from Harnett Regional Water, whose intake is 174.4 river km and 123 h below Asheboro", async () => {
+  const cl = await callListOne(db, ASHEBORO, { maxSales: 3 });
+  const holly = cl.rows.find((r) => r.pwsid === "NC0392050");
+  const harnett = cl.rows.find((r) => r.pwsid === "NC0343045" && r.kind === "intake");
+  assert.equal(holly.people, 51_947);
+  assert.equal(holly.salesDeep, 1);
+  assert.equal(holly.via, "NC0343045");
+  assert.equal(harnett.riverKm.toFixed(1), "174.4");
+  assert.equal(harnett.clock, "ok");
+  assert.equal(Math.round(harnett.hours), 123);
+  assert.ok(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8").includes("whose Cape Fear intake is 174.4 river km below this outfall."));
+});

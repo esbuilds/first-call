@@ -58,7 +58,10 @@ async function ending(db, cut) {
 
 const int = (n) => n.toLocaleString("en-US");
 const plural = (n, one, many) => `${int(n)} ${n === 1 ? one : many}`;
-export const countLine = (s) => `Revision ${s.revision}: ${int(s.open)} of ${plural(s.listed, "system has", "systems have")} not acknowledged it.`;
+// Wave 12 (polish 3): plain words; the revision a strike makes is said in its own line when it happens.
+export const countLine = (s) => `${int(s.open)} of ${plural(s.listed, "system has", "systems have")} not acknowledged.`;
+// The end of shift 2, after the seller line: every river system has replied, the buyers are the calls left.
+export const shiftTwoLine = (s) => `Shift 2 ends here: ${plural(s.listed - s.open, "system has", "systems have")} acknowledged, and the ${plural(s.open, "system", "systems")} still open ${s.open === 1 ? "is" : "are"} the next calls.`;
 export const closingLine = (top) => (top
   ? `${top.seller} has acknowledged. ${plural(top.buyers_open, "system", "systems")} on this list that buy water from it ${top.buyers_open === 1 ? "has" : "have"} not.`
   : "Every system on this list that buys water from one that acknowledged has acknowledged too.");
@@ -97,20 +100,34 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
 
   // Plays steps: paint after each, pause between. Returns the last step, or null when stopped.
   async function play(steps, my) {
-    let last = null;
+    let last = null, note = "";
+    const recent = [];
+    const paintLine = () => { $("line").innerHTML = note + (recent.length ? `<p class="sample-recent">Latest replies: ${recent.join(" · ")}</p>` : ""); };
     for await (const st of steps) {
       if (my !== run) return null;
       if (!page.ok() && !linkDone) { await reset(); return null; }
       if (st.kind === "strike") {
+        // Wave 12 (polish 3): say it first, then the headline changes.
+        const [b, s] = SAMPLE_CUT.split(">").map(nm);
+        note = `<p>One sale record is set aside for this exercise: ${b} buys from ${s}.</p>`;
+        paintLine();
+        await sleep(pace * 2);
+        if (my !== run) return null;
         await page.strike(st.cut);
         continue;
       }
       await page.repaint();
       if (st.kind === "struck") {
         const [b, s] = SAMPLE_CUT.split(">").map(nm);
-        $("line").innerHTML = `<p>A sale record is set aside for this exercise: ${b} buys from ${s}. The list was recomputed in one statement with every reply kept (${st.s.ms.toFixed(0)} ms).</p>`;
+        note = `<p>One sale record is set aside for this exercise: ${b} buys from ${s}. The list was recomputed in one statement with every reply kept (${st.s.ms.toFixed(0)} ms).</p>`;
+        paintLine();
         page.showQuery("drill_open");
         slot.scrollIntoView({ block: "nearest" });
+      }
+      if (st.kind === "ack") {
+        recent.push(`${nm(st.pwsid)} acknowledged`);
+        if (recent.length > 3) recent.shift();
+        paintLine();
       }
       $("count").textContent = countLine(st.s);
       state({ step: st.kind, open: st.s.open, listed: st.s.listed });
@@ -153,7 +170,7 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
     try {
       const end = await play(resume(db, page.list(), cutNow()), my);
       if (!end) return;
-      $("line").innerHTML = `<p>${esc(closingLine(end.top))}</p>`;
+      $("line").innerHTML = `<p>${esc(closingLine(end.top))}</p><p>${esc(shiftTwoLine(end.s))}</p>`;
       show(["reset"]);
       state({ playing: false, step: "shift2", line: $("line").innerText, top: end.top });
     } catch (err) {

@@ -228,7 +228,7 @@ test("the tour has seven stops, in order, each with the one line the caption sho
   const part = tourPart(read("web/app.js"));
   const lines = tourLines(part);
   assert.equal(lines.length, 7, "the tour needs exactly seven stop lines");
-  const order = ["one Cypher statement", "The Plan tab", "Oak Island is downstream of this outfall", "Walking upstream from Oak Island", "Raleigh has no path", "Storm mode:", "Take one sale record away"];
+  const order = ["one Cypher statement", "The Plan tab", "Holly Springs buys its water from Harnett Regional Water", "Walking upstream from Oak Island", "Raleigh has no path", "Storm mode:", "Take one sale record away"];
   const at = order.map((k) => lines.findIndex((l) => l.includes(k)));
   assert.deepEqual(at, [0, 1, 2, 3, 4, 5, 6], "the stops are out of order or missing");
   assert.ok(part.includes("[[35.5, -80.3], [36.4, -78.8]]"), "the storm stop is not the upper-basin box");
@@ -262,8 +262,8 @@ test("the tour copy passes the wording rules: no source, no harm words, Oak Isla
   }
   assert.ok(!/—|–/.test(code), "a dash in the tour code");
   assert.ok(!/\bsources?\b/i.test(code.replace(/\.sources?\b/g, "")), "the tour says source");
-  const oak = tourLines(part).filter((l) => l.startsWith("Oak Island"));
-  assert.ok(oak.length === 1 && oak.every((l) => /downstream of|buys water from|people served/.test(l)), "Oak Island copy is not a buyer or downstream line");
+  const lead = tourLines(part).filter((l) => l.startsWith("Holly Springs")); // wave 12: the lead example
+  assert.ok(lead.length === 1 && lead.every((l) => /downstream of|buys (its )?water from|people served/.test(l)), "Holly Springs copy is not a buyer or downstream line");
   assert.ok(tourLines(part)[3].includes("permitted outfalls upstream"), "the upstream stop does not say permitted outfalls upstream");
   assert.ok(tourLines(part)[5].includes("starting points"), "the storm stop does not say starting points");
   assert.ok(copy.includes("Start over") && copy.includes("Next"), "the button copy is missing");
@@ -327,7 +327,8 @@ test("Edit view markup: the one-line note, the two fields, and the Edit button",
 test("one proof row: only Oak Island's sale from Brunswick County carries a public source, and it quotes the plan", () => {
   const app = read("web/app.js").toString();
   const block = app.slice(app.indexOf("const SALE_SOURCE = new Map(["), app.indexOf("function trailSteps"));
-  assert.equal((block.match(/"NC\d{7}>NC\d{7}"/g) ?? []).length, 1, "one sale source, no more");
+  assert.equal((block.match(/"NC\d{7}>NC\d{7}"/g) ?? []).length, 2, "two sale sources: Oak Island's and Holly Springs'");
+  assert.ok(block.includes('"NC0343045>NC0392050"'), "Harnett Regional Water (seller) to Holly Springs (buyer)");
   assert.ok(block.includes('"NC0410045>NC0410020"'), "Brunswick County (seller) to Oak Island (buyer)");
   assert.ok(block.includes("https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025"));
   assert.ok(block.includes('"Town of Oak Island contract with Brunswick County to supply all water needs."'), "the plan's own sentence, verbatim");
@@ -379,4 +380,12 @@ test("Oak Island's receipt: why the graph lists it, the town's own dated documen
 test("a strike is stated once: the caption's cutline, or the small line when the caption shows something else (wave 12)", () => {
   const html = read("web/index.html");
   assert.ok(html.includes(".answerblock:has(#caption .cutline) #strike-line { display: none; }"), "the strike sentence shows twice");
+});
+
+test("Holly Springs, the lead example: tour stop 3 and its receipt, quoted as FLAGSHIP.md records them (wave 12)", () => {
+  const app = read("web/app.js").toString();
+  assert.ok(app.includes('line: "Holly Springs buys its water from Harnett Regional Water, whose Cape Fear intake is 174.4 river km below this outfall."'));
+  assert.ok(app.includes("Why it's on the list: the EPA SDWIS sale record, Harnett Regional Water to Holly Springs, is the last step of the path above."));
+  assert.ok(app.includes("https://www.hollyspringsnc.gov/2191/Drinking-Water") && app.includes("The Town of Holly Springs purchases water from the Cape Fear River, which is treated at Harnett County's Regional Water Treatment Plant."));
+  assert.ok(app.includes("https://www.harnett.org/downloads/2024-finish-ccr.pdf") && app.includes("The Water that is used by this system comes from the Cape Fear River, which is formed by the confluence of the Deep, and Haw River along the border between Chatham and Lee counties."));
 });

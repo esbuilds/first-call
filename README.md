@@ -8,7 +8,7 @@ Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
 [Open the page](https://esbuilds.github.io/first-call/), [the judges page](https://esbuilds.github.io/first-call/judges.html), [five minutes](#setup-and-run)<!--video-link-->, [each criterion](#where-each-criterion-is-answered), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
 
-![First Call on Asheboro's 77 systems, with Oak Island's row and its path open](docs/img/first-call.png)
+![First Call with Holly Springs' row and its path open](docs/img/first-call.png)
 
 1.3 million people are served by water systems that draw from the river below one NC outfall, or buy from one that does. The state's notice named 10. First Call lists 77: all 10, and 67 that buy water from a system on the list.
 
@@ -32,7 +32,7 @@ Asheboro: 10 of 10 notice systems; 77 systems, 1,322,885 people
 
 ## Use case
 
-After a discharge into a river, a duty officer has to work out which water systems to call. Oak Island buys water from Brunswick County, which draws from the Cape Fear. It is downstream of the Asheboro outfall. A river map alone does not show it, and the sales table alone does not tie it to the outfall. First Call finds towns like it.
+After a discharge into a river, a duty officer has to work out which water systems to call. Holly Springs buys water from Harnett Regional Water, which draws from the Cape Fear 174.4 river km below the Asheboro outfall. A river map alone does not show it, and the sales table alone does not tie it to the outfall. First Call finds towns like it.
 
 Which relationships matter: one Cypher statement, `call_list_one`, walks the river from the outfall (`FLOWS_TO`), then the water sales up to three deep (`BUYS_FROM`), and returns the path behind every row.
 
@@ -52,7 +52,7 @@ Five minutes on the hosted page:
 
 1. [Asheboro](https://esbuilds.github.io/first-call/?start=NC0026123001): 77 systems, 1,322,885 people.
 2. [Check all 139 links](https://esbuilds.github.io/first-call/?start=NC0026123001&try=second) with EPA and USGS, live: 139 of 139 matched on Dec 2.
-3. [Oak Island's row](https://esbuilds.github.io/first-call/?start=NC0026123001&row=NC0410020): it buys from Brunswick County, whose intake is 357.7 river km downstream.
+3. [Holly Springs' row](https://esbuilds.github.io/first-call/?start=NC0026123001&row=NC0392050): it buys from Harnett Regional Water, whose intake is 174.4 river km downstream, 123 h.
 
 More starts: [Outfall 002 under a 2019 NC consent order](https://esbuilds.github.io/first-call/?start=NC0003573002) (14), [a pin near Lillington](https://esbuilds.github.io/first-call/?start=pin:35.405,-78.81) (33), [Greensboro's Nov 16 diesel spill](https://esbuilds.github.io/first-call/?start=pin:36.08587,-79.79704) (78), [the Coats sewer overflow of Nov 22](https://esbuilds.github.io/first-call/?start=pin:35.40662,-78.68063) (33) and [storm mode over the upper basin](https://esbuilds.github.io/first-call/?start=box:35.5,-80.3,36.4,-78.8) (29 major outfalls at once, 94 systems).
 

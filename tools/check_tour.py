@@ -8,8 +8,8 @@ Set FIRST_CALL_CHROME to a Chrome or headless-shell binary if Playwright's own b
 
 What it checks, at 1440x900 and 390x844:
 - the story finishes and a Next button appears in the caption card;
-- each press lands on its stop: 1 of 7 the Cypher drawer on call_list_one; 2 the Plan tree; 3 Oak
-  Island's path in view; 4 "609 permitted outfalls upstream"; 5 Raleigh with "No path"; 6 the storm
+- each press lands on its stop: 1 of 7 the Cypher drawer on call_list_one; 2 the Plan tree; 3 Holly
+  Springs' path in view, with its receipt; 4 Oak Island's "609 permitted outfalls upstream"; 5 Raleigh with "No path"; 6 the storm
   header "STORM MODE: 29 STARTING POINTS"; 7 Asheboro again with one sale record struck, 61 in the strip, "77 to 61" in the card;
 - the seventh press reads "Start over" and brings back the finished Asheboro list;
 - ?tour=1 starts at stop 1 on its own (1440 px only);
@@ -38,7 +38,7 @@ WIDTHS = [(1440, 900), (390, 844)]
 # Reads the state of the page at one stop. Each returns a dict the checks below read.
 STATE = """() => {
   const txt = (id) => (document.getElementById(id)?.textContent || '').replace(/\\s+/g, ' ').trim();
-  const r = document.querySelector('#sheet [data-pwsid="NC0410020"] .trail')?.getBoundingClientRect();
+  const r = document.querySelector('#sheet [data-pwsid="NC0392050"] .trail')?.getBoundingClientRect(); // stop 3: Holly Springs (wave 12)
   const h = document.querySelector('.incident h2');
   const nb = document.querySelector('#caption [data-tour-next]')?.getBoundingClientRect();
   return {
@@ -85,7 +85,7 @@ new MutationObserver(look).observe(document, { subtree: true, childList: true, c
 EXPECT = [
     ("1 of 7", "call_list_one", "The whole call list comes from one Cypher statement"),
     ("2 of 7", None, "The Plan tab shows the steps the engine runs"),
-    ("3 of 7", None, "Oak Island is downstream of this outfall and buys water from Brunswick County."),
+    ("3 of 7", None, "Holly Springs buys its water from Harnett Regional Water, whose Cape Fear intake is 174.4 river km below this outfall."),
     ("4 of 7", None, "Walking upstream from Oak Island's tap"),
     ("5 of 7", None, "Raleigh has no path from this outfall"),
     ("6 of 7", None, "Storm mode: the major outfalls in this upper-basin box"),
@@ -202,18 +202,17 @@ def main():
                     if i == 2:
                         check(s["planVisible"] and s["planOps"] > 0, f"{tag} stop 2: Plan tree present ({s['planOps']} operators)")
                     if i == 3:
-                        check(s["trailInView"], f"{tag} stop 3: Oak Island's path is in view")
-                        src = page.evaluate("""() => { const t = document.querySelector('#sheet [data-pwsid="NC0410020"] .trail');
+                        check(s["trailInView"], f"{tag} stop 3: Holly Springs' path is in view")
+                        src = page.evaluate("""() => { const t = document.querySelector('#sheet [data-pwsid="NC0392050"] .trail');
                           const rc = t && t.querySelector('.receipt'); // wave 12: the sale's receipt, the town's own documents
                           return { steps: t ? [...t.children].map((li) => li.firstChild.textContent.trim()) : [],
                                    hrefs: rc ? [...rc.querySelectorAll('a')].map((a) => a.href) : [], text: rc ? rc.textContent : null }; }""")
-                        check(src["steps"][-2:] == ["Operated by BRUNSWICK COUNTY WATER SYSTEM (NC0410045)", "Sold to OAK ISLAND, TOWN OF (NC0410020)"]
-                              and "river km to the intake" in src["steps"][1], f"{tag} stop 3: the path runs river, Brunswick County's intake, then the sale {src['steps']}")
-                        check("https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025" in src["hrefs"]
-                              and any("OakIslandCompPlan_Cert8FEB2017.pdf#page=92" in h for h in src["hrefs"])
-                              and '"Town of Oak Island contract with Brunswick County to supply all water needs."' in (src["text"] or "")
-                              and "is not in this graph" in (src["text"] or ""),
-                              f"{tag} stop 3: the sale's receipt has the 2017 plan, the 2025 LWSP with its sentence, and the limit ({src['text']!r})")
+                        check(src["steps"][-2:] == ["Operated by HARNETT REGIONAL WATER (NC0343045)", "Sold to HOLLY SPRINGS, TOWN OF (NC0392050)"]
+                              and "174.4 river km to the intake" in src["steps"][1] and "123 hours at mean annual flow" in src["steps"][1],
+                              f"{tag} stop 3: the path runs 174.4 river km and 123 hours to Harnett's intake, then the sale {src['steps']}")
+                        check("https://www.hollyspringsnc.gov/2191/Drinking-Water" in src["hrefs"] and "https://www.harnett.org/downloads/2024-finish-ccr.pdf" in src["hrefs"]
+                              and "Harnett County's Regional Water Treatment Plant" in (src["text"] or ""),
+                              f"{tag} stop 3: the sale's receipt has the town's page and Harnett's 2024 report ({(src['text'] or '')[:80]!r})")
                     if i == 4:
                         check(s["upstreamPanel"] is not None and s["upstreamPanel"].startswith("609 permitted outfalls upstream"),
                               f"{tag} stop 4: 609 permitted outfalls upstream ({s['upstreamPanel']!r})")

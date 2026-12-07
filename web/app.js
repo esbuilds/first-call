@@ -648,6 +648,11 @@ remedyBtn.addEventListener("click", async () => {
   out.innerHTML = orig.ok && rem.ok ? rm.remedyHtml(orig, rem) + `<div class="qplan">${planLines(rem.plan).join("")}</div>` : `<p class="phead err">${esc(rem.error)}</p>`;
 });
 $("qedit-stop").addEventListener("click", () => stopEdit?.(`Stopped after ${((performance.now() - editT0) / 1000).toFixed(1)} s.`));
+// Wave 12 (polish 3): a run's answer, a refusal included, lands under Run in the drawer's own scroll box; bring it into view.
+new MutationObserver(() => {
+  const out = $("qedit-out");
+  if (out.textContent.trim()) out.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+}).observe($("qedit-out"), { childList: true, subtree: true, characterData: true });
 for (const id of ["qedit-text", "qedit-params"]) {
   $(id).addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -1351,8 +1356,8 @@ function drawStart() {
     map.showSources(view.start.box, view.start.ids.map((id) => outfallById.get(id)).map((o) => ({ lat: o.lat, lon: o.lon, label: `${o.name} (${o.id})` })));
   } else map.showStart({ lat: view.lat, lon: view.lon, kind: view.kind, label: view.kind === "pin" ? "Pin" : isChemours() ? "Outfall 002" : outfallById.get(view.start).name });
 }
-// One public source for a sale, where one has been read and checked. Only Oak Island's purchase from
-// Brunswick County so far: the town's 2025 Local Water Supply Plan as filed with NC DWR (PWSID 04-10-020),
+// One public source for a sale, where one has been read and checked: Holly Springs' purchase from Harnett Regional
+// Water (the lead example, wave 12), and Oak Island's from Brunswick County: the town's 2025 Local Water Supply Plan as filed with NC DWR (PWSID 04-10-020),
 // fetched 2026-11-26. Its purchase table lists Brunswick County, 04-10-045, Regular, 365 days.
 const SALE_SOURCE = new Map([["NC0410045>NC0410020", {
   url: "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025",
@@ -1373,16 +1378,36 @@ const SALE_SOURCE = new Map([["NC0410045>NC0410020", {
     ],
     limit: "The sale record puts Oak Island on the list. Brunswick County draws from the Cape Fear and also runs a groundwater plant; which source supplied a particular tap on a given day is not in this graph.",
   },
+}], ["NC0343045>NC0392050", {
+  // Wave 12 flagship: Holly Springs, the lead example. The quotes are as build-2026-12-07/flagship/FLAGSHIP.md records them
+  // (read Dec 7, 2026); this build fetched neither page.
+  url: "https://www.hollyspringsnc.gov/2191/Drinking-Water",
+  label: "Town of Holly Springs, Drinking Water page",
+  quote: "The Town of Holly Springs purchases water from the Cape Fear River, which is treated at Harnett County's Regional Water Treatment Plant.",
+  receipt: {
+    why: "Why it's on the list: the EPA SDWIS sale record, Harnett Regional Water to Holly Springs, is the last step of the path above.",
+    head: "The town's page and its seller's report:",
+    docs: [
+      { url: "https://www.hollyspringsnc.gov/2191/Drinking-Water",
+        label: "Town of Holly Springs, Drinking Water page, read Dec 7, 2026",
+        text: "\"The Town of Holly Springs purchases water from the Cape Fear River, which is treated at Harnett County's Regional Water Treatment Plant.\"" },
+      { url: "https://www.harnett.org/downloads/2024-finish-ccr.pdf",
+        label: "Harnett Regional Water, 2024 Annual Drinking Water Quality Report",
+        text: "\"The Water that is used by this system comes from the Cape Fear River, which is formed by the confluence of the Deep, and Haw River along the border between Chatham and Lee counties.\"" },
+    ],
+  },
 }]]);
 // The buyer's receipt (wave 12): why the graph lists it, the town's own dated documents, and what the graph can't say.
-const receiptHtml = (rc) => `<div class="receipt small"><p>${esc(rc.why)}</p><p>The town's own documents:</p><ul>${rc.docs.map((d) =>
-  `<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>: ${esc(d.text)}</li>`).join("")}</ul><p>${esc(rc.limit)}</p></div>`;
+const receiptHtml = (rc) => `<div class="receipt small"><p>${esc(rc.why)}</p><p>${esc(rc.head ?? "The town's own documents:")}</p><ul>${rc.docs.map((d) =>
+  `<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>: ${esc(d.text)}</li>`).join("")}</ul>${rc.limit ? `<p>${esc(rc.limit)}</p>` : ""}</div>`;
 function trailSteps(r) {
   const sales = r.path.slice(-(r.salesDeep + 1)); // river system first, then each buyer down to this one
   const intake = r.path.at(-(r.salesDeep + 2));
   const who = (p) => `${view.names.get(p) ?? p} (${p})`;
   return [startLabel(r),
-    `${km1(r.riverKm)} river km to the intake ${intakeById.get(intake)?.name ?? intake} (${intake})`,
+    // Wave 12: the hours sit beside the km, in the list's own basis (the Hours column: mean annual flow).
+    `${km1(r.riverKm)} river km to the intake ${intakeById.get(intake)?.name ?? intake} (${intake}), ${r.clock === "refused" ? "no estimate, tidal"
+      : `${r.clock === "warning" ? "at least " : ""}${toFixedEven(r.hours, 0)} hours at mean annual flow`}`,
     `Operated by ${who(sales[0])}`,
     ...sales.slice(1).map((p, i) => ({ text: `Sold to ${who(p)}`, source: SALE_SOURCE.get(`${sales[i]}>${p}`), cut: `${p}>${sales[i]}` }))];
 }
@@ -2267,7 +2292,17 @@ const until = (test, ms = 30000) => new Promise((resolve, reject) => {
   const tick = () => (test() ? resolve() : Date.now() - t0 > ms ? reject(new Error("tour: timed out")) : setTimeout(tick, 50));
   tick();
 });
-const OAK = "NC0410020"; // Oak Island: a buyer under Brunswick County
+const OAK = "NC0410020"; // Oak Island: a buyer under Brunswick County, the honest-limit example (its tap's trace)
+const HOLLY = "NC0392050"; // Holly Springs: a buyer under Harnett Regional Water, the lead example (wave 12 flagship)
+// A buyer's row, opened the way a reader would: its seller's buyers toggle, then the row's own click (its path opens).
+async function openBuyerRow(pwsid) {
+  const row = $("sheet").querySelector(`[data-pwsid="${pwsid}"]`);
+  const seller = row.closest(".sys").querySelector("[data-buyers]");
+  if (seller.getAttribute("aria-expanded") !== "true") seller.click();
+  row.scrollIntoView({ block: "center" });
+  if (!row.querySelector(".trail")) row.querySelector(".buyer").click();
+  await until(() => row.querySelector(".trail"));
+}
 // Wave 12 (M2): on a phone the drawer sits under the whole list, so a stop that shows it brings it into view.
 const narrow = () => matchMedia("(max-width: 560px)").matches;
 const TOUR = [
@@ -2283,17 +2318,11 @@ const TOUR = [
       await until(() => !$("qplan").hidden && $("qplan").innerText.length > 50);
       if (narrow()) $("cypher").scrollIntoView({ block: "start" });
     } },
-  { line: "Oak Island is downstream of this outfall and buys water from Brunswick County.",
-    run: async () => {
-      const row = $("sheet").querySelector(`[data-pwsid="${OAK}"]`);
-      const brunswick = row.closest(".sys").querySelector("[data-buyers]");
-      if (brunswick.getAttribute("aria-expanded") !== "true") brunswick.click(); // open its buyers, as the toggle does
-      row.scrollIntoView({ block: "center" });
-      row.querySelector(".buyer").click(); // the row's own click: its path opens
-      await until(() => row.querySelector(".trail"));
-    } },
+  { line: "Holly Springs buys its water from Harnett Regional Water, whose Cape Fear intake is 174.4 river km below this outfall.",
+    run: () => openBuyerRow(HOLLY) },
   { line: "Walking upstream from Oak Island's tap: the permitted outfalls upstream, nearest first.",
     run: async () => {
+      await openBuyerRow(OAK); // stop 3 opened Holly Springs; this stop walks up from Oak Island's tap
       $("sheet").querySelector(`[data-pwsid="${OAK}"] [data-upstream]`).click();
       await until(() => document.querySelector(".upstream [data-downstream]"), 60000);
       document.querySelector(".upstream").scrollIntoView({ block: "nearest" });

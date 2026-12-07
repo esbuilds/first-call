@@ -7,7 +7,7 @@ import { openDb } from "../../web/db.js";
 import { callListOne, clockAt, riverSegments } from "../../web/calllist.js";
 import { runTool } from "../../web/agent/tools.js";
 import { SAMPLE_LABEL, endDrill, exportDrill, handoff, importDrill, mark, newRevision, openNow, packDrill, sellersOpen, unpackDrill } from "../../web/drill.js";
-import { SAMPLE_CUT, closingLine, countLine, resume, shiftOne } from "../../web/drill-play.js";
+import { SAMPLE_CUT, closingLine, countLine, resume, shiftOne, shiftTwoLine } from "../../web/drill-play.js";
 
 const ASHEBORO = "NC0026123001";
 const HARNETT = "NC0343045";
@@ -50,7 +50,7 @@ test("sample handoff: shift 1 counts at every step, the strike recomputes with r
     if (st.kind === "end") {
       assert.deepEqual(st.top, { pwsid: HARNETT, seller: "HARNETT REGIONAL WATER", buyers_open: 15 });
       assert.equal(closingLine(st.top), "HARNETT REGIONAL WATER has acknowledged. 15 systems on this list that buy water from it have not.");
-      assert.equal(countLine(st.s), "Revision 1: 54 of 61 systems have not acknowledged it.");
+      assert.equal(countLine(st.s), "54 of 61 systems have not acknowledged.");
     }
   }
   assert.deepEqual(seen, ["start 77/77", "ack 76/77", "ack 75/77", "ack 74/77", "ack 73/77", "ack 72/77",
@@ -84,7 +84,8 @@ test("sample handoff: the link carries retained, pending and removed to a fresh 
   assert.equal(steps[0].pwsid, CFPUA);
   assert.equal(await attempts(b), n0 + 3, "no completed reply is written again");
   const end = steps.at(-1);
-  assert.equal(countLine(end.s), "Revision 1: 51 of 61 systems have not acknowledged it.");
+  assert.equal(countLine(end.s), "51 of 61 systems have not acknowledged.");
+  assert.equal(shiftTwoLine(end.s), "Shift 2 ends here: 10 systems have acknowledged, and the 51 systems still open are the next calls.");
   assert.equal(closingLine(end.top), "HARNETT REGIONAL WATER has acknowledged. 15 systems on this list that buy water from it have not.");
 });
 

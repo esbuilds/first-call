@@ -78,8 +78,8 @@ const CHECKS = {
   },
   ai: async (href) => {
     assert.equal(await reachCheck(db, start(href), "NC0392010"), null, "Raleigh has a path");
-    const oak = await reachCheck(db, start(href), "NC0410020");
-    assert.equal(oak.via, "NC0410045", "Oak Island not through Brunswick County");
+    const oak = await reachCheck(db, start(href), "NC0392050");
+    assert.equal(oak.via, "NC0343045", "Holly Springs not through Harnett Regional Water");
     return [Number(toFixedEven(oak.riverKm, 1))];
   },
 };
@@ -110,7 +110,7 @@ test("judges page: the MCP call is the one docs/relate.md shows, which tests/age
   const docs = read("docs/relate.md");
   const statement = docs.slice(docs.indexOf("## Ask it from Claude, over MCP")).match(/```cypher\n([\s\S]*?)```/)[1];
   assert.equal(decode(html.slice(html.indexOf('id="claude"')).match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)[1]) + "\n", statement);
-  assert.ok(docs.includes('"river_km":357.7'));
+  assert.ok(docs.includes('"river_km":174.4'));
 });
 
 test("judges page: What Relate does here links files that exist, and each number in an item is in the file it links", () => {

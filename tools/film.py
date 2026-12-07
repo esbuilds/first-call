@@ -37,7 +37,8 @@ W, H, SCALE = 1600, 900, 2.4  # CSS px of the viewport; screencast frames are 38
 OW, OH, FPS = 1920, 1080, 30
 AR = 16 / 9  # the frame's width over height; tools/gifs.py sets 3:2 and 1200x800 for the Devpost gallery
 MIN_TEXT = 28  # px tall at 1080p, for the focus's body text
-OAK = '#sheet [data-pwsid="NC0410020"]'
+OAK = '#sheet [data-pwsid="NC0410020"]'  # Oak Island: the upstream beat (its tap's trace)
+HOLLY = '#sheet [data-pwsid="NC0392050"]'  # Holly Springs: the lead example's row (wave 12 flagship)
 INK, BLUE, GREY, PAPER = "#172126", "#0061a8", "#5a666c", "#f8f9f5"
 
 # Recording only. Hides chrome, never a number; draws the pointer and its click pulse.
@@ -562,15 +563,15 @@ def run_statement(ctx, ok):
     hold(ctx, 2.6)
     ctx.frozen = ctx.now()  # the map and list come back under this framing: hold until the cut to Oak Island
     page.evaluate("(s) => s.remove()", style)
-    page.evaluate(f"""() => {{ const b = document.querySelector('{OAK}').closest('.sys').querySelector('[data-buyers]');
-      if (b.getAttribute('aria-expanded') !== 'true') b.click(); document.querySelector('{OAK}').scrollIntoView({{ block: 'center' }}); }}""")
+    page.evaluate(f"""() => {{ const b = document.querySelector('{HOLLY}').closest('.sys').querySelector('[data-buyers]');
+      if (b.getAttribute('aria-expanded') !== 'true') b.click(); document.querySelector('{HOLLY}').scrollIntoView({{ block: 'center' }}); }}""")
     page.wait_for_timeout(150)
-    cam(ctx, f"{OAK} .buyer", 0, text=f"{OAK} .buyer", pad=60, minw=640, within=".right")
-    glide(ctx, f"{OAK} .buyer", freeze=True)
+    cam(ctx, f"{HOLLY} .buyer", 0, text=f"{HOLLY} .buyer", pad=60, minw=640, within=".right")
+    glide(ctx, f"{HOLLY} .buyer", freeze=True)
     ok(2)
     ok(3)
     page.wait_for_timeout(250)
-    cam(ctx, OAK, 0.9, text=f"{OAK} .trail", pad=14, maxw=720, top=True, within=".right")
+    cam(ctx, HOLLY, 0.9, text=f"{HOLLY} .trail", pad=14, maxw=720, top=True, within=".right")
 
 
 PRINTED = """() => {
@@ -739,8 +740,8 @@ BEATS = [
      "lower": "One Cypher statement: call_list_one", "want": [
         ("#qtitle", "Cypher · call_list_one"),
         ("#qplan .phead", "16 operators · 77 rows"),
-        (OAK, "buys from BRUNSWICK COUNTY WATER SYSTEM"),
-        (OAK, "357.7 river km")]},
+        (HOLLY, "buys from HARNETT REGIONAL WATER"),
+        (HOLLY, "174.4 river km")]},
     {"name": "4-sheet", "secs": 10, "setup": setup_sheet, "run": run_sheet,
      "lower": "77 rows on 2 pages, a phone number on each", "want": [
         ("printed rows (one per PWSID)", "77"),
