@@ -28,14 +28,14 @@ Asheboro: 10 of 10 notice systems; 77 systems, 1,322,885 people
 
 ## Use case
 
-When something goes into a river, a duty officer has to work out which water systems to call. Oak Island buys water from Brunswick County, which draws from the Cape Fear. It is downstream of the Asheboro outfall, and no river map or sales table shows it. First Call finds towns like it.
+After a discharge into a river, a duty officer has to work out which water systems to call. Oak Island buys water from Brunswick County, which draws from the Cape Fear. It is downstream of the Asheboro outfall, and no river map or sales table shows it. First Call finds towns like it.
 
 Which relationships matter: one Cypher statement, `call_list_one`, walks the river from the outfall (`FLOWS_TO`), then the water sales up to three deep (`BUYS_FROM`), and returns the path behind every row.
 
 Beside the list, three more tabs:
 
 - **Supporting records.** 143 relationships are enough to give Asheboro's 77; with only those left, taking any one away changes the list. It is one such set: another order gives 142 ([how](docs/relate.md)).
-- **Notice chain.** The list as the path a notice takes: at the top, the 10 river systems DEQ's notice named; under each, the systems that buy water from it, by SDWIS sale record. That is the channel the federal public-notice rule (40 CFR 141.201(c)(1)) sets for violations and the other situations it lists. A buyer with two sellers could sit under either; this is one way to draw it ([more](docs/numbers.md)).
+- **Notice chain.** The list as the path a notice takes: at the top, the 10 river systems DEQ's notice named; under each, the systems that buy water from it, by SDWIS sale record. That is the channel the federal public-notice rule (40 CFR 141.201(c)(1)) sets for violations. A buyer with two sellers could sit under either ([more](docs/numbers.md)).
 - **Past records.** A slider replays the list on four archived EPA files, 2021 to 2025. As EPA's records stood on Jul 23, 2021, Asheboro had 77 systems; it has 77 now, but not the same 77: 6 joined and 6 left, each naming the record that changed ([more](docs/page.md)).
 
 **Two agents, same 25 questions.** One answered with Cypher over the store, one with web search, scored against answers stamped in Bitcoin before the run. Yes/no: both 18 of 18. The key and the graph agent read the same store, so this measures agreement with it; Source check checks the store against the agencies. [Setup, caveats, transcripts](docs/agent.md#two-agents-same-25-questions).
@@ -50,20 +50,22 @@ Open it in a browser, with nothing to install: [esbuilds.github.io/first-call](h
 
 From a clone you need `git`, `make`, `python3` 3.9 or later and a browser. Nothing gets installed, no key is needed, and only the live checks reach outside your machine.
 
+Ask, in the Tools tab, is optional: paste an Anthropic API key in its "Anthropic API key" field. The model defaults to `claude-sonnet-5-5`. The key is never stored, goes only to api.anthropic.com and is gone on reload. With no key, Ask replays 7 answers recorded with `claude-opus-5-5` on Nov 28, 2026. Over MCP, your own Claude client and model answer.
+
 ```sh
 git clone https://github.com/esbuilds/first-call.git first-call
 cd first-call
 make demo
 ```
 
-Then open http://127.0.0.1:8000/. The answer, 77 systems, is on screen at once while the map plays the river walk. Then click four things:
+Then open http://127.0.0.1:8000/. The answer, 77 systems, is on screen at once. Then click four things:
 
-1. The 77 in the counter. The Cypher drawer opens on `call_list_one`, the one statement behind the whole list.
+1. The 77 in the counter. The Cypher drawer opens on `call_list_one`, the statement behind the list.
 2. "Plan" in that drawer: relate-wasm runs the statement again as `PROFILE` and draws its operator tree.
 3. Scroll to row 7, Brunswick County Water System, open "+5 buyers" and click Oak Island's row. Its path opens with `reach_check_row`, the statement that proves it.
 4. "What's upstream of this tap?" under that path: the same edges, backwards, to 609 permitted outfalls upstream.
 
-Storm mode, the what-if, offline use and the communication drill are in [the page in detail](docs/page.md).
+More in [the page in detail](docs/page.md).
 
 ## Where each criterion is answered
 
@@ -82,7 +84,7 @@ Apart from the oracle, the commands need [Rebuild and test](docs/relate.md#rebui
 
 [The any-graph page](https://esbuilds.github.io/first-call/anygraph.html) runs the list, Remove one, Supporting records, Notice chain, Source check and Past records on any graph you can describe in a short JSON profile. On NC water it gives the same 77 and 143. It opens three more examples:
 
-- Relate's 43 crates just before rustls was fixed in 0.23.46 on Nov 16, with a weekly scan added: 1 declares rustls 0.23.45, 9 more reach it through dependencies and 12 more only through their own tests. Each is a path in the resolved lockfile, not a finding that the code is compiled in or called.
+- Relate's 43 crates just before rustls was fixed in 0.23.46 on Nov 16: 1 declares rustls 0.23.45, 9 more reach it through dependencies and 12 more only through their own tests. Each is a path in the resolved lockfile, not a finding that the code is compiled in or called.
 - Neo4j's 40 npm packages before Sep 8, 2025: 16 had a version range that admitted a compromised release, 4 directly.
 - FDA predicate lineage: Draeger's 2008 recall names 2 clearances, and 15 later ones from 6 applicants cite them. Cites as a predicate. Not a finding about this device.
 
@@ -125,9 +127,9 @@ More in [Reading the numbers honestly](docs/numbers.md#reading-the-numbers-hones
 
 ## AI use
 
-- **The agent** uses Anthropic's Claude. The in-page panel defaults to `claude-sonnet-5-5`; over MCP, the judge's own client picks the model. Its instructions are `agent/prompt.md`.
+- **The agent** uses Anthropic's Claude (model and key: [Setup and run](#setup-and-run)); instructions in `agent/prompt.md`.
 - **The project was built with AI coding tools.** Eric set the direction and made the decisions; Claude Code (Anthropic) drafted the spec and plan in `docs/` for his approval, then wrote and reviewed most of the code, tests and docs.
 
 ## Sources and license
 
-All raw data is public and was fetched on 2026-11-13 by `pipeline/fetch.py`: NHDPlus V2.1, SDWIS and ICIS-NPDES through EPA ECHO, USGS NLDI, EPA's water system boundaries and NC DEQ's surface-water intake layer. Source check asks EPA Envirofacts and USGS NLDI live; the replay reads four copies of EPA's SDWIS download kept by the Internet Archive. Vendored code keeps its own license: relate-wasm 1.5.0 and neo4j-driver 6.3.2 (Apache-2.0), Leaflet 1.9.4 (BSD-2-Clause) and three OFL-1.1 fonts. Terms and prior work: [sources and licenses](docs/sources.md). MIT licensed (`LICENSE`).
+All raw data is public and was fetched on 2026-11-13 by `pipeline/fetch.py`: NHDPlus V2.1, SDWIS and ICIS-NPDES through EPA ECHO, USGS NLDI, EPA's water system boundaries and NC DEQ's surface-water intake layer. Source check asks EPA Envirofacts and USGS NLDI live; the replay reads four copies of EPA's SDWIS download kept by the Internet Archive. Vendored code keeps its own license; terms and prior work: [sources and licenses](docs/sources.md). MIT licensed (`LICENSE`).
