@@ -193,7 +193,7 @@ def main():
                     page.wait_for_function("!document.getElementById('strike-line').hidden && document.getElementById('time').dataset.struck === '1'")
                     btn = page.locator("[data-time]")
                     struck = (btn.is_disabled(), flat(btn.inner_text()), page.locator("#time-out").is_visible())
-                    page.locator("#strike-line [data-undo-cut]").click()
+                    page.locator("[data-undo-cut]:visible").first.click()  # wave 12: the caption's Undo while it states the strike
                     page.wait_for_function("document.getElementById('strike-line').hidden")
                     back = (btn.is_disabled(), flat(btn.inner_text()), page.locator("#time-out").is_visible(), flat(page.locator("#time-head").inner_text()))
                     check(struck == (True, "Undo the strike to go back to 2021", False)

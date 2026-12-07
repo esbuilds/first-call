@@ -204,14 +204,16 @@ def main():
                     if i == 3:
                         check(s["trailInView"], f"{tag} stop 3: Oak Island's path is in view")
                         src = page.evaluate("""() => { const t = document.querySelector('#sheet [data-pwsid="NC0410020"] .trail');
-                          const a = t && t.querySelector('.source a');
-                          return { steps: t ? [...t.children].map((li) => li.firstChild.textContent.trim()) : [], href: a && a.href,
-                                   text: t && t.querySelector('.source') ? t.querySelector('.source').textContent : null }; }""")
+                          const rc = t && t.querySelector('.receipt'); // wave 12: the sale's receipt, the town's own documents
+                          return { steps: t ? [...t.children].map((li) => li.firstChild.textContent.trim()) : [],
+                                   hrefs: rc ? [...rc.querySelectorAll('a')].map((a) => a.href) : [], text: rc ? rc.textContent : null }; }""")
                         check(src["steps"][-2:] == ["Operated by BRUNSWICK COUNTY WATER SYSTEM (NC0410045)", "Sold to OAK ISLAND, TOWN OF (NC0410020)"]
                               and "river km to the intake" in src["steps"][1], f"{tag} stop 3: the path runs river, Brunswick County's intake, then the sale {src['steps']}")
-                        check(src["href"] == "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025"
-                              and '"Town of Oak Island contract with Brunswick County to supply all water needs."' in (src["text"] or ""),
-                              f"{tag} stop 3: the sale's source is Oak Island's 2025 LWSP with its sentence ({src['text']!r})")
+                        check("https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025" in src["hrefs"]
+                              and any("OakIslandCompPlan_Cert8FEB2017.pdf#page=92" in h for h in src["hrefs"])
+                              and '"Town of Oak Island contract with Brunswick County to supply all water needs."' in (src["text"] or "")
+                              and "is not in this graph" in (src["text"] or ""),
+                              f"{tag} stop 3: the sale's receipt has the 2017 plan, the 2025 LWSP with its sentence, and the limit ({src['text']!r})")
                     if i == 4:
                         check(s["upstreamPanel"] is not None and s["upstreamPanel"].startswith("609 permitted outfalls upstream"),
                               f"{tag} stop 4: 609 permitted outfalls upstream ({s['upstreamPanel']!r})")

@@ -134,8 +134,9 @@ map.on("click", (e) => {
 });
 $("q").addEventListener("change", () => {
   const v = $("q").value.trim();
+  if (!v) return; // an empty or blank search does nothing (every name includes "")
   const text = v.toUpperCase();
-  const o = outfalls.get(v) ?? picker.find((x) => x.name.toUpperCase().includes(text));
+  const o = outfalls.get(v) ?? outfalls.get(text) ?? picker.find((x) => x.name.toUpperCase().includes(text));
   if (o) go(o.id);
   else status(`No outfall matches "${v}".`);
 });

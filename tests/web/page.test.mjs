@@ -118,8 +118,10 @@ test("the print sheet's People column holds a seven-character figure at print si
 
 test("user-facing text has no em dashes and no banned words", () => {
   const banned = /\b(leverage|robust|seamless|comprehensive|actionable|delve|unlock|empower|elevate|landscape)\b/i;
+  // A cited document's own title is a quote, not our wording (wave 12: Oak Island's 2017 plan).
+  const titles = (t) => t.replaceAll("Comprehensive Land Use Plan", "");
   for (const p of ["web/app.js", "web/index.html", "web/calllist.js", "web/snap.js"]) {
-    const text = read(p);
+    const text = titles(read(p));
     assert.ok(!text.includes("\u2014"), `${p} has an em dash`);
     assert.ok(!banned.test(text), `${p} has a banned word`);
   }
@@ -144,7 +146,7 @@ test("What if this intake closed: a river row writes the flag in the tab, shows 
 });
 
 test("the page's stranded text uses no em dash or banned word", () => {
-  const app = read("web/app.js");
+  const app = read("web/app.js").replaceAll("Comprehensive Land Use Plan", ""); // a cited document's own title
   assert.ok(!app.includes("—"));
   assert.ok(!/\b(leverage|robust|seamless|comprehensive|actionable|delve|unlock|empower|elevate|landscape)\b/i.test(app));
 });
@@ -349,4 +351,32 @@ test("the list prints and copies as a call sheet, its numbers dial, and its hour
   assert.ok(html.includes('Hours<span class="wide">, <span id="hours-basis">mean annual flow</span></span>') && app.includes('$("hours-basis").textContent = hoursBasis(false);'), "the column header does not name the hours' basis");
   assert.ok(app.includes('["Order", "System", "PWSID", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\\t")'), "Copy list has no header row");
   assert.ok(app.includes('say("Diesel in North Buffalo Creek, Greensboro"') && app.includes('say("Sewer overflow to Thorntons Creek, Coats"'), "an incident preset does not name itself above the figures");
+});
+
+test("the Outfall 002 card: Eric's naming, the order's own words, two dates kept apart, one rerun (wave 12)", () => {
+  const app = read("web/app.js"), html = read("web/index.html");
+  // The menu and the headline describe the start; the company's name is the order's own, in its source line only.
+  assert.ok(html.includes('<button class="btn" id="chemours" aria-pressed="false">Outfall 002, 2019 consent order</button>'), "no menu entry");
+  assert.ok(app.includes('headline: "Outfall 002 under a 2019 NC consent order"') && app.includes('party: "The Chemours Company FC, LLC, Fayetteville Works"'));
+  assert.ok(app.includes("Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15:"), "the source line does not name the order and its party");
+  assert.ok(!/Chemours (Fayetteville|Company FC)/.test(html), "the company is named outside the source line");
+  assert.ok(app.includes('quote: "Chemours shall provide notice to downstream public water utilities, DEQ, and Cape Fear River Watch within one (1) hour of knowledge of the condition.'), "the order is not quoted");
+  assert.ok(app.includes('paragraph 15: "${esc(CASE_002.excerpt)}" The order names no utilities.</p>') && app.includes("<summary>Paragraph 15's notice duty, in full</summary>"), "the excerpt, or the full duty one press in, is missing");
+  assert.ok(app.includes('text: "October 6, 2017: a spill at the plant, described by NC DEQ on November 16, 2017"') && app.includes("<li>This list: the graph as of ${esc(dataDate())}</li>"), "the two dates are not kept apart");
+  assert.ok(app.includes("Rerun the statement: river only, then with water sales") && app.includes("The river stops at the supplier") && app.includes("A sale record reaches the buyer"));
+  assert.ok(!/ng\/L|GenX levels|not notified/.test(app), "a level or a notification claim on the page");
+});
+
+test("Oak Island's receipt: why the graph lists it, the town's own dated documents, and what the graph can't say (wave 12)", () => {
+  const app = read("web/app.js");
+  assert.ok(app.includes("Why it's on the list: the EPA SDWIS sale record, Brunswick County Water System to Oak Island, is the last step of the path above."));
+  assert.ok(app.includes('label: "Town of Oak Island Comprehensive Land Use Plan, certified Feb 8, 2017, page 92"') && app.includes("OakIslandCompPlan_Cert8FEB2017.pdf#page=92"));
+  assert.ok(app.includes("The water source is treated ground water from the Castle Hayne Aquifer, which is the most productive in the state."));
+  assert.ok(app.includes("bought from Brunswick County on 365 of 365 days, under a contract to 2061;") && app.includes("Town of Oak Island contract with Brunswick County to supply all water needs."));
+  assert.ok(app.includes("which source supplied a particular tap on a given day is not in this graph."));
+});
+
+test("a strike is stated once: the caption's cutline, or the small line when the caption shows something else (wave 12)", () => {
+  const html = read("web/index.html");
+  assert.ok(html.includes(".answerblock:has(#caption .cutline) #strike-line { display: none; }"), "the strike sentence shows twice");
 });

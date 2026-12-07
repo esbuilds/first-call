@@ -89,3 +89,14 @@ test("a storm box: at now, the time statement gives call_list_many's rows for th
   assert.deepEqual(got, want);
   assert.ok(got.length > 50, `the box should carry a real list, got ${got.length}`);
 });
+
+// Wave 12: the Outfall 002 card's Past records line (app.js CASE_002.past) is these runs.
+test("Outfall 002's list as EPA's records stood: 17 (Jul 23, 2021), 16 (Apr 13, 2022), 15 (Jun 10, 2024), 14 (May 8, 2025), 14 now", async () => {
+  const db = await open();
+  await prepTimeStore(db, snaps);
+  const stmt = timeStatement(db.queries.call_list_one);
+  const n = {};
+  for (const t of snaps.tags) n[t] = (await db.query(stmt, { start_id: "NC0003573002", max_sales: 3, t })).rows.length;
+  assert.deepEqual(n, { 2021: 17, 2022: 16, 2024: 15, 2025: 14, now: 14 });
+  assert.ok(read("web/app.js").toString().includes("Past records: 17 systems as EPA's records stood on Jul 23, 2021, 16 on Apr 13, 2022, 15 on Jun 10, 2024, and 14 now."));
+});

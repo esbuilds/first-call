@@ -54,7 +54,7 @@ Five minutes on the hosted page:
 2. [Check all 139 links](https://esbuilds.github.io/first-call/?start=NC0026123001&try=second) with EPA and USGS, live: 139 of 139 matched on Dec 2.
 3. [Oak Island's row](https://esbuilds.github.io/first-call/?start=NC0026123001&row=NC0410020): it buys from Brunswick County, whose intake is 357.7 river km downstream.
 
-More starts: [Chemours Fayetteville Works](https://esbuilds.github.io/first-call/?start=NC0003573002) (14), [a pin near Lillington](https://esbuilds.github.io/first-call/?start=pin:35.405,-78.81) (33), [Greensboro's Nov 16 diesel spill](https://esbuilds.github.io/first-call/?start=pin:36.08587,-79.79704) (78), [the Coats sewer overflow of Nov 22](https://esbuilds.github.io/first-call/?start=pin:35.40662,-78.68063) (33) and [storm mode over the upper basin](https://esbuilds.github.io/first-call/?start=box:35.5,-80.3,36.4,-78.8) (29 major outfalls at once, 94 systems).
+More starts: [Outfall 002 under a 2019 NC consent order](https://esbuilds.github.io/first-call/?start=NC0003573002) (14), [a pin near Lillington](https://esbuilds.github.io/first-call/?start=pin:35.405,-78.81) (33), [Greensboro's Nov 16 diesel spill](https://esbuilds.github.io/first-call/?start=pin:36.08587,-79.79704) (78), [the Coats sewer overflow of Nov 22](https://esbuilds.github.io/first-call/?start=pin:35.40662,-78.68063) (33) and [storm mode over the upper basin](https://esbuilds.github.io/first-call/?start=box:35.5,-80.3,36.4,-78.8) (29 major outfalls at once, 94 systems).
 
 No clone, with Relate's CLI (`curl -sSfL https://relatedb.ai/install.sh | bash`, then `export PATH="$HOME/.local/bin:$PATH"`):
 
@@ -96,7 +96,7 @@ More in [the page in detail](docs/page.md).
 |---|---|---|
 | Relate and connected context (30) | [How Relate is used](#how-relate-is-used). Plan shows each operator's `PROFILE` fields. [Without one sale record](https://esbuilds.github.io/first-call/?start=NC0026123001&cut=NC0351070%3ENC0343045), the list is 61 systems. | the full call list command in [Explore the store with Relate](docs/relate.md#explore-the-store-with-relate) prints `77 systems, 1,322,885 people`; `.venv/bin/pytest -q tests/pipeline/test_strike.py` |
 | Functionality and completeness (25) | [Setup and run](#setup-and-run). The hosted page or `make demo`, no install or key, online or off. A plain-Python walk agrees with the Cypher on all 759 outfalls. | `.venv/bin/pytest -q tests/pipeline/test_oracle.py` |
-| Usefulness (20) | 77 systems in arrival order with river km, hours, people served and an SDWIS contact, printable as a call sheet. [Five DEQ notices, replayed](docs/numbers.md#five-deq-notices-replayed): every system they name is on the list. | `.venv/bin/pytest -q tests/pipeline/test_notices.py` |
+| Usefulness (20) | 77 systems in arrival order with river km, hours, people served and an SDWIS contact, on a Print call sheet. [Five DEQ notices, replayed](docs/numbers.md#five-deq-notices-replayed): every system they name is on the list. | `.venv/bin/pytest -q tests/pipeline/test_notices.py` |
 | Documentation and reproducibility (15) | [The numbers](docs/numbers.md) maps every figure to its query and its test; every command here and in `docs/` runs in the test suite. [Rebuild and test](docs/relate.md#rebuild-and-test) rebuilds the store from public data. | `.venv/bin/pytest -q tests/pipeline/test_readme_commands.py` |
 | Creativity (10) | A 50-mile circle holds 2 of the 10 notice systems; the river walk finds all ten. A sample handoff plays a two-shift exercise, written to the graph in the tab. | `node --test tests/web/calllist.test.mjs` |
 | AI and agentic capabilities (not scored on its own) | [The agent](docs/agent.md): every system an answer names is marked "path" or "no path in the graph". | `node --test tests/web/agent.test.mjs` |
@@ -124,7 +124,7 @@ Why a graph and not SQL: one statement walks the river and the sales chain toget
 
 ## Where the data lives
 
-`store/first-call.rl`, one Relate file, committed; [Setup and run](#setup-and-run) queries it with no clone.
+`store/first-call.rl`, one Relate file, committed.
 
 ## Limits
 

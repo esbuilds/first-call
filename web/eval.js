@@ -479,8 +479,20 @@ function wireRerun(root, db) {
   });
 }
 
+// A link into this page (#spill, #hops, ?check=) lands on its target once the content above it has rendered: the
+// browser's own jump happens before the boards paint. A second call (after grading changes the heights above) moves
+// only if the reader hasn't scrolled since the first.
+let landedAt = null;
+function land(id) {
+  const el = id && document.getElementById(id);
+  if (!el || (landedAt !== null && Math.abs(scrollY - landedAt) > 2)) return;
+  el.scrollIntoView();
+  landedAt = scrollY;
+}
+
 async function main() {
   const root = document.querySelector("main");
+  const target = () => (new URLSearchParams(location.search).has("check") ? "check" : decodeURIComponent(location.hash.slice(1)));
   const dbP = openDb(); // the graph loads while the board paints; the answer check and the grading both wait on it
   dbP.catch(() => {});
   import("./agent/tools.js").catch(() => {}); // the answer check's checker, fetched alongside
@@ -491,6 +503,7 @@ async function main() {
   root.querySelector("#recorded").textContent = data.recorded ? `Recorded ${date(data.recorded)}` : "Not recorded yet";
   root.querySelector("#prereg").innerHTML = preregLink(data.prereg_commits.at(-1));
   document.body.dataset.painted = String(Math.round(performance.now())); // ms since navigation start
+  land(target());
   try {
     const aliasesP = fetch("data/aliases.json").then((r) => r.json()).then((j) => j.aliases);
     const db = await dbP;
@@ -498,6 +511,7 @@ async function main() {
     try {
       wireRerun(root, db);
       await wireCheck(root, data, db, await aliasesP);
+      land(target());
     } catch (err) {
       root.querySelector("#check-wait").textContent = `The check didn't load in this tab (${err.message}).`;
     }
@@ -506,6 +520,7 @@ async function main() {
     fill(root, data, truths);
     fillOpen(root, open, truths);
     document.body.dataset.graded = String(Math.round(performance.now()));
+    land(target());
   } catch (err) {
     root.querySelector("#graded").textContent = `not graded: the graph did not load in this tab (${err.message})`;
   }

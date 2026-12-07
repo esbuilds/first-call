@@ -636,3 +636,15 @@ test("nearNames: a typo gets the closest utility names by spelling, nothing for 
   assert.deepEqual(names("ab"), []);
   assert.ok(nearNames(u, "Fayetville").length <= 3);
 });
+
+// Wave 12: the Outfall 002 card's rerun, which the video speaks ("five", then "fourteen").
+test("Outfall 002 (NC0003573002): river only 5 systems; with water sales 14 systems and 452,109 people served", async () => {
+  const river = await callListOne(db, "NC0003573002", { maxSales: 0 });
+  const sales = await callListOne(db, "NC0003573002", { maxSales: 3 });
+  assert.equal(river.systems, 5);
+  assert.equal(sales.systems, 14);
+  assert.equal(sales.people, 452_109);
+  // The card's two lines: the river stops at Brunswick County's intake; a sale record reaches Oak Island.
+  assert.ok(river.rows.some((r) => r.pwsid === "NC0410045" && r.kind === "intake"));
+  assert.ok(sales.rows.some((r) => r.pwsid === "NC0410020" && r.via === "NC0410045"));
+});

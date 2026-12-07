@@ -10,6 +10,23 @@ import { createMap } from "./map.js";
 
 const T0 = performance.now();
 const ASHEBORO = "NC0026123001";
+// Wave 12: Outfall 002 under the 2019 NC consent order. The company's name appears once, in the source line that quotes and
+// links the order, exactly as the order writes it; everywhere else the page says what the start is.
+const CHEMOURS = "NC0003573002";
+const CASE_002 = {
+  headline: "Outfall 002 under a 2019 NC consent order",
+  menu: "Outfall 002, 2019 consent order",
+  party: "The Chemours Company FC, LLC, Fayetteville Works",
+  orderUrl: "https://www.deq.nc.gov/genx/2019-02-25-consent-order-file-stamped-and-fully-executed-b/download",
+  // Consent Order paragraph 15, printed pages 20 to 21, the notice duty in the order's own words.
+  quote: "Chemours shall provide notice to downstream public water utilities, DEQ, and Cape Fear River Watch within one (1) hour of knowledge of the condition. Chemours shall maintain a list of appropriate contacts of downstream public water utilities, which Chemours shall routinely update by requesting contact information from DEQ.",
+  // The one-line excerpt on the card, the same words with the middle elided; the full notice duty is one press away.
+  excerpt: "Chemours shall provide notice to downstream public water utilities ... within one (1) hour of knowledge of the condition.",
+  spill: { text: "October 6, 2017: a spill at the plant, described by NC DEQ on November 16, 2017",
+    url: "https://www.deq.nc.gov/news/press-releases/2017/11/16/state-moves-revoke-chemours%E2%80%99-permit-discharge-processed-wastewater" },
+  // Past records (time.js) on this start; tests/web/time.test.mjs replays them.
+  past: "Past records: 17 systems as EPA's records stood on Jul 23, 2021, 16 on Apr 13, 2022, 15 on Jun 10, 2024, and 14 now.",
+};
 const INTERNATIONAL_PAPER = "NC0424820"; // SDWIS: GLOBAL CELLULOSE FIBER-RIEGELWOOD
 const DEQ_URL = "https://www.deq.nc.gov/news/press-releases/2026/07/22/deq-notifies-water-systems-elevated-14-dioxane-levels-asheboros-wastewater";
 // A start from inside the contest window: about 205 gallons of diesel reached North Buffalo Creek in Greensboro
@@ -692,6 +709,7 @@ function schedule(cl, startSeg, startIndex) {
 
 // ---------------------------------------------------------------- call sheet
 const isAsheboro = () => view?.start === ASHEBORO;
+const isChemours = () => view?.start === CHEMOURS;
 const isGreensboro = () => view?.kind === "pin" && view.lat === GREENSBORO.lat && view.lon === GREENSBORO.lon;
 const isCoats = () => view?.kind === "pin" && view.lat === COATS.lat && view.lon === COATS.lon;
 
@@ -1009,11 +1027,16 @@ function renderHead() {
       if (view !== shown || !d || !s.outsideCloser(view.lat, view.lon, d) || $("pin-divide")) return;
       $("pin-snap")?.insertAdjacentHTML("afterend", `<p class="meta" id="pin-divide">${esc(s.divideWarning(stream))}</p>`);
     });
+  } else if (isChemours()) {
+    const o = outfallById.get(view.start);
+    inc.hidden = false;
+    inc.innerHTML = `<h2>${esc(CASE_002.headline)}</h2><p class="meta">Permit ${esc(o.npdes_id)}, outfall ${esc(o.id)}</p>`;
   } else {
     const o = outfallById.get(view.start);
     inc.hidden = false;
     inc.innerHTML = `<h2>${esc(o.name)}</h2><p class="meta">Permit ${esc(o.npdes_id)}, outfall ${esc(o.id)}</p>`;
   }
+  renderCase();
   $("sheettitle").textContent = "Call list, in arrival order";
   $("sheetsub").innerHTML = `Numbers open the query that produced them.`;
   $("expandall").hidden = true; // until the pipe beat adds a buyer
@@ -1022,6 +1045,7 @@ function renderHead() {
   $("asheboro").setAttribute("aria-pressed", String(isAsheboro()));
   $("greensboro").setAttribute("aria-pressed", String(isGreensboro()));
   $("coats").setAttribute("aria-pressed", String(isCoats()));
+  $("chemours").setAttribute("aria-pressed", String(isChemours()));
   $("start-label").textContent = document.querySelector('#startpick .btn[aria-pressed="true"]')?.textContent
     ?? inc.querySelector("h2")?.textContent ?? (view.kind === "storm" ? "Storm: the box you drew" : "Choose a start");
   renderZoneLine(); // sheetsub was just rewritten: the zone line goes back in
@@ -1319,12 +1343,13 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
 const startLabel = (r) => (view.kind === "pin"
   ? `Pin on ${segs.get(view.start.seg).name ?? "an unnamed stream"}, NHDPlus reach ${view.start.comid}`
   : view.kind === "storm" ? `Outfall ${outfallById.get(r.path[0]).name}, ${r.path[0]}: the nearest of the ${view.start.ids.length} starting points`
+  : isChemours() ? `Outfall 002, ${view.start}` // wave 12: the company is named only in the order's source line
   : `Outfall ${outfallById.get(view.start).name}, ${view.start}`);
 // The start on the map: an outfall or a pin marker, or a storm's box and its sources.
 function drawStart() {
   if (view.kind === "storm") {
     map.showSources(view.start.box, view.start.ids.map((id) => outfallById.get(id)).map((o) => ({ lat: o.lat, lon: o.lon, label: `${o.name} (${o.id})` })));
-  } else map.showStart({ lat: view.lat, lon: view.lon, kind: view.kind, label: view.kind === "pin" ? "Pin" : outfallById.get(view.start).name });
+  } else map.showStart({ lat: view.lat, lon: view.lon, kind: view.kind, label: view.kind === "pin" ? "Pin" : isChemours() ? "Outfall 002" : outfallById.get(view.start).name });
 }
 // One public source for a sale, where one has been read and checked. Only Oak Island's purchase from
 // Brunswick County so far: the town's 2025 Local Water Supply Plan as filed with NC DWR (PWSID 04-10-020),
@@ -1333,7 +1358,25 @@ const SALE_SOURCE = new Map([["NC0410045>NC0410020", {
   url: "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025",
   label: "Oak Island's 2025 Local Water Supply Plan, NC DWR",
   quote: "Town of Oak Island contract with Brunswick County to supply all water needs.",
+  // Wave 12: the buyer's receipt, the town's own documents beside the graph's path, each dated. Read by people, not
+  // fetched by this build: the 2017 plan's words and page and the 2025 plan's purchase table were checked by hand on
+  // Dec 7, 2026. Nothing here says which source served a tap on a given day.
+  receipt: {
+    why: "Why it's on the list: the EPA SDWIS sale record, Brunswick County Water System to Oak Island, is the last step of the path above.",
+    docs: [
+      { url: "https://files.nc.gov/ncdeq/Coastal%20Management/documents/PDF/Land%20Use%20Plans/OakIslandCompPlan_Cert8FEB2017.pdf#page=92",
+        label: "Town of Oak Island Comprehensive Land Use Plan, certified Feb 8, 2017, page 92",
+        text: "\"The town's water source comes from a purchase agreement with Brunswick County. The treatment facility is located on NC Highway 211. The water source is treated ground water from the Castle Hayne Aquifer, which is the most productive in the state.\"" },
+      { url: "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025",
+        label: "2025 Local Water Supply Plan",
+        text: "bought from Brunswick County on 365 of 365 days, under a contract to 2061; \"Town of Oak Island contract with Brunswick County to supply all water needs.\"" },
+    ],
+    limit: "The sale record puts Oak Island on the list. Brunswick County draws from the Cape Fear and also runs a groundwater plant; which source supplied a particular tap on a given day is not in this graph.",
+  },
 }]]);
+// The buyer's receipt (wave 12): why the graph lists it, the town's own dated documents, and what the graph can't say.
+const receiptHtml = (rc) => `<div class="receipt small"><p>${esc(rc.why)}</p><p>The town's own documents:</p><ul>${rc.docs.map((d) =>
+  `<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label)}</a>: ${esc(d.text)}</li>`).join("")}</ul><p>${esc(rc.limit)}</p></div>`;
 function trailSteps(r) {
   const sales = r.path.slice(-(r.salesDeep + 1)); // river system first, then each buyer down to this one
   const intake = r.path.at(-(r.salesDeep + 2));
@@ -1379,8 +1422,8 @@ function showTrail(host, steps, sys = null) {
   ol.setAttribute("aria-label", "Path to this system");
   // Storm mode has no call_list_cut: one sale is struck from one start's list.
   const strikeBtn = (s) => (s.cut && view.kind !== "storm" ? ` <button type="button" class="bt strike" data-cut="${esc(s.cut)}">without this sale</button>` : "");
-  ol.innerHTML = steps.map((s) => (typeof s === "string" ? `<li>${esc(s)}</li>` : `<li>${esc(s.text)}${strikeBtn(s)}${s.source
-    ? `<p class="small source">Source for this sale: <a href="${esc(s.source.url)}" target="_blank" rel="noopener">${esc(s.source.label)}</a>: "${esc(s.source.quote)}"</p>` : ""}</li>`)).join("");
+  ol.innerHTML = steps.map((s) => (typeof s === "string" ? `<li>${esc(s)}</li>` : `<li>${esc(s.text)}${strikeBtn(s)}${s.source?.receipt ? receiptHtml(s.source.receipt)
+    : s.source ? `<p class="small source">Source for this sale: <a href="${esc(s.source.url)}" target="_blank" rel="noopener">${esc(s.source.label)}</a>: "${esc(s.source.quote)}"</p>` : ""}</li>`)).join("");
   host.append(ol);
   if (sys) host.append(upButton(sys));
 }
@@ -1685,6 +1728,8 @@ async function showUpstream(btn) {
   $("asheboro").setAttribute("aria-pressed", "false");
   $("greensboro").setAttribute("aria-pressed", "false");
   $("coats").setAttribute("aria-pressed", "false");
+  $("chemours").setAttribute("aria-pressed", "false");
+  $("casecard").hidden = true;
   map.clear();
   drawStart();
   map.quietIntakes();
@@ -2068,6 +2113,11 @@ $("asheboro").addEventListener("click", () => {
   setStartParam(ASHEBORO);
   show(ASHEBORO);
 });
+$("chemours").addEventListener("click", () => {
+  status("");
+  setStartParam(CHEMOURS);
+  show(CHEMOURS);
+});
 $("greensboro").addEventListener("click", () => {
   const { lat, lon } = GREENSBORO, hit = snapPin(lat, lon, segIndex);
   status("");
@@ -2405,6 +2455,41 @@ addEventListener("popstate", () => {
     return;
   }
   openFromUrl();
+});
+
+// ---------------------------------------------------------------- Outfall 002 (wave 12)
+// The case card on the List view: the order's duty in its own words, two dates kept apart (the 2017 spill, and the graph
+// this list comes from), and one control that reruns call_list_one in this tab, river only and then with water sales,
+// keeping both counts: the river stops at the supplier, and a sale record reaches the buyer.
+const dataDate = () => document.querySelector("#answer .dates")?.textContent.match(/fetched ([A-Z][a-z]+ \d{1,2}, \d{4})/)?.[1] ?? "its build";
+function renderCase() {
+  const card = $("casecard");
+  card.hidden = !isChemours();
+  if (card.hidden) return;
+  // Short enough that this start's first rows still show at 1440: the excerpt beside its source line, the full duty one press in.
+  card.innerHTML = `<h2>${esc(CASE_002.headline)}</h2>
+    <p class="case-src"><a href="${CASE_002.orderUrl}" target="_blank" rel="noopener">Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15: "${esc(CASE_002.excerpt)}" The order names no utilities.</p>
+    <ul class="case-dates"><li><a href="${CASE_002.spill.url}" target="_blank" rel="noopener">${esc(CASE_002.spill.text)}</a></li>
+      <li>This list: the graph as of ${esc(dataDate())}</li></ul>
+    <p><button type="button" class="bt" data-case-rerun>Rerun the statement: river only, then with water sales</button></p>
+    <div class="case-out" id="case-out" aria-live="polite" hidden></div>
+    <details class="case-full"><summary>Paragraph 15's notice duty, in full</summary><blockquote>"${esc(CASE_002.quote)}"</blockquote>
+      <p class="case-past">${esc(CASE_002.past)}</p></details>`;
+}
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("[data-case-rerun]") || !isChemours()) return;
+  const out = $("case-out"), my = gen;
+  out.hidden = false;
+  out.textContent = "Running call_list_one in this tab.";
+  const run = async (maxSales) => {
+    const t = performance.now(), cl = await callListOne(db, CHEMOURS, { includeEmergency: false, maxSales });
+    return { cl, ms: toFixedEven(performance.now() - t, 1) };
+  };
+  const river = await run(0), sales = await run(3);
+  if (my !== gen) return;
+  const seller = river.cl.rows.find((r) => r.pwsid === "NC0410045"), buyer = sales.cl.rows.find((r) => r.pwsid === "NC0410020");
+  out.innerHTML = `<p><b>River only: ${int(river.cl.systems)} systems</b> (${river.ms} ms). The river stops at the supplier: from Outfall 002, ${km1(seller.riverKm)} river km to the intake of ${esc(seller.name)}.</p>
+    <p><b>With water sales: ${int(sales.cl.systems)} systems, ${int(sales.cl.people)} people served</b> (${sales.ms} ms). A sale record reaches the buyer: ${esc(seller.name)} sells to ${esc(buyer.name)}.</p>`;
 });
 
 // ---------------------------------------------------------------- print and copy (wave 11)
