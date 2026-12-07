@@ -46,7 +46,7 @@ Measured in a [pre-registered eval](docs/agent.md#the-same-question-with-and-wit
 
 Open it in a browser, with nothing to install: [esbuilds.github.io/first-call](https://esbuilds.github.io/first-call/). Deep links: [Asheboro](https://esbuilds.github.io/first-call/?start=NC0026123001) (77 systems), [Chemours Fayetteville Works](https://esbuilds.github.io/first-call/?start=NC0003573002) (14), [a pin near Lillington](https://esbuilds.github.io/first-call/?start=pin:35.405,-78.81) (33), [Greensboro's Nov 16 diesel spill](https://esbuilds.github.io/first-call/?start=pin:36.08587,-79.79704) (78), [the Coats sewer overflow of Nov 22](https://esbuilds.github.io/first-call/?start=pin:35.40662,-78.68063) (33) and [storm mode over the upper basin](https://esbuilds.github.io/first-call/?start=box:35.5,-80.3,36.4,-78.8) (29 major outfalls at once, 94 systems).
 
-From a clone you need `git`, `make`, `python3` 3.9 or later and a browser. Nothing gets installed, no key is needed, and the page loads nothing from outside your machine.
+From a clone you need `git`, `make`, `python3` 3.9 or later and a browser. Nothing gets installed, no key is needed, and only the live checks reach outside your machine.
 
 ```sh
 git clone https://github.com/esbuilds/first-call.git first-call

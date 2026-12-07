@@ -98,7 +98,7 @@ test("on screen the phone comes first: rank, number, name, then the figures, at 
   for (const [k, area] of [[6, "1 / 2"], [2, "1 / 3"], [5, "1 / 6"]]) assert.ok(screen.includes(`.rowline > :nth-child(${k}) { grid-area: ${area}; }`), `cell ${k} is not at ${area}`);
   const phone = screen.match(/@media screen and \(max-width: 560px\) \{([\s\S]*?)\n\}/);
   assert.ok(phone && phone[1].includes(".rowline > :nth-child(6) { grid-area: 1 / 2 / 2 / -1; }") && phone[1].includes(".rowline > :nth-child(2) { grid-area: 2 / 2; }"), "on a phone the number is not on the first line");
-  assert.ok(screen.includes('.sys:first-child > .rowline > .phone::after { content: "First call";'), "row 1 has no first-call label");
+  assert.ok(screen.includes('.sys:first-child > .rowline > .phone::after { content: "Call first";'), "row 1 has no first-call label");
 });
 
 test("the print sheet's People column holds a seven-character figure at print size, so it cannot run into the phone", () => {
