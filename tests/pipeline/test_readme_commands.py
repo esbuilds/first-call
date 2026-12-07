@@ -23,6 +23,8 @@ NOT_RUN = {
     "make agent": "needs an API key or a Claude client",
     "python3 -m venv": "the setup steps this test runs inside a venv already",
     "npm test": "the test suites themselves",
+    "relate --load https://": "fetches the store from GitHub; the Bolt example's statement, which gives the same row on the local store",
+    "claude mcp add": "changes the reader's Claude Code config; tests/agent/test_serve_readonly.py runs the server it adds",
 }
 
 

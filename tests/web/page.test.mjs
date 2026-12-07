@@ -21,8 +21,9 @@ test("esc escapes the five HTML characters and stringifies null", () => {
 test("?start= opens an outfall, a pin snaps like a click, anything else falls back to the Asheboro story with its message", () => {
   const app = read("web/app.js");
   assert.ok(app.includes('parseStart(new URLSearchParams(location.search).get("start"), (id) => outfallById.has(id))'), "boot does not read ?start=");
-  assert.ok(app.includes("if (boot.kind === \"default\") {\n    show(ASHEBORO, { animate: !tourAuto });"), "no param no longer opens the Asheboro story (animated, except on ?tour=1)");
-  assert.ok(app.includes("} else if (boot.kind === \"outfall\") {\n    show(boot.id, { animate: !(tourAuto && boot.id === ASHEBORO) });"), "a known id does not open its call list");
+  // Wave 11: no param, or Asheboro's own id, opens the finished list (the story plays on ?pace=slow, or one press away).
+  assert.ok(app.includes("if (boot.kind === \"default\" || (boot.kind === \"outfall\" && boot.id === ASHEBORO)) {\n    show(ASHEBORO, { animate: SLOW && !tourAuto });"), "no param (or Asheboro's id) no longer opens the finished Asheboro list");
+  assert.ok(app.includes("} else if (boot.kind === \"outfall\") {\n    show(boot.id);"), "a known id does not open its call list");
   assert.ok(app.includes("const hit = snapPin(boot.lat, boot.lon, segIndex);") && app.includes("if (hit.error) fallBack(hit.error);"), "a pin is not snapped at boot, or its error is dropped");
   assert.ok(app.includes("fallBack(`No outfall with id ${") && app.includes("in this graph. Search for one by name or permit ID`);"), "an unknown id has no error line");
   assert.ok(app.includes("status(`${message}. Showing the Asheboro story.`, true);") && app.includes("setStartParam(null, true);\n  show(ASHEBORO);"), "a fallback does not replace the bad link and show the Asheboro story with the message");
@@ -326,4 +327,12 @@ test("one proof row: only Oak Island's sale from Brunswick County carries a publ
   assert.ok(block.includes('"NC0410045>NC0410020"'), "Brunswick County (seller) to Oak Island (buyer)");
   assert.ok(block.includes("https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025"));
   assert.ok(block.includes('"Town of Oak Island contract with Brunswick County to supply all water needs."'), "the plan's own sentence, verbatim");
+});
+
+test("the first screen says what the page is for, and the finished card keeps the story one press away", () => {
+  const app = read("web/app.js"), html = read("web/index.html");
+  assert.ok(html.includes('<p class="purpose">Pick a river outfall. This lists every water system downstream of it and every system that buys water from them, in the order the water arrives.</p>\n      <p class="answer-head"'), "no purpose line above the figures");
+  assert.ok(html.includes('<p class="gloss">Relate is Neo4j\'s embedded graph database; here it runs inside this tab.</p>'), "no line on what Relate is");
+  assert.ok(app.includes('<button type="button" class="bt" data-play>Play it step by step</button>') && /setCaption\("done", `\$\{playHead\(\)\}\n/.test(app), "the finished card has no Play it step by step");
+  assert.ok(app.includes('if (e.target.closest("[data-play]") && view) show(view.start, { at: { lat: view.lat, lon: view.lon } });'), "Play it step by step does not replay this start's story");
 });

@@ -43,7 +43,7 @@ def setup_strike(ctx):
 def run_strike(ctx, ok):
     """film.py's strike, paced for a loop: the cut, 77 to 61, then the grey rows of the 16 that leave."""
     page = ctx.page
-    film.cam(ctx, "#caption", 0, text="#caption .line", pad=40, minw=560, within=".right")
+    film.cam(ctx, [".purpose", "#caption"], 0, text="#caption .line", pad=40, minw=560, within=".right")
     film.hold(ctx, 0.5)
     film.glide(ctx, "#caption [data-cut]", freeze=True)
     page.wait_for_function("document.getElementById('answer-head').textContent.startsWith('61 ')", timeout=30000)
@@ -60,8 +60,10 @@ def run_strike(ctx, ok):
 
 def setup_story(ctx):
     park(ctx)
-    ctx.page.goto(ctx.base)  # the story's own pace: three steps, then the finished list
-    ctx.page.add_style_tag(content="#__cur, .__pulse { display: none !important; }")  # no clicks here, so no pointer
+    ctx.page.goto(ctx.base)  # a cold load lands on the finished 77; "Play it step by step" plays the story at its own pace
+    ctx.page.wait_for_function("document.body.dataset.stage === 'done'", timeout=90000)
+    ctx.page.add_style_tag(content="#__cur, .__pulse { display: none !important; }")  # the press is before recording, so no pointer
+    ctx.page.click("#caption [data-play]")
     ctx.page.wait_for_function("document.body.dataset.stage === 'radius'", timeout=90000)
 
 
@@ -69,13 +71,19 @@ def run_river(ctx, ok):
     """The whole page while the story plays (1200x800 is already 3:2), then in on the finished caption."""
     page = ctx.page
     ok(0)
-    film.cam(ctx, (0, 0, film.W, film.H), 0)
+    film.cam(ctx, (15, 0, 1170, 780), 0)  # 3:2, ending above the proof cards' second row (the purpose line pushed it to the frame's edge)
     page.wait_for_function(film.DONE, timeout=90000)
     ok(1)
     ok(2)
     film.hold(ctx, 1.2)
-    film.cam(ctx, "#caption", 1.0, text="#caption .line", pad=28, within=".right")
+    film.cam(ctx, [".purpose", "#caption"], 1.0, text="#caption .line", pad=28, within=".right")  # from the purpose line, so no half sentence tops the frame
     film.hold(ctx, 2.2)  # the push lands, then the answer holds (the GIF adds 2 s more on the last frame)
+
+
+def run_fixes(ctx, ok):
+    """film.py's race, held 1 s longer: the loop's last frame must show the left lane's "Stopped at 5 s", not its count."""
+    film.run_race(ctx, ok)
+    film.hold(ctx, 1.0)
 
 
 def setup_ranthis(ctx):
@@ -122,7 +130,7 @@ BEATS = [
         ("#ran-sum", "Relate ran this: one statement, 77 rows"),
         ("#ran-sum", "Same 77 rows, each at the same depth, as the walk's 157 statements."),
         ("#ran-plan", "ProduceResults (77 rows)")]},
-    {"name": "g4-fixes", "secs": 6, "setup": film.setup_race, "run": film.run_race, "want": film.RACE_WANT},
+    {"name": "g4-fixes", "secs": 6, "setup": film.setup_race, "run": run_fixes, "want": film.RACE_WANT},
 ]
 
 

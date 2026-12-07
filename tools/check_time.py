@@ -27,6 +27,7 @@ import tempfile
 from datetime import date
 
 from playwright.sync_api import sync_playwright
+from check_layout import skip_story  # noqa: E402
 import ui_reveal  # noqa: F401  (opens the tab or menu that holds a control before pressing it)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -139,7 +140,7 @@ def main():
                 page.on("pageerror", lambda e: errors.append(str(e)[:200]))
                 page.on("request", lambda r: urls.append(r.url))
                 page.goto(base)
-                page.get_by_role("button", name="Skip to the full list").click()
+                skip_story(page)
                 page.wait_for_function(DONE, timeout=60000)
                 check(not any(re.search(r"/(time\.js|time-worker\.js|snapshots\.json)$", u) for u in urls),
                       f"{w}: cold load requests no time.js, time-worker.js or snapshots.json")

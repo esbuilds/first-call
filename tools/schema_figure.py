@@ -1,4 +1,4 @@
-"""The data-model figure, drawn from the store: docs/img/schema.svg (and a 1440 x 900 PNG for Devpost).
+"""The data-model figure, drawn from the store: docs/img/schema.svg (and a 1440 x 960 PNG, 3:2, for Devpost).
 
     .venv/bin/python tools/schema_figure.py               # writes docs/img/schema.svg
     .venv/bin/python tools/schema_figure.py --counts      # prints the README's count line
@@ -220,16 +220,16 @@ def counts_line(nodes, rels):
 
 
 def png(svg_path, png_path):
-    """Render the SVG at 1440 x 900 (1.2x its 1200 x 750 box) in headless Chromium."""
+    """Render the SVG at 1440 x 900 (1.2x its 1200 x 750 box), centred on paper in a 1440 x 960 (3:2) frame, in headless Chromium."""
     sys.path.insert(0, str(ROOT / "tools"))
     from check_layout import launch
     from playwright.sync_api import sync_playwright
     data = base64.b64encode(Path(svg_path).read_bytes()).decode()
     with sync_playwright() as p:
         browser = launch(p)
-        page = browser.new_page(viewport={"width": 1440, "height": 900})
-        page.set_content(f'<body style="margin:0"><img src="data:image/svg+xml;base64,{data}" '
-                         f'width="1440" height="900"></body>')
+        page = browser.new_page(viewport={"width": 1440, "height": 960})
+        page.set_content(f'<body style="margin:0;padding-top:30px;background:{PAPER}"><img src="data:image/svg+xml;base64,{data}" '
+                         f'width="1440" height="900" style="display:block"></body>')
         page.wait_for_timeout(300)
         page.screenshot(path=str(png_path))
         browser.close()

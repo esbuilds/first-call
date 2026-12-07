@@ -53,3 +53,24 @@ def test_read_only_serve_refuses_writes():
     finally:
         mcp.close()
     assert sha(STORE) == before, "a read-only serve must not change the committed store"
+
+
+def test_docs_mcp_call_gives_the_row_shown():
+    """docs/relate.md "Ask it from Claude": its read_cypher statement, sent as written, gives the reply shown."""
+    import json
+    import re
+    docs = (Path(__file__).resolve().parents[2] / "docs/relate.md").read_text()
+    section = docs[docs.index("## Ask it from Claude, over MCP"):docs.index("## Explore the store with Relate")]
+    statement = re.search(r"```cypher\n(.*?)```", section, re.S).group(1)
+    shown = json.loads(re.search(r'"rows":(\[\{.*?\}\])', section).group(1))
+    mcp = ReadOnlyMcp(STORE)
+    try:
+        mcp.call("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
+                                "clientInfo": {"name": "test", "version": "0"}})
+        mcp.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        assert rows(mcp.tool("read_cypher", statement=statement)) == shown
+        assert "Only MATCH queries are allowed for read-query" in section
+        reply = mcp.call("tools/call", {"name": "read_cypher", "arguments": {"statement": "CREATE (:Probe)"}})
+        assert reply["result"]["isError"] and "Only MATCH queries are allowed" in reply["result"]["content"][0]["text"]
+    finally:
+        mcp.close()

@@ -39,10 +39,11 @@ th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: 
 td.c { width: 17%; font-weight: 600; }
 .n { display: block; font-size: 20px; font-weight: 700; font-stretch: 75%; color: var(--sewer); }
 .cmd { display: flex; gap: 6px; align-items: flex-start; }
-code { font: 13px/1.45 var(--mono); }
+code { font: 13px/1.45 var(--mono); font-variant-ligatures: none; }
 .cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: var(--water-wash); padding: 4px 6px; }
 button { font: 600 13px var(--body); border: 1px solid var(--sewer); background: var(--paper); color: var(--sewer); padding: 4px 8px; cursor: pointer; }
 button:hover { background: var(--water-wash); }
+pre { margin: 8px 0; background: var(--water-wash); padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .setup { background: var(--land); padding: 10px 12px; }
 .setup p { margin: 0 0 6px; }
 ul { padding-left: 20px; }
@@ -59,7 +60,7 @@ footer { margin-top: 28px; padding-top: 10px; padding-bottom: 24px; border-top: 
 <body>
 <header>
   <h1>First Call, for judges</h1>
-  <p>Each criterion with its number, the link that shows it on the page, and the one command that checks it. <a href="./">Back to the call list</a>.</p>
+  <p>Each criterion with its number, the link that shows it on the page, and the one command that checks it. <a href="./">Back to the call list.</a></p>
 </header>
 <main>
   <div class="setup">
@@ -128,14 +129,52 @@ footer { margin-top: 28px; padding-top: 10px; padding-bottom: 24px; border-top: 
       </tr>
     </tbody>
   </table>
-  <p>Where Relate got in the way, the repro went to Relate: 4 issues filed Dec 1 to Dec 3, 3 fixed and merged upstream by Dec 4, each within 3 days of filing. Each issue and its status: <a href="https://github.com/esbuilds/first-call/blob/main/docs/relate.md#reported-upstream">Reported upstream</a> in docs/relate.md.</p>
+
+  <h2 id="uses">What Relate does here</h2>
+  <p>Each Relate feature First Call uses, with the file or test that shows it.</p>
+  <ul id="uses-list">
+    <li>One statement for the whole call list, <code>call_list_one</code>: <code>ALL SHORTEST</code> over a quantified <code>FLOWS_TO</code> walk, then <code>(u)&lt;-[:BUYS_FROM]-{0,3}(b)</code>, with the path behind every row. <a href="https://github.com/esbuilds/first-call/blob/main/pipeline/queries.py">pipeline/queries.py</a></li>
+    <li>relate-wasm 1.5.0 runs it in the tab. <a href="https://github.com/esbuilds/first-call/blob/main/web/vendor/relate-wasm/package.json">web/vendor/relate-wasm/package.json</a></li>
+    <li>Plan reruns the shown statement as <code>PROFILE</code> and draws Relate's own operator tree. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/wasm_smoke.test.mjs">tests/web/wasm_smoke.test.mjs</a></li>
+    <li>One <code>.rl</code> file, opened four ways: the <code>relate</code> CLI (<a href="https://github.com/esbuilds/first-call/blob/main/tests/pipeline/test_readme_commands.py">tests/pipeline/test_readme_commands.py</a>), the Python package (<a href="https://github.com/esbuilds/first-call/blob/main/tests/web/calllist.test.mjs">tests/web/calllist.test.mjs</a>), Bolt through <code>relate serve</code> (<a href="https://github.com/esbuilds/first-call/blob/main/tools/check_neo4j_tools.py">tools/check_neo4j_tools.py</a>) and MCP (<a href="https://github.com/esbuilds/first-call/blob/main/tests/agent/test_serve_readonly.py">tests/agent/test_serve_readonly.py</a>).</li>
+    <li>The Edit tab runs your own Cypher read-only: each edit goes through <code>EXPLAIN</code> first and is refused if its plan holds a write operator. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/cypher_edit.test.mjs">tests/web/cypher_edit.test.mjs</a></li>
+    <li>Supporting records deletes each relationship in the tab in turn and recreates the ones the list needs: 143 of 19,046 give Asheboro's 77 systems. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/holds.test.mjs">tests/web/holds.test.mjs</a></li>
+    <li>Rerun all: 207 of the 209 Cypher statements the graph agent wrote on Nov 30 give the same rows in the tab. <a href="https://github.com/esbuilds/first-call/blob/main/tests/web/reruns.test.mjs">tests/web/reruns.test.mjs</a></li>
+    <li>Three fixes from our reports, merged upstream: #1251 on Dec 3, #1270 and #1308 on Dec 4. None is in a release yet. <a href="https://github.com/esbuilds/first-call/blob/main/docs/relate.md#reported-upstream">Reported upstream</a></li>
+  </ul>
+
+  <h2 id="rl">The tab and the .rl file</h2>
+  <p>The page, hosted or from <code>make demo</code>, runs relate-wasm 1.5.0 on <code>web/data/graph.json</code>, not on <code>store/first-call.rl</code>. relate-wasm has no way to open <code>.rl</code> bytes (<a href="https://github.com/esbuilds/first-call/blob/main/docs/decisions/wasm.md">docs/decisions/wasm.md</a>), so <code>make store</code> writes both from one build. The tab and the CLI run the same statements, from <code>web/data/queries.json</code>, and the tests hold the tab's rows to the rows Python gets from the <code>.rl</code> file (<a href="https://github.com/esbuilds/first-call/blob/main/tests/web/calllist.test.mjs">tests/web/calllist.test.mjs</a>).</p>
+  <p>To query the <code>.rl</code> file itself, with no clone, install Relate's CLI and load the store from GitHub:</p>
+  <div class="cmd"><code>curl -sSfL https://relatedb.ai/install.sh | bash</code><button type="button">Copy</button></div>
+  <div class="cmd"><code>relate --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --mode table -c "MATCH (n:Notice)-[:NAMED]-&gt;(u:Utility) RETURN n.date AS date, count(u) AS named"</code><button type="button">Copy</button></div>
+  <pre><code>+--------------+-------+
+| date         | named |
++--------------+-------+
+| &quot;2026-07-22&quot; | 10    |
++--------------+-------+</code></pre>
+
+  <h2 id="claude">Ask it from Claude</h2>
+  <p>Relate's own MCP server puts the store in front of Claude Code with one line and no clone; it needs only the <code>relate</code> CLI (the third setup line above). It loads <code>store/first-call.rl</code> from GitHub read-only, so Claude gets <code>read_cypher</code> and <code>get_schema</code> and no write tool.</p>
+  <div class="cmd"><code>claude mcp add first-call -- relate serve --database :memory: --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --read-only --mcp stdio</code><button type="button">Copy</button></div>
+  <p>One <code>read_cypher</code> call, sent to that server with no model involved: does Oak Island's water come from below the Asheboro outfall, and through whom?</p>
+  <pre><code>MATCH (:Outfall {id: 'NC0026123001'})-[d:DISCHARGES_TO]-&gt;(s0:Seg)
+MATCH sales = (:Utility {pwsid: 'NC0410020'})-[:BUYS_FROM]-&gt;{0,3}(u:Utility)
+WHERE all(r IN relationships(sales) WHERE r.availability = 'P')
+MATCH (u)-[:OPERATES]-&gt;(:Intake)-[:DRAWS_FROM]-&gt;(s:Seg)
+MATCH river = ALL SHORTEST (s0)-[:FLOWS_TO]-&gt;{0,200}(s)
+RETURN [x IN nodes(sales) | x.name] AS buys_from,
+       round(d.km + reduce(k = 0.0, f IN relationships(river) | k + f.km), 1) AS river_km
+ORDER BY size(buys_from), river_km LIMIT 1</code></pre>
+  <pre><code>"rows":[{"buys_from":["OAK ISLAND, TOWN OF","BRUNSWICK COUNTY WATER SYSTEM"],"river_km":357.7}]   4.5 ms</code></pre>
+  <p>The same 357.7 river km the page shows on Oak Island's row. The Claude Desktop config is in <a href="https://github.com/esbuilds/first-call/blob/main/docs/relate.md#ask-it-from-claude-over-mcp">Ask it from Claude</a> in docs/relate.md.</p>
 
   <h2>What the list does not say</h2>
   <ul>
     <li>Who is downstream of an outfall, not who caused anything, and nothing about concentrations at anyone's tap.</li>
     <li>A river row draws from a reach below the outfall. It does not say its water came from this outfall.</li>
     <li>A buyer row buys from the seller shown over a permanent SDWIS link. It may also have wells or other sellers.</li>
-    <li>People are people served by each system, from SDWIS, not people drinking Cape Fear water.</li>
+    <li>People served is SDWIS's figure for each system, not people drinking Cape Fear water.</li>
     <li>Hours are at mean annual flow, not a forecast; summer low flow is slower. Tidal water gets no clock.</li>
     <li>Phone numbers are SDWIS administrative contacts, not duty lines.</li>
     <li>A struck sale record reruns the list in the tab only. It says nothing about any system's water.</li>

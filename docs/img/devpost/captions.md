@@ -1,6 +1,6 @@
 # Devpost gallery: images and captions
 
-Upload in file order, 01 to 13, and paste each caption under its image. Each caption is 20 words or fewer. Every image is 1440 x 900 and under 400 KB. All thirteen were captured on 2026-12-02 (wave 7 J), after the calm layout, the dark map plate and the de-AI pass, by one command:
+Upload in file order, 01 to 13, and paste each caption under its image. Each caption is 20 words or fewer. Every image is 1440 x 960 (3:2, the shape Devpost shows its gallery in) and under 400 KB. All thirteen were captured on 2026-12-02 (wave 7 J), after the calm layout, the dark map plate and the de-AI pass, by one command:
 
     /usr/bin/python3 tools/gallery.py
 
@@ -29,7 +29,7 @@ It serves web/ on 127.0.0.1, opens each frame in headless Chrome with every othe
 3. Same start, the Supporting records card pressed, after the run reports done.
 4. Same start, the Past records card pressed (2021, the first archived file).
 5. Same start, the Notice chain tab opened.
-6. Same start, the story's first beat, two seconds after the radius circle appears.
+6. `?start=NC0026123001&pace=slow` (a cold load lands on the finished list; `?pace=slow` plays the story on load), the story's first beat, two seconds after the radius circle appears.
 7. Same start, Brunswick County's buyers opened and Oak Island's row clicked: its path and the statement behind it.
 8. As 7, then "What's upstream of this tap?".
 9. The schema figure.

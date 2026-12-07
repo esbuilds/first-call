@@ -14,7 +14,7 @@ What it checks, in one tab at 1440x900:
   at once (1.1.0 and 1.5.0) and the worker is replaced the same way; a syntax error reads "Relate couldn't parse that:";
 - Plan on a small read draws its operator tree; each of the three examples (J3) fills the box and returns rows
   in under 30 ms; no page error at any step.
-Then at 390x844, after "Skip to the full list": the open drawer has its height, Plan and Edit take real clicks,
+Then at 390x844, once the list is finished: the open drawer has its height, Plan and Edit take real clicks,
 the examples run, and nothing scrolls sideways.
 Then, in a fresh context: after one online visit, the network off, a reload, and Edit RETURN 1 still answers.
 """
@@ -28,6 +28,7 @@ import sys
 import time
 
 from playwright.sync_api import sync_playwright
+from check_layout import skip_story  # noqa: E402
 import ui_reveal  # noqa: F401  (opens the tab or menu that holds a control before pressing it)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,7 +58,7 @@ def flat(s):
 
 
 def open_edit(page):
-    page.get_by_role("button", name="Skip to the full list").click()
+    skip_story(page)
     page.locator("#caption").get_by_text("77", exact=True).first.click()
     page.locator(".qview button[data-view=edit]").click()
     page.locator("#qedit-params").fill("")
@@ -175,7 +176,7 @@ def main():
             check(not errors, f"no page errors {errors[:3]}")
             ctx.close()
 
-            # A phone, 390x844: after "Skip to the full list" the open drawer has its height, and Plan, Edit and
+            # A phone, 390x844: once the list is finished, the open drawer has its height, and Plan, Edit and
             # the examples take real clicks (no force) with nothing covering them and no sideways scroll.
             ctx = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
             page = ctx.new_page()
@@ -183,7 +184,7 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)[:200]))
             page.goto(base)
-            page.get_by_role("button", name="Skip to the full list").click()
+            skip_story(page)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             page.click('#caption [data-q="river"]')
             page.wait_for_function("document.getElementById('cypher').open")

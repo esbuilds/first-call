@@ -95,13 +95,36 @@ test("judges page: every command appears verbatim in the README or in docs/", ()
   for (const c of commands) assert.ok(docs.includes(c), `not in README or docs/: ${c}`);
 });
 
-test("judges page: every link is the page itself, a deep link into it or the eval page, the README, docs/relate.md's Reported upstream, or the mark's icons", () => {
+test("judges page: every link is the page itself, a deep link into it or the eval page, the README, docs/relate.md's Reported upstream or Ask it from Claude, a repo file, or the mark's icons", () => {
   for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
     if (href.startsWith("data:image/svg+xml,")) continue; // the inline favicon (tests/web/logo.test.mjs holds it to web/favicon.svg)
-    assert.match(decode(href), /^(favicon-32\.png|apple-touch-icon\.png|\.\/((anygraph|eval)\.html)?(\?.*)?|https:\/\/github\.com\/esbuilds\/first-call(#readme|\/blob\/main\/docs\/relate\.md#reported-upstream))$/, href);
+    assert.match(decode(href), /^(favicon-32\.png|apple-touch-icon\.png|\.\/((anygraph|eval)\.html)?(\?.*)?|https:\/\/github\.com\/esbuilds\/first-call(#readme|\/blob\/main\/(docs\/relate\.md#(reported-upstream|ask-it-from-claude-over-mcp)|(docs|pipeline|tests|tools|web)\/[\w\/.-]+)))$/, href);
   }
 });
 
 test("judges page: the service worker keeps it for offline use", () => {
   assert.ok(read("web/sw.js").includes('"judges.html"'));
+});
+
+test("judges page: the MCP call is the one docs/relate.md shows, which tests/agent/test_serve_readonly.py runs", () => {
+  const docs = read("docs/relate.md");
+  const statement = docs.slice(docs.indexOf("## Ask it from Claude, over MCP")).match(/```cypher\n([\s\S]*?)```/)[1];
+  assert.equal(decode(html.slice(html.indexOf('id="claude"')).match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)[1]) + "\n", statement);
+  assert.ok(docs.includes('"river_km":357.7'));
+});
+
+test("judges page: What Relate does here links files that exist, and each number in an item is in the file it links", () => {
+  const list = html.match(/<ul id="uses-list">([\s\S]*?)<\/ul>/)[1];
+  const items = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+  assert.equal(items.length, 8);
+  for (const li of items) {
+    const files = [...li.matchAll(/href="https:\/\/github\.com\/esbuilds\/first-call\/blob\/main\/([^"#]+)/g)].map((m) => read(m[1])).join("\n");
+    assert.ok(files, `no linked file: ${li}`);
+    for (const n of decode(li).match(/\d[\d,.]*\d|\d/g) || []) assert.ok(files.includes(n), `${n} not in the file it links: ${decode(li)}`);
+  }
+});
+
+test("judges page: the .rl query's output is the one docs/relate.md shows", () => {
+  const shown = decode(html.slice(html.indexOf('id="rl"')).match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)[1]);
+  assert.ok(read("docs/relate.md").includes("```text\n" + shown + "\n```"));
 });

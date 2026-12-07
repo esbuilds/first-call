@@ -737,6 +737,8 @@ const beats = (on) => `<ol class="beats">${[["circle", "Within a radius"], ["riv
   .filter(([k]) => k !== "circle" || view.rc).map(([k, label]) => `<li class="${k}" data-on="${k === on}">${label}</li>`).join("")}</ol>`;
 const skipBtn = `<button class="btn" data-skip>Skip to the full list</button>`;
 const head = (on, skip = true) => `<div class="caphead">${beats(on)}${skip ? skipBtn : ""}</div>`;
+// The finished card: the three beats are one press away. Reduced motion skips the story, so it gets no control.
+const playHead = () => `<div class="caphead">${reduceMotion ? "" : `<button type="button" class="bt" data-play>Play it step by step</button>`}</div>`;
 
 // The "*" on PEOPLE in the done card shows or hides the counting note under it.
 document.addEventListener("click", (e) => {
@@ -811,7 +813,7 @@ const splitBar = (river, added) => `<div class="split" role="img" aria-label="${
 function captionDone() {
   const { cl } = view;
   if (!cl.rows.length) {
-    setCaption("done", `${head("river", false)}<p class="line">${esc(cl.emptyMessage)}.</p>`);
+    setCaption("done", `${playHead()}<p class="line">${esc(cl.emptyMessage)}.</p>`);
     return;
   }
   if (view.cut) return captionCut();
@@ -821,7 +823,7 @@ function captionDone() {
     : isAsheboro() ? `The notice named ${num("river", int(view.river.length))} of these systems. The other ${num("river", int(added))} are reached through water sales.`
     : `${num("river", view.river.length)} from the river, ${num("river", int(added))} more through the pipe.`;
   const split = isAsheboro() ? `The river walk finds ${num("river", view.river.length)} systems with intakes below the outfall, and the systems that buy from them add ${num("river", int(added))} more. ` : "";
-  setCaption("done", `${head("pipe", false)}
+  setCaption("done", `${playHead()}
     <div class="counter"><span class="big">${num("river", int(cl.systems))}</span><span class="unit">systems</span>
     <span class="big">${num("river", int(cl.people))}</span><span class="unit">people served<button class="star" aria-expanded="false" aria-controls="capnote" aria-label="How people served are counted">*</button></span></div>
     <p class="line">${line}</p>${added ? splitBar(view.river.length, added) : ""}
@@ -1966,6 +1968,9 @@ document.addEventListener("click", (e) => {
     unstrike();
   }
 });
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-play]") && view) show(view.start, { at: { lat: view.lat, lon: view.lon } }); // the same start, its story played
+});
 $("asheboro").addEventListener("click", () => {
   status("");
   setStartParam(ASHEBORO);
@@ -2266,11 +2271,13 @@ const fallBack = (message) => {
 function openFromUrl() {
   const rawCut = new URLSearchParams(location.search).get("cut"); // read first: show() drops a ?cut= it can't use
   const boot = parseStart(new URLSearchParams(location.search).get("start"), (id) => outfallById.has(id));
-  // ?tour=1 is the judge's link: the finished Asheboro list at once, with stop 1 showing (no story first).
-  if (boot.kind === "default") {
-    show(ASHEBORO, { animate: !tourAuto });
+  // Asheboro (no ?start, or ?start= its outfall) opens on the finished list; the story is one press away
+  // ("Play it step by step"), and ?pace=slow still plays it on load. ?tour=1 is the judge's link: the finished
+  // list with stop 1 showing. Other outfalls play their story as before.
+  if (boot.kind === "default" || (boot.kind === "outfall" && boot.id === ASHEBORO)) {
+    show(ASHEBORO, { animate: SLOW && !tourAuto });
   } else if (boot.kind === "outfall") {
-    show(boot.id, { animate: !(tourAuto && boot.id === ASHEBORO) });
+    show(boot.id);
   } else if (boot.kind === "box") {
     if (!startStorm(boot.box)) fallBack("No major outfall in that box");
   } else if (boot.kind === "badbox") {
@@ -2308,20 +2315,11 @@ addEventListener("popstate", () => {
   openFromUrl();
 });
 
-// The Ask panel is optional (spec section 7). It loads last and on its own: if its module fails to
-// load or start, the panel is hidden and the map and call list are untouched. Nothing is logged,
-// because an error could carry text the user typed.
-try {
-  const { initPanel } = await import("./agent/panel.js");
-  initPanel({ db: Object.assign(db, { rivers }) }); // rivers: the agent's lat/lon starts snap like Drop a pin
-} catch {
-  $("ask").hidden = true;
-}
-
 // ---------------------------------------------------------------- network off (wave 4 O)
 // web/sw.js keeps the page, the graph and relate-wasm, so with the network off the tab still answers, and
 // #answer-status says so in place of its own line (a separate line pushed the first call past the 360 px fold).
-// It never covers a mismatch or a failed recheck, and the covered line comes back with the network.
+// It never covers a mismatch or a failed recheck, and the covered line comes back with the network. It sits above the
+// Ask panel's await, so it listens before the finished list writes its line (wave 11: the list no longer waits on the story).
 {
   const st = $("answer-status");
   const OFF = "Network off. Still answering: the graph and Relate are in this tab.";
@@ -2336,6 +2334,17 @@ try {
   addEventListener("offline", apply);
   apply();
 }
+
+// The Ask panel is optional (spec section 7). It loads last and on its own: if its module fails to
+// load or start, the panel is hidden and the map and call list are untouched. Nothing is logged,
+// because an error could carry text the user typed.
+try {
+  const { initPanel } = await import("./agent/panel.js");
+  initPanel({ db: Object.assign(db, { rivers }) }); // rivers: the agent's lat/lon starts snap like Drop a pin
+} catch {
+  $("ask").hidden = true;
+}
+
 
 // ---------------------------------------------------------------- trace it back (wave 5 T)
 // "Narrow it down" in the upstream panel: the graph picks the reach where one more river sample would split

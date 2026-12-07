@@ -13,8 +13,8 @@ What it checks, on the Asheboro call list (77 systems, every buyer list open):
 - 1440 px wide: the six columns are 22, 118 (the phone), name, 50, 88 and 64 px on one line, and
   one load makes 28 requests, all to this server (the README's per-load count).
 - 390, 360, 1024, 1100 and 1440 px: the finished map keeps the outfall in view.
-- 390 and 360 px: the answer strip and the headline, then the first call, then the map, with the first call inside
-  the first screen.
+- 390 and 360 px: the answer strip and the headline, then a short map strip (100 to 200 px), then the first call,
+  inside the first screen; the proof lines come after it.
 - Asheboro, Greensboro and Coats at 1440 and 390 px: no map name overlaps another, leaves the neatline,
   sits under the caption, legend or a control, or has lit river under it; Asheboro names its five towns.
 - 390 px, a pin at NC DEQ report 202601763 in Durham: the incident block names Sandy Creek and its metres,
@@ -81,9 +81,17 @@ def launch(p):
     return p.chromium.launch(channel="chrome")
 
 
+def skip_story(page, timeout=30000):
+    """Wave 11: Asheboro (no ?start, or ?start=NC0026123001) opens on the finished list; other starts and the menu's
+    picks still play their story. Press Skip only while a story is playing, then the stage is done either way."""
+    page.wait_for_function("document.body.dataset.stage === 'done' || !!document.querySelector('[data-skip]')", timeout=timeout)
+    if page.evaluate("document.body.dataset.stage !== 'done'"):
+        page.click("[data-skip]", timeout=timeout)
+
+
 def load(page, url):
     page.goto(url)
-    page.click("[data-skip]", timeout=20000)
+    skip_story(page, 20000)
     page.wait_for_function("/\\b77\\b/.test(document.querySelector('.counter')?.innerText || document.body.innerText)", timeout=30000)
     page.wait_for_function("document.querySelectorAll('#sheet > .sys').length === 10", timeout=30000)
     page.wait_for_timeout(1500)
@@ -189,15 +197,15 @@ def main():
                 check(not cells["overlaps"], f"{width} px: {len(cells['overlaps'])} overlapping cells in {cells['lines']} lines {cells['overlaps'][:3]}")
                 check(cells["contacts"] == 77, f"{width} px: {cells['contacts']} of 77 rows show their contact")
                 check(start_in_view(page), f"{width} px: the finished map keeps the outfall in view")
-                # Phone order: the answer (its card, which systems, the proof lines), then the first call, then the map; the
-                # first call ends inside the first screen. Since wave 7 F, what Relate ran sits in the Tools tab.
+                # Phone order (wave 11): the answer (its card, which systems), a short map strip, then the first call, which
+                # ends inside the first screen; the proof lines and the tabs follow it. What Relate ran sits in the Tools tab.
                 y = page.evaluate("""() => Object.fromEntries([['sales', '#sales-mode'], ['proof', '.prooflines'],
                     ['caption', '#caption'], ['first', '#sheet > .sys:first-child'], ['map', '#map']]
                   .map(([k, s]) => { const r = document.querySelector(s).getBoundingClientRect(); return [k, [r.top + scrollY, r.bottom + scrollY, r.height]]; }))""")
-                strip = all(y[k][2] > 0 and y[k][1] <= y["map"][0] for k in ("sales", "proof"))
-                check(strip, f"{width} px: #sales-mode and the proof lines are shown above the map")
-                check(y["caption"][0] < y["first"][0] < y["map"][0] and y["first"][1] <= height,
-                      f"{width} px: headline, then the first call (ends at {y['first'][1]:.0f} of {height} px), then the map")
+                strip = y["sales"][2] > 0 and y["sales"][1] <= y["map"][0] and y["proof"][2] > 0 and y["proof"][0] >= y["first"][1]
+                check(strip, f"{width} px: #sales-mode above the map, the proof lines after the first call")
+                check(y["caption"][0] < y["map"][0] < y["first"][0] and 100 <= y["map"][2] <= 200 and y["first"][1] <= height,
+                      f"{width} px: headline, then a {y['map'][2]:.0f} px map strip, then the first call (ends at {y['first'][1]:.0f} of {height} px)")
                 page.close()
 
             # map.fit once framed empty river here: a padding option that left no map won the zoom comparison.
@@ -241,7 +249,7 @@ def main():
                 for width, height in ((1440, 900), (390, 844)):
                     page = browser.new_page(viewport={"width": width, "height": height})
                     page.goto(f"http://127.0.0.1:{args.port}/?start={start}")
-                    page.click("[data-skip]", timeout=20000)
+                    skip_story(page, 20000)
                     start_in_view(page)
                     lab = page.evaluate(LABELS)
                     bad = lab["overlaps"] + lab["outside"] + lab["covered"] + lab["lit"]
@@ -255,7 +263,7 @@ def main():
             # Neuse side) takes Sandy Creek across the divide, so the block must say which stream it took.
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.goto(f"http://127.0.0.1:{args.port}/?start=pin:36.03023,-78.93553")
-            page.click("[data-skip]", timeout=20000)
+            skip_story(page, 20000)
             page.wait_for_selector("#pin-snap", timeout=30000)
             line = page.inner_text("#pin-snap")
             shown = page.evaluate("(() => { const r = document.querySelector('#pin-snap').getBoundingClientRect(); return r.width > 0 && r.right <= 390; })()")

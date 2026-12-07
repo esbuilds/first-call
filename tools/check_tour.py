@@ -27,6 +27,7 @@ import subprocess
 import sys
 
 from playwright.sync_api import sync_playwright
+from check_layout import skip_story  # noqa: E402
 import ui_reveal  # noqa: F401  (opens the tab or menu that holds a control before pressing it)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -303,7 +304,7 @@ def main():
                 page = browser.new_page(viewport={"width": width, "height": height})
                 page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
                 page.goto(base + "?start=NC0026123001")
-                page.click("[data-skip]", timeout=30000)
+                skip_story(page, 30000)
                 page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
                 page.evaluate("window.__noReload = 1")
                 page.click("#sales-mode label:has-text('River only')")
@@ -372,7 +373,7 @@ def main():
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
             page.goto(base + "?start=NC0026123001")
-            page.click("[data-skip]", timeout=30000)
+            skip_story(page, 30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             page.click("#caption [data-tour-next]")
             page.wait_for_function("document.querySelector('#caption .tour-count')?.textContent.trim() === '1 of 7'", timeout=60000)
@@ -406,7 +407,7 @@ def main():
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
             page.goto(base + "?start=NC0026123001")
-            page.click("[data-skip]", timeout=30000)
+            skip_story(page, 30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             cell = "document.querySelector('[data-pwsid=\"NC0353010\"] > .rowline > [class^=clock-]').innerText"
             check(page.evaluate(cell) == "110 h", f"flow: Sanford at mean flow reads 110 h ({page.evaluate(cell)!r})")
@@ -427,7 +428,7 @@ def main():
             page.route("https://waterservices.usgs.gov/**", lambda route: route.fulfill(path=os.path.join(fx, "usgs-iv-2026-11-25.json"),
                        headers={"access-control-allow-origin": "*", "content-type": "application/json"}))
             page.goto(base + "?start=NC0026123001")
-            page.click("[data-skip]", timeout=30000)
+            skip_story(page, 30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             page.select_option("#flow", "live")
             page.wait_for_function("window.__firstCall.live && window.__firstCall.flow", timeout=30000)
@@ -447,7 +448,7 @@ def main():
             held = []
             page.route("https://waterservices.usgs.gov/**", lambda route: held.append(route))
             page.reload()
-            page.click("[data-skip]", timeout=30000)
+            skip_story(page, 30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             page.select_option("#flow", "live")
             for _ in range(200):
@@ -486,7 +487,7 @@ def main():
             page.unroute("https://waterservices.usgs.gov/**")
             page.route("https://waterservices.usgs.gov/**", lambda route: route.fulfill(status=503, body="", headers={"access-control-allow-origin": "*"}))
             page.reload()
-            page.click("[data-skip]", timeout=30000)
+            skip_story(page, 30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             page.select_option("#flow", "live")
             page.wait_for_function("/Could not read today's flow: USGS answered 503/.test(document.getElementById('status').textContent)", timeout=30000)
@@ -507,7 +508,7 @@ def main():
             page.on("dialog", lambda d: d.accept())
             drill = "window.__firstCall.drill"
             def skip_to_done():
-                page.click("[data-skip]", timeout=30000)
+                skip_story(page, 30000)
                 page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             def ack(pwsid):
                 page.click(f'#sheet [data-pwsid="{pwsid}"] .drillctl [data-mark="acknowledged"] >> nth=0')
@@ -576,7 +577,7 @@ def main():
             page = browser.new_page(viewport={"width": 390, "height": 844})
             page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
             page.goto(base + "?start=NC0026123001")
-            page.click("[data-skip]", timeout=30000)
+            skip_story(page, 30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             check(page.inner_text("#rests-line") == "63 of 67 buyer rows rest on a sale record nothing else backs up. Open a row to see which.",
                   f"rests on: the line under the list ({page.inner_text('#rests-line')!r})")
@@ -684,7 +685,7 @@ def main():
                 page = browser.new_page(viewport={"width": width, "height": height})
                 page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
                 page.goto(base)
-                page.click("[data-skip]", timeout=30000)
+                skip_story(page, 30000)
                 page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
                 page.click(f'#caption [data-cut="{cut}"]')
                 page.wait_for_function("/77 to 61/.test(document.getElementById('caption').textContent)", timeout=10000)
@@ -727,7 +728,7 @@ def main():
                 page = browser.new_page(viewport={"width": width, "height": height})
                 page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
                 page.goto(base + "?start=NC0026123001")
-                page.click("[data-skip]", timeout=30000)
+                skip_story(page, 30000)
                 page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
                 page.fill("#checkname", "Raleigh")
                 page.locator("#check").evaluate("f => f.requestSubmit()")

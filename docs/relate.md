@@ -26,7 +26,7 @@
   `Seg` is a chain of NHDPlus reaches merged so paths stay short (docs/decisions/segments.md); the edge properties carry the reasons a clock is refused or flagged, so those answers come from data.
 - **Quantified path patterns with `ALL SHORTEST`.** The river walk is one anchored pattern, `MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)`, with km, hours, tidal and pool folded over the path's relationships in Cypher. The sales chain is `(u)<-[:BUYS_FROM]-{0,3}(b:Utility)` from each river utility. `call_list_one` puts both in one statement: the whole call list, river and sales, in arrival order, and that is what the page runs. `reach_check_row` (a row's path, and the "will it reach Raleigh?" answer) does the same for one utility. Every template is in `pipeline/queries.py` and is written verbatim to `agent/queries.json` and `web/data/queries.json`, so the page, the agent and the tests run the same Cypher.
 - **Full-text indexes.** `outfall_name_ft`, `facility_name_ft` and `utility_name_ft` back the search box and the agent's `find_start` tool.
-- **relate-wasm in the tab.** The page runs `@relate/relate-wasm` 1.5.0 (vendored in `web/vendor/relate-wasm/`). relate-wasm has no way to open `.rl` bytes (tried in docs/decisions/wasm.md), so the page rebuilds the same graph in memory from `web/data/graph.json`, which `make store` writes from the same build as the `.rl` file. In headless Chrome the load took 0.7 to 0.8 s on 2026-11-13; the Asheboro river query took about 20 ms when it was last timed, on the larger graph before the basin filter. The pipeline and its tests run `relate-db` 1.1.0. The store built on 1.0.1 opens read-only on 1.1.0 with every pinned number unchanged.
+- **relate-wasm in the tab.** The page runs `@relate/relate-wasm` 1.5.0 (vendored in `web/vendor/relate-wasm/`). relate-wasm has no way to open `.rl` bytes (tried in docs/decisions/wasm.md; the 1.5.0 API still opens only in memory or OPFS), so the page rebuilds the same graph in memory from `web/data/graph.json`, which `make store` writes from the same build as the `.rl` file. In headless Chrome the load took 0.7 to 0.8 s on 2026-11-13; the Asheboro river query took about 20 ms when it was last timed, on the larger graph before the basin filter. The pipeline and its tests run `relate-db` 1.1.0. The store built on 1.0.1 opens read-only on 1.1.0 with every pinned number unchanged.
 - **The engine's own plan, in the tab.** The Cypher drawer's "Plan" button reruns the shown statement as `PROFILE` in relate-wasm and draws the operator tree it returns (`relate.plan/v1`), with each operator's rows, db hits and ms, names unchanged. For `call_list_one` from Asheboro that is 16 operators, from `ProduceResults` down to a `NodeIndexSeek` on `Outfall(id)`. On 1.5.0 that seek is fused with its first expand, so two lines in the tree, the fused seek's steps, have no counts and read "counted in the operator above". It runs only on that click, and never for `set_intake_closed`, because `PROFILE` executes the statement and that one writes (test "PROFILE call_list_one for Asheboro...", tests/web/wasm_smoke.test.mjs).
 - **Statements shaped by the engine's plan.** Reading `PROFILE` showed that binding the path (`p = ALL SHORTEST`) costs far more than the walk itself. So where no path is shown, the statement binds none: `upstream_count` gives the upstream headline in about 25 ms against about 1.1 s for `upstream_of`, and `sweep_all` runs the basin sweep as one statement in about 0.6 s, where 759 separate `call_list_one` runs took about 23 s. Both are tested equal to the statements they stand in for.
 - **Your own Cypher, read-only, in the tab.** The Cypher drawer's Edit tab opens the shown statement and its params in editable fields; Run executes the edit against the in-tab graph and Plan profiles it. Edits never write: each is checked with `EXPLAIN` first and refused if its plan holds a write operator (Create, Merge, SetProperty, Delete, LoadCSV, ProcedureCall and the rest), and refused again if CREATE, SET, DELETE or a similar word appears outside a string literal, because `EXPLAIN` showed only the wrapper for writes inside `CALL {...}` on 1.1.0 and still does for `FOREACH` on 1.5.0 (tests/web/cypher_edit.test.mjs). A query typed in the Edit tab runs in a Web Worker with its own copy of the graph, so after 5 s, on Stop, or if the engine traps, the page ends that worker and says what happened, and the map, Rerun and the call list keep answering.
@@ -34,7 +34,7 @@
 - **Each sale record, taken away in turn.** "Take each sale record away in turn" reruns `call_list_cut` in the tab once for every sale record on the list; 63 of them change the list, and each count matches `rests_on`, a separate statement. A runaway query in the Edit tab stops at 5 s with a hint (`ALL SHORTEST`), and three examples run in one click.
 - **Trace it back from a tap.** Under "What's upstream of this tap?", "Narrow it down" lets the graph choose where to look: `trace_next` keeps the permitted outfalls still consistent with the river samples so far and names the reach whose next sample would split them most evenly. From Oak Island's 609, the answers DEQ's July 2026 notice implies end on 2 permitted outfalls on one reach in 9 samples. A permit is not a finding.
 - **Reported upstream.** [The watch page](https://esbuilds.github.io/first-call/watch.html?watch=NC0353010) lists DEQ's public overflow reports upstream of one system's sources with one statement, `watch_starts` ([watch.md](watch.md)).
-- **The MCP server.** `relate serve -d store/first-call.work.rl --mcp stdio` gives a Claude client `read_cypher`, `write_cypher` and `get_schema` on a copy of the store (see [agent.md](agent.md)).
+- **The MCP server.** `relate serve --read-only --mcp stdio` gives a Claude client `read_cypher` and `get_schema` on the store; without `--read-only`, on a work copy, it adds `write_cypher`. The one-line setup and a real call are in [Ask it from Claude](#ask-it-from-claude-over-mcp).
 
 The earlier two-query walk (river rows, then buyers, joined in code) stays in `pipeline/queries.py` and `web/calllist.js` as the tested reference: the tests check that `call_list_one` returns the same rows, row for row, in Python and in relate-wasm, for outfalls, pins and tidal starts (test "parity with Python call_list...").
 
@@ -66,9 +66,65 @@ Two of the three fixes are exactly what Supporting records works around: it dele
 
 A recursive SQL query could return these rows as well. The case for the graph is that one statement walks the river and the sales chain together and returns each path: `call_list_one` runs the whole call list in a single Cypher query, and `reach_check_row` returns the path behind any one utility. The path is the deliverable: the breadcrumb a duty officer reads out on the phone.
 
+## Ask it from Claude, over MCP
+
+Relate's own MCP server, `relate serve --mcp stdio`, gives a Claude client two tools on this store: `read_cypher` and `get_schema`. The line below needs only the `relate` CLI (`curl -sSfL https://relatedb.ai/install.sh | bash`), no clone: `--load` reads `store/first-call.rl` from GitHub into memory, and `--read-only` means there is no write tool and every write fails.
+
+Claude Code, in one line:
+
+```sh
+claude mcp add first-call -- relate serve --database :memory: --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --read-only --mcp stdio
+```
+
+Claude Desktop: put this under `mcpServers` in `claude_desktop_config.json` and restart it. Claude Desktop doesn't read your shell's PATH, so `command` has to be the full path `command -v relate` prints (the install script puts it in `~/.local/bin`).
+
+```json
+"first-call": {
+  "command": "/Users/you/.local/bin/relate",
+  "args": ["serve", "--database", ":memory:", "--load", "https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl", "--read-only", "--mcp", "stdio"]
+}
+```
+
+From a clone, `--database /full/path/to/store/first-call.rl` in place of `--database :memory: --load ...` serves the file itself, read-only. `make agent` prints a Desktop config for a writable work copy ([agent.md](agent.md)).
+
+**One call, as the server answers it.** The question: does Oak Island's water come from below the Asheboro outfall, and through whom? This is the `read_cypher` call, written by hand to show its shape (a Claude client writes its own):
+
+```cypher
+MATCH (:Outfall {id: 'NC0026123001'})-[d:DISCHARGES_TO]->(s0:Seg)
+MATCH sales = (:Utility {pwsid: 'NC0410020'})-[:BUYS_FROM]->{0,3}(u:Utility)
+WHERE all(r IN relationships(sales) WHERE r.availability = 'P')
+MATCH (u)-[:OPERATES]->(:Intake)-[:DRAWS_FROM]->(s:Seg)
+MATCH river = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+RETURN [x IN nodes(sales) | x.name] AS buys_from,
+       round(d.km + reduce(k = 0.0, f IN relationships(river) | k + f.km), 1) AS river_km
+ORDER BY size(buys_from), river_km LIMIT 1
+```
+
+The server's reply (its `stats` and `plan` fields cut here):
+
+```text
+{"columns":["buys_from","river_km"],"columnTypes":["LIST","FLOAT"],"rows":[{"buys_from":["OAK ISLAND, TOWN OF","BRUNSWICK COUNTY WATER SYSTEM"],"river_km":357.7}], ... "elapsed_ms":4.53, ...}
+```
+
+Oak Island buys water from Brunswick County, whose intake is 357.7 river km below the outfall, the number the page shows on Oak Island's row. A `CREATE` sent through the same tool comes back `isError: true`, "Only MATCH queries are allowed for read-query". Run on CLI 1.3.0 on 2026-12-06, with no model in the loop; `tests/agent/test_serve_readonly.py` sends this statement, read from this page, through a read-only server and checks the row. The pre-registered spill eval ran Claude through this server on a work copy ([agent.md](agent.md)).
+
 ## Explore the store with Relate
 
 The committed store is `store/first-call.rl`, a Relate bundle. The page reads its own copy of the graph in the tab. The `relate` CLI opens the store file itself, and `--read-only` writes nothing and checkpoints nothing. Install the CLI with `curl -sSfL https://relatedb.ai/install.sh | bash`, then run these from the repo root. The store needs CLI 1.1.0 or later (it is written by relate-db 1.1.0); `tests/pipeline/test_readme_commands.py` runs every command below against the committed store and checks the output shown (last on CLI 1.3.0, 2026-11-26).
+
+With no clone, `--load` reads the store from GitHub into memory, read-only, and runs one statement:
+
+```sh
+relate --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --mode table -c "MATCH (n:Notice)-[:NAMED]->(u:Utility) RETURN n.date AS date, count(u) AS named"
+```
+
+```text
++--------------+-------+
+| date         | named |
++--------------+-------+
+| "2026-07-22" | 10    |
++--------------+-------+
+```
 
 ```sh
 # Node counts by label

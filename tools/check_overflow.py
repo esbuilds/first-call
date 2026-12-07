@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-from check_layout import launch  # noqa: E402
+from check_layout import launch, skip_story  # noqa: E402
 from check_offline import DONE  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -128,7 +128,7 @@ def main():
                 ctx.route(re.compile(r".*"), lambda r: r.continue_() if local.match(r.request.url) else r.abort())
                 page = ctx.new_page()
                 page.goto(url)
-                page.locator("[data-skip]").click(timeout=20000)
+                skip_story(page, 20000)
                 page.wait_for_function(DONE, timeout=60000)
                 page.wait_for_timeout(1500)
                 before = len(found)
