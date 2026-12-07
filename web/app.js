@@ -916,11 +916,16 @@ function captionDone() {
   setCaption("done", `${playHead()}
     <div class="counter"><span class="big">${num("river", int(cl.systems))}</span><span class="unit">systems</span>
     <span class="big">${num("river", int(cl.people))}</span><span class="unit">people served<button class="star" aria-expanded="false" aria-controls="capnote" aria-label="How people served are counted">*</button></span></div>
-    <p class="line">${line}</p>${added ? splitBar(view.river.length, added) : ""}
+    <p class="line">${line}</p>${added ? splitBar(view.river.length, added) : ""}${conservativeLine(cl)}
     <p class="small" id="capnote" hidden>${split}People served is the summed population served, as reported by each system (SDWIS); where two systems count the same people, the sum counts them twice. <sup>*</sup>Counting only the ${view.river.length === 1 ? "river system" : `${int(view.river.length)} river systems`} and the direct buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is ${view.river.length === 1 ? "that system" : "one of those river systems"}:
     ${num("river", int(cl.systemsConservative))} systems, ${num("river", int(cl.peopleConservative))} people.
     Some buyers also have their own intakes or other sellers.</p>`);
 }
+// Wave 12 (polish 4): the narrower count in plain words beside the headline, not only behind the "*": the river systems
+// and the buyers whose every seller is one of them (the note's own definition).
+const conservativeText = (cl) => `Counting only buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is a river system: ${int(cl.systemsConservative)} systems, ${int(cl.peopleConservative)} people.`;
+const conservativeLine = (cl) => (salesMax() && cl.systemsConservative < cl.systems
+  ? `<p class="small conservative">${esc(conservativeText(cl))}</p>` : "");
 // The done card with a sale record struck (N2): every number reads "from to", so the strip, the card and
 // the list agree. The bar keeps the struck rows as a grey third part.
 function captionCut() {
@@ -1486,6 +1491,8 @@ async function explainRow(li) {
   const rp = restsPanel(r.pwsid);
   if (rp) li.querySelector(":scope > .trail").after(rp);
   showQuery(query, true);
+  // Wave 12 (polish 4): the drawer opens with the row and takes room; bring the row's path and receipt into view.
+  requestAnimationFrame(() => (li.querySelector(":scope > .trail .receipt") ?? li.querySelector(":scope > .trail"))?.scrollIntoView({ block: "nearest" }));
 }
 $("sheet").addEventListener("click", (e) => {
   if (e.target.closest("button, a, .upstream")) return; // numbers, toggles and the upstream panel keep their own jobs
@@ -2158,7 +2165,7 @@ $("asheboro").addEventListener("click", () => {
 $("chemours").addEventListener("click", () => {
   status("");
   setStartParam(CHEMOURS);
-  show(CHEMOURS);
+  show(CHEMOURS, { animate: SLOW }); // wave 12 (polish 4): the case lands on its finished list; Play it step by step is one press away
 });
 $("greensboro").addEventListener("click", () => {
   const { lat, lon } = GREENSBORO, hit = snapPin(lat, lon, segIndex);
@@ -2334,7 +2341,10 @@ const TOUR = [
       if (narrow()) $("cypher").scrollIntoView({ block: "start" });
     } },
   { line: "Holly Springs buys its water from Harnett Regional Water, whose Cape Fear intake is 174.4 river km below this outfall.",
-    run: () => openBuyerRow(HOLLY) },
+    run: async () => {
+      await openBuyerRow(HOLLY);
+      $("sheet").querySelector(`[data-pwsid="${HOLLY}"] .receipt`)?.scrollIntoView({ block: "center" }); // wave 12: its quotes clear of the tour bar
+    } },
   { line: "Walking upstream from Oak Island's tap: the permitted outfalls upstream, nearest first.",
     run: async () => {
       await openBuyerRow(OAK); // stop 3 opened Holly Springs; this stop walks up from Oak Island's tap
@@ -2369,6 +2379,7 @@ const TOUR = [
       $("cypher").open = false; // open since stop 1; the struck card needs the map's full height
       setCutParam(STAGE_CUT); // what the control in the story's last state does
       await strike(STAGE_CUT);
+      document.querySelector(".purpose").scrollIntoView({ block: "start" }); // wave 12 (polish 4): "77 to 61" whole, its purpose line above it
     } },
 ];
 // After the last stop: the story's own button, then its skip, so the finished Asheboro list is back at once.
@@ -2473,6 +2484,8 @@ function openFromUrl() {
   // list with stop 1 showing. Other outfalls play their story as before.
   if (boot.kind === "default" || (boot.kind === "outfall" && boot.id === ASHEBORO)) {
     show(ASHEBORO, { animate: SLOW && !tourAuto });
+  } else if (boot.kind === "outfall" && boot.id === CHEMOURS) {
+    show(CHEMOURS, { animate: SLOW && !tourAuto }); // the Outfall 002 case opens finished too
   } else if (boot.kind === "outfall") {
     show(boot.id);
   } else if (boot.kind === "box") {
@@ -2561,6 +2574,7 @@ function fillPrintHead() {
   const when = new Date().toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" });
   $("printhead").innerHTML = `<p class="ph-start">Call sheet: ${esc(start)}</p>${lede ? `<p>${esc(lede)}</p>` : ""}
     <p>${esc($("answer-head").textContent)}. Hours at ${esc(hoursBasis(true))}. ${esc(data)}</p>
+    ${salesMax() && listCl().systemsConservative < listCl().systems ? `<p>${esc(conservativeText(listCl()))}</p>` : ""}
     ${view.cut ? `<p>${saleLine(view.cut)}: ${int(view.cl.systems - listCl().systems)} systems left the list and are not on this sheet. Undo the strike to print all ${int(view.cl.systems)}.</p>` : ""}
     <p>Phone numbers are SDWIS administrative contacts, not duty lines.</p>
     <p>Printed ${esc(when)} from ${esc(location.href)}</p>`;

@@ -154,7 +154,7 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
       if (!end) return;
       const url = await linkFor();
       $("link").href = url;
-      $("line").innerHTML = `<p>${esc(closingLine(end.top))}</p><p>Shift 1 ends here. The handoff link holds the drill itself (system IDs and replies); nothing is uploaded.</p>`;
+      $("line").innerHTML = `<p>${esc(closingLine(end.top))}</p><p>Shift 1 ends here. The handoff link holds the drill itself (system IDs and replies); nothing is uploaded. The sale record stays set aside until Reset puts it back.</p>`;
       show(["link", "reset"]);
       state({ playing: false, step: "shift1", line: $("line").innerText, top: end.top, link: url });
     } catch (err) {
@@ -170,7 +170,7 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
     try {
       const end = await play(resume(db, page.list(), cutNow()), my);
       if (!end) return;
-      $("line").innerHTML = `<p>${esc(closingLine(end.top))}</p><p>${esc(shiftTwoLine(end.s))}</p>`;
+      $("line").innerHTML = `<p>${esc(closingLine(end.top))}</p><p>${esc(shiftTwoLine(end.s))} The sale record stays set aside until Reset puts it back.</p>`;
       show(["reset"]);
       state({ playing: false, step: "shift2", line: $("line").innerText, top: end.top });
     } catch (err) {

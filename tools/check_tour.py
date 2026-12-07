@@ -203,6 +203,11 @@ def main():
                         check(s["planVisible"] and s["planOps"] > 0, f"{tag} stop 2: Plan tree present ({s['planOps']} operators)")
                     if i == 3:
                         check(s["trailInView"], f"{tag} stop 3: Holly Springs' path is in view")
+                        rv = page.evaluate("""() => { const r = document.querySelector('#sheet [data-pwsid="NC0392050"] .receipt'), t = document.querySelector('#caption[data-tour] .tour');
+                          const b = r && r.getBoundingClientRect(), top = t ? t.getBoundingClientRect().top : innerHeight;
+                          return b ? [Math.round(b.top), Math.round(b.bottom), Math.round(top)] : null; }""")
+                        # polish4: the receipt itself is on screen at stop 3, not under the tour strip
+                        check(rv and rv[0] >= 0 and rv[0] + 40 <= rv[2], f"{tag} stop 3: Holly Springs' receipt starts on screen above the tour strip {rv}")
                         src = page.evaluate("""() => { const t = document.querySelector('#sheet [data-pwsid="NC0392050"] .trail');
                           const rc = t && t.querySelector('.receipt'); // wave 12: the sale's receipt, the town's own documents
                           return { steps: t ? [...t.children].map((li) => li.firstChild.textContent.trim()) : [],
@@ -253,6 +258,8 @@ def main():
                         check((s["head"] or "").upper() == "STORM MODE: 29 STARTING POINTS", f"{tag} stop 6: header {s['head']!r}")
                         check(page.evaluate("document.getElementById('strikeall').hidden"), f"{tag} stop 6: no strike-all strip in storm mode")
                     if i == 7:
+                        ct = page.evaluate("Math.round(document.querySelector('#caption .counter').getBoundingClientRect().top - Math.max(0, document.querySelector('.right').getBoundingClientRect().top))")
+                        check(ct >= 12, f"{tag} stop 7: the 77 to 61 headline starts {ct} px below the pane's top edge, not clipped")  # polish4
                         st = page.evaluate("[document.getElementById('answer-head').textContent, document.getElementById('caption').innerText.replace(/\\s+/g, ' '), decodeURIComponent(location.search)]")
                         check(st[0] == "61 water systems · 1,155,617 people served" and "77 to 61 systems" in st[1] and "cut=NC0351070>NC0343045" in st[2]
                               and "JOHNSTON CO-WEST also holds its own intake: NEUSE RIVER; buys from RALEIGH, CITY OF." in st[1],

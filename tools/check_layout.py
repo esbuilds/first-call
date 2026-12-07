@@ -206,6 +206,12 @@ def main():
                 check(strip, f"{width} px: #sales-mode above the map, the proof lines after the first call")
                 check(y["caption"][0] < y["map"][0] < y["first"][0] and 100 <= y["map"][2] <= 200 and y["first"][1] <= height,
                       f"{width} px: headline, then a {y['map'][2]:.0f} px map strip, then the first call (ends at {y['first'][1]:.0f} of {height} px)")
+                # polish4: the tabs sit above the list, the Sample handoff box after its last row, and the conservative count by the headline
+                o = page.evaluate("""() => { const t = (s) => document.querySelector(s).getBoundingClientRect().top;
+                  const rows = document.querySelectorAll('#sheet > .sys'), c = document.querySelector('#caption .conservative');
+                  return [t('.lenses') < rows[0].getBoundingClientRect().top, t('#sample-drill') >= rows[rows.length - 1].getBoundingClientRect().bottom, c ? c.textContent : ''] }""")
+                check(o[0] and o[1], f"{width} px: tabs above the list, the Sample handoff box after its last row {o[:2]}")
+                check("47 systems, 1,069,372 people" in o[2], f"{width} px: the conservative count shows by the headline ({o[2]!r})")
                 page.close()
 
             # Wave 12 (H1): the call list on the first screen of a wide window, with phones: rows 1 to 4 at 1440x900, row 1 at

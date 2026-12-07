@@ -106,8 +106,8 @@ test("the print sheet's People column holds a seven-character figure at print si
   const html = read("web/index.html");
   const print = html.slice(html.indexOf("@media print {"));
   // Wave 11: a seventh, blank column after the phone ("Called / time / reached").
-  const cols = print.match(/\.cols, \.sys > \.rowline \{ grid-template-columns: 14px minmax\(0, 1fr\) 36px 92px (\d+)px 112px 66px;/);
-  const buyer = print.match(/\.buyer \{ grid-template-columns: minmax\(0, 1fr\) (\d+)px 112px 66px;/);
+  const cols = print.match(/\.cols, \.sys > \.rowline \{ grid-template-columns: 14px minmax\(0, 1fr\) 36px 92px (\d+)px 138px 66px;/);
+  const buyer = print.match(/\.buyer \{ grid-template-columns: minmax\(0, 1fr\) (\d+)px 138px 66px;/);
   const size = print.match(/\.rowline \.num \{ font-size: ([\d.]+)pt; \}/);
   assert.ok(cols && buyer && size, "the print grid or the print size of a row's figures is missing");
   // JetBrains Mono advances 0.6 em; pt to px is 96 / 72. "226,441" is seven characters.

@@ -101,13 +101,13 @@ More in [the page in detail](docs/page.md).
 | Creativity (10) | A 50-mile circle holds 2 of the 10 notice systems; the river walk finds all ten. A sample handoff plays a two-shift exercise, written to the graph in the tab. | `node --test tests/web/calllist.test.mjs` |
 | AI and agentic capabilities (not scored on its own) | [The agent](docs/agent.md): every system an answer names is marked "path" or "no path in the graph". | `node --test tests/web/agent.test.mjs` |
 
-Apart from the oracle, the commands need [Rebuild and test](docs/relate.md#rebuild-and-test). The [judges page](https://esbuilds.github.io/first-call/judges.html) can copy each one.
+Apart from the oracle, the commands need [Rebuild and test](docs/relate.md#rebuild-and-test).
 
 ## The same tools on any graph
 
 [The any-graph page](https://esbuilds.github.io/first-call/anygraph.html) runs the page's tools on any graph you can describe in a short JSON profile. On NC water it gives the same 77 and 143. It opens three more: Relate's 43 crates and rustls 0.23.45 (22 reach it), Neo4j's 40 npm packages before Sep 8, 2025 (16 admitted a compromised release), and FDA predicate lineage from Draeger's 2008 recall (15 later clearances cite the 2 it names). Each is a path in the data, not a finding about the code or the device.
 
-Load a graph takes your own graph.json, or copies one in from Neo4j, read-only, without saving the password. Tested on Neo4j Aura Free, where the copied NC graph gives 77 and 143 ([docs/neo4j.md](docs/neo4j.md)).
+Load a graph takes your own graph.json, or copies one in from Neo4j, read-only, without saving the password. Tested on Neo4j Aura Free (77 and 143, [docs/neo4j.md](docs/neo4j.md)).
 
 ## How Relate is used
 
@@ -115,7 +115,7 @@ Load a graph takes your own graph.json, or copies one in from Neo4j, read-only, 
 
 - **Mode: single file.** `store/first-call.rl` (0.97 MB, committed) is the whole graph: 12,874 nodes and 19,046 relationships.
 - **Why this mode.** A judge can open the one file read-only with the `relate` CLI, in Neo4j Browser over Bolt or from a Claude client over MCP ([Neo4j's tools](docs/relate.md#open-it-in-neo4js-tools), [the agent](docs/agent.md)), and the tests run on the same bytes.
-- **In the page: in memory.** relate-wasm 1.5.0 can't open `.rl` bytes, so the tab rebuilds the same graph from `web/data/graph.json`, written by the same build (docs/decisions/wasm.md).
+- **In the page.** relate-wasm 1.5.0 can't open `.rl` bytes, so the tab rebuilds the same graph from `web/data/graph.json`, written by the same build; the Edit tab saves it once in the browser (OPFS) and Relate opens that read-only.
 - **Quantified path patterns with `ALL SHORTEST`.** `call_list_one` and the no-clone line in Setup.
 - **The engine's own plan, and your own Cypher.** "Plan" draws the shown statement's `PROFILE` tree. The Edit tab runs your edit of it, read-only: a plan with a write operator is refused.
 - **Rollback deletion in a worker.** Supporting records deletes each relationship on a store copy and recreates it when the list changes. Fixes for the two Relate gaps behind this are merged, not released ([issues](docs/relate.md#reported-upstream)).
