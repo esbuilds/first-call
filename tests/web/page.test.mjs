@@ -327,7 +327,8 @@ test("Edit view markup: the one-line note, the two fields, and the Edit button",
 test("one proof row: only Oak Island's sale from Brunswick County carries a public source, and it quotes the plan", () => {
   const app = read("web/app.js").toString();
   const block = app.slice(app.indexOf("const SALE_SOURCE = new Map(["), app.indexOf("function trailSteps"));
-  assert.equal((block.match(/"NC\d{7}>NC\d{7}"/g) ?? []).length, 2, "two sale sources: Oak Island's and Holly Springs'");
+  assert.equal((block.match(/"NC\d{7}>NC\d{7}"/g) ?? []).length, 3, "three sale sources: Oak Island's, Johnston Co-West's and Holly Springs'");
+  assert.ok(block.includes('"NC0343045>NC0351070"'), "Harnett Regional Water (seller) to Johnston Co-West (buyer)");
   assert.ok(block.includes('"NC0343045>NC0392050"'), "Harnett Regional Water (seller) to Holly Springs (buyer)");
   assert.ok(block.includes('"NC0410045>NC0410020"'), "Brunswick County (seller) to Oak Island (buyer)");
   assert.ok(block.includes("https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-020&year=2025"));
@@ -362,7 +363,7 @@ test("the Outfall 002 card: Eric's naming, the order's own words, two dates kept
   assert.ok(app.includes("Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15:"), "the source line does not name the order and its party");
   assert.ok(!/Chemours (Fayetteville|Company FC)/.test(html), "the company is named outside the source line");
   assert.ok(app.includes('quote: "Chemours shall provide notice to downstream public water utilities, DEQ, and Cape Fear River Watch within one (1) hour of knowledge of the condition.'), "the order is not quoted");
-  assert.ok(app.includes('paragraph 15: "${esc(CASE_002.excerpt)}" The order names no utilities.</p>') && app.includes("<summary>Paragraph 15's notice duty, in full</summary>"), "the excerpt, or the full duty one press in, is missing");
+  assert.ok(app.includes('paragraph 15: "${esc(CASE_002.excerpt)}" The order names no utilities; it has the company keep its own contact list, updated from DEQ.</p>') && app.includes("<summary>Paragraph 15's notice duty, in full</summary>"), "the excerpt, or the full duty one press in, is missing");
   assert.ok(app.includes('text: "October 6, 2017: a spill at the plant, described by NC DEQ on November 16, 2017"') && app.includes("<li>This list: the graph as of ${esc(dataDate())}</li>"), "the two dates are not kept apart");
   assert.ok(app.includes("Rerun the statement: river only, then with water sales") && app.includes("The river stops at the supplier") && app.includes("A sale record reaches the buyer"));
   assert.ok(!/ng\/L|GenX levels|not notified/.test(app), "a level or a notification claim on the page");
@@ -388,4 +389,12 @@ test("Holly Springs, the lead example: tour stop 3 and its receipt, quoted as FL
   assert.ok(app.includes("Why it's on the list: the EPA SDWIS sale record, Harnett Regional Water to Holly Springs, is the last step of the path above."));
   assert.ok(app.includes("https://www.hollyspringsnc.gov/2191/Drinking-Water") && app.includes("The Town of Holly Springs purchases water from the Cape Fear River, which is treated at Harnett County's Regional Water Treatment Plant."));
   assert.ok(app.includes("https://www.harnett.org/downloads/2024-finish-ccr.pdf") && app.includes("The Water that is used by this system comes from the Cape Fear River, which is formed by the confluence of the Deep, and Haw River along the border between Chatham and Lee counties."));
+});
+
+test("Johnston Co-West, the row the strike removes, carries the county's own 2025 report (wave 12 audit)", () => {
+  const app = read("web/app.js").toString();
+  assert.ok(app.includes('url: "https://johnstonnc.gov/files/utils/waterqualityreports/CCRWE2025.pdf"') && app.includes('label: "Johnston County West 2025 water report, read by a person Dec 7, 2026"'));
+  for (const q of ["The water that is used by this system is surface water from the Neuse River",
+    "Johnston County purchases bulk water from the Town of Smithfield, Harnett County and the City of Raleigh to provide additional water supply to Johnston County West.",
+    "the Harnett County supply is the Cape Fear River."]) assert.ok(app.includes(q), q);
 });

@@ -1378,6 +1378,21 @@ const SALE_SOURCE = new Map([["NC0410045>NC0410020", {
     ],
     limit: "The sale record puts Oak Island on the list. Brunswick County draws from the Cape Fear and also runs a groundwater plant; which source supplied a particular tap on a given day is not in this graph.",
   },
+}], ["NC0343045>NC0351070", {
+  // Johnston Co-West, the row the story's strike removes (77 to 61): the county's own 2025 water report, read by a person on
+  // Dec 7, 2026. johnstonnc.gov's robots.txt disallows /files/, so nothing here or in the tests fetches it.
+  url: "https://johnstonnc.gov/files/utils/waterqualityreports/CCRWE2025.pdf",
+  label: "Johnston County West 2025 water report, read by a person Dec 7, 2026",
+  quote: "Johnston County purchases bulk water from the Town of Smithfield, Harnett County and the City of Raleigh to provide additional water supply to Johnston County West.",
+  receipt: {
+    why: "Why it's on the list: the EPA SDWIS sale record, Harnett Regional Water to Johnston Co-West, is the last step of the path above.",
+    head: "The county's own report:",
+    docs: [
+      { url: "https://johnstonnc.gov/files/utils/waterqualityreports/CCRWE2025.pdf",
+        label: "Johnston County West 2025 water report, read by a person Dec 7, 2026",
+        text: "\"The water that is used by this system is surface water from the Neuse River\"; \"Johnston County purchases bulk water from the Town of Smithfield, Harnett County and the City of Raleigh to provide additional water supply to Johnston County West.\"; \"the Harnett County supply is the Cape Fear River.\"" },
+    ],
+  },
 }], ["NC0343045>NC0392050", {
   // Wave 12 flagship: Holly Springs, the lead example. The quotes are as build-2026-12-07/flagship/FLAGSHIP.md records them
   // (read Dec 7, 2026); this build fetched neither page.
@@ -2508,7 +2523,7 @@ function renderCase() {
   if (card.hidden) return;
   // Short enough that this start's first rows still show at 1440: the excerpt beside its source line, the full duty one press in.
   card.innerHTML = `<h2>${esc(CASE_002.headline)}</h2>
-    <p class="case-src"><a href="${CASE_002.orderUrl}" target="_blank" rel="noopener">Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15: "${esc(CASE_002.excerpt)}" The order names no utilities.</p>
+    <p class="case-src"><a href="${CASE_002.orderUrl}" target="_blank" rel="noopener">Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15: "${esc(CASE_002.excerpt)}" The order names no utilities; it has the company keep its own contact list, updated from DEQ.</p>
     <ul class="case-dates"><li><a href="${CASE_002.spill.url}" target="_blank" rel="noopener">${esc(CASE_002.spill.text)}</a></li>
       <li>This list: the graph as of ${esc(dataDate())}</li></ul>
     <p><button type="button" class="bt" data-case-rerun>Rerun the statement: river only, then with water sales</button></p>

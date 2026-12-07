@@ -14,7 +14,7 @@ Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
 Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got all 57 list and count answers right. With web search it got 3 of 57 ([the board](docs/agent.md#two-agents-same-25-questions)).
 
-Source check sends every hop on the list, live, to the agency that owns it: each water sale to EPA's SDWIS record, each river reach to USGS. On Dec 2 all 139 of Asheboro's hops matched, and so did all 879 sale records in the graph.
+Source check sends every hop, live, to the agency that owns it: each water sale must show active in EPA's SDWIS record, each river reach downstream of the start on USGS's network. On Dec 2 all 139 of Asheboro's hops passed, and so did all 879 sale records in the graph.
 
 Four Relate issues found here went upstream with repros; fixes for three are merged in relatedb/relate (#1251, #1270, #1308); none is in a release yet ([the list](docs/relate.md#reported-upstream)).
 
@@ -51,7 +51,7 @@ Measured in a [pre-registered eval](docs/agent.md#the-same-question-with-and-wit
 Five minutes on the hosted page:
 
 1. [Asheboro](https://esbuilds.github.io/first-call/?start=NC0026123001): 77 systems, 1,322,885 people.
-2. [Check all 139 links](https://esbuilds.github.io/first-call/?start=NC0026123001&try=second) with EPA and USGS, live: 139 of 139 matched on Dec 2.
+2. [Check all 139 links](https://esbuilds.github.io/first-call/?start=NC0026123001&try=second) with EPA and USGS, live: 139 of 139 passed on Dec 2.
 3. [Holly Springs' row](https://esbuilds.github.io/first-call/?start=NC0026123001&row=NC0392050): it buys from Harnett Regional Water, whose intake is 174.4 river km downstream, 123 h.
 
 More starts: [Outfall 002 under a 2019 NC consent order](https://esbuilds.github.io/first-call/?start=NC0003573002) (14), [a pin near Lillington](https://esbuilds.github.io/first-call/?start=pin:35.405,-78.81) (33), [Greensboro's Nov 16 diesel spill](https://esbuilds.github.io/first-call/?start=pin:36.08587,-79.79704) (78), [the Coats sewer overflow of Nov 22](https://esbuilds.github.io/first-call/?start=pin:35.40662,-78.68063) (33) and [storm mode over the upper basin](https://esbuilds.github.io/first-call/?start=box:35.5,-80.3,36.4,-78.8) (29 major outfalls at once, 94 systems).

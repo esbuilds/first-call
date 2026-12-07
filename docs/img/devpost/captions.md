@@ -30,7 +30,7 @@ It serves web/ on 127.0.0.1, opens each frame in headless Chrome with every othe
 4. Same start, the Past records card pressed (2021, the first archived file).
 5. Same start, the Notice chain tab opened.
 6. `?start=NC0026123001&pace=slow` (a cold load lands on the finished list; `?pace=slow` plays the story on load), the story's first beat, two seconds after the radius circle appears.
-7. Same start, Brunswick County's buyers opened and Oak Island's row clicked: its path and the statement behind it.
+7. Same start, Harnett Regional Water's buyers opened and Holly Springs' row clicked: its path, and the town's own documents beside it.
 8. As 7, then "What's upstream of this tap?".
 9. The schema figure.
 10. Same start, the systems count opens the Cypher drawer, then Plan.
