@@ -17,7 +17,7 @@ def test_card_is_1200_by_630_and_says_what_the_saved_answer_says():
     assert link_card.numbers(saved) == (10, 77)
     w, h, text = link_card.read_png(ROOT / "docs" / "img" / "link-card.png")
     assert (w, h) == (1200, 630)
-    assert text["Comment"] == link_card.card_text(saved) == "The notice named 10. The graph finds 77."
+    assert text["Comment"] == link_card.card_text(saved) == "77 water systems downstream, 1,322,885 people served. The notice named 10."
 
 
 def test_pages_serves_the_same_image_the_tags_point_at():

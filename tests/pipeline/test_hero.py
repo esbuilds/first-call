@@ -431,9 +431,12 @@ def test_upstream_empty_means_the_source_is_outside_this_graph(con):
     assert _rows(con, "upstream_of", {"pwsid": RALEIGH, "include_emergency": False}) == []
     intake_utilities = [r["pwsid"] for r in con.execute(
         "MATCH (u:Utility)-[:OPERATES]->(:Intake)-[:DRAWS_FROM]->(:Seg) RETURN DISTINCT u.pwsid AS pwsid").fetchall()]
-    assert len(intake_utilities) == 21
+    assert len(intake_utilities) == 24  # 23 before Harris Lake snapped at 1.0 km (wave 6)
+    # Harris Nuclear Plant's intake (Thomas Creek, wave 6) has no permitted outfall upstream: its panel must not say the
+    # source is outside the graph. That copy is web/app.js's (the upstream panel); the fix is sent to its owner.
+    no_outfall_above = {"NC0392992"}
     for p in intake_utilities:
-        assert _rows(con, "upstream_of", {"pwsid": p, "include_emergency": False}), p
+        assert bool(_rows(con, "upstream_of", {"pwsid": p, "include_emergency": False})) == (p not in no_outfall_above), p
 
 
 def test_upstream_count_is_upstream_of_without_paths(con):

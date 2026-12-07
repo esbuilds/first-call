@@ -1,41 +1,72 @@
-# Demo video checklist (spec section 10)
+# Demo video: the shot list (2026-12-01)
 
-For Eric, recording day. Target 1:50. Every number said aloud must match the shipped store that day, so do the re-run list at the bottom first.
+The one script for recording day. It replaces the Nov 14, 21, 25 and 28 scripts in the coordinator's folder and the older beats in this file. Target 1:55, cap 2:00. Every number said aloud is on screen when it's said. Each one below was read off the page at 1600x900 (main f8ba13d on 2026-12-01, rechecked on 6c5b4da with relate-wasm 1.5.0), or, for the two cards, from the file named.
 
-## Opener: airplane mode, on a phone (about 8 seconds, filmed by Eric)
+The screen beats are recorded by script (`make film`): each beat is framed on its subject, its text at least 28 px tall at 1080p (26 px for the printed sheet), with a lower-third for its number. Eric supplies the voice, one take against the finished clips. Revised 2026-12-01 after a pass against the hackathon playbook: offline is no longer pitched as the difference, so the phone shot is cut and beat 4 is the printed call sheet.
 
-One hand, one phone, the Pages URL. Before filming: open `https://esbuilds.github.io/first-call/` on the phone with the network on and let the Asheboro story finish once (that load is what `web/sw.js` keeps). Then, on camera: a thumb switches airplane mode on, force-quits the browser, reopens it, and the page comes back; tap Greensboro and the list redraws to 78 systems and 1,330,651 people, with "Network off. Still answering: the graph and Relate are in this tab." under the headline.
+## Beats
 
-Voice: "Airplane mode. The database is in this tab, so it keeps answering." Say why, or it reads as a stunt. Don't pick "today's flow" under "Hours at" here: that one needs the network and says so. Numbers: Greensboro 78 / 1,330,651, `tools/check_offline.py` (the same check runs offline). If the opener is used, the 1:15 Wi-Fi beat below can be cut to save time.
-
-## Beats, with each spoken number bound to where it comes from
-
-| Time | Screen | Voice | Numbers, and what backs them |
+| # | Time | Screen | Voice |
 |---|---|---|---|
-| 0:00 | DEQ release, July 22, 2026: 2,010 ppb, DEQ's safe level for the discharge 22 ppb monthly average, ten names highlighted | "In July, this plant measured 2,010 parts per billion of a likely carcinogen in its discharge. DEQ's safe level for that discharge is 22, as a monthly average. The notice names ten water systems." | 2,010 ppb, 22 ppb, ten names: the release itself (link in README). Don't say "ninety times": 2,010 is one sample and 22 is a monthly average. Say "the notice names ten," never that the state called only ten. |
-| 0:12 | Radius circle around Asheboro | "Every tool draws a circle. Water doesn't flow in circles." | On screen: 51 intakes in the 50-mile circle, 2 downstream, 2 of the 10 notice systems. Query `radius_contrast`; test "reachCheck: no path to Raleigh... radiusContrast numbers" in tests/web/calllist.test.mjs; docs/decisions/numbers.md. |
-| 0:22 | River lights downstream; intakes switch on in order with km and hours | "First Call walks the river. Same ten systems, in arrival order, with how long each has." | Ten systems, same PWSIDs as the notice: query `call_list_river`; `test_asheboro_river_only`. Farthest is 368.7 river km (Global Cellulose Fiber-Riegelwood, named in the notice as International Paper Co.). Hours are at mean annual flow. |
-| 0:40 | Lines leave the river to buyer towns; counter climbs to 77 systems, 1,322,885 people | "Then it follows the pipe. Sixty-seven more systems buy this water and never appear on a river map." | 77 systems, 1,322,885 people: `call_list_river` + `call_list_buyers`; `test_asheboro_with_buyers` and JS "Asheboro: 77 systems..." "Sixty-seven" is 77 minus the 10 river systems. "1.3 million" rounds 1,322,885. If you mention the conservative figure, it is 47 / 1,069,372 (same tests); tap the "*" after PEOPLE in the caption card to show it on screen. |
-| 0:58 | The Cypher panel with query time in ms, switching between the `call_list_river` and `call_list_buyers` tabs. The panel starts collapsed to one bar (query name, rows, ms): click the bar, or any underlined number, to open it before this beat | Recommended: "Two Cypher patterns in Relate: one walks the river to every intake, one follows the sales chain to every buyer." | The ms on screen is live (about 20 ms for `call_list_river`, 4 ms for `call_list_buyers` in Chrome on 2026-11-13). Do not use the spec's line "One path in Relate: river, intake, utility, buyer": the call list runs two patterns, so "one path" overclaims. (Only `reach_check` crosses both networks in one statement; Eric can override if he shows that query instead.) |
-| 1:08 | Kings Bluff rows show "no estimate, tidal" | "Where the math stops holding, it says so." | Tidal from km 327.6 (the store's number; the spec's 329.7 is outdated, do not say it). Brunswick County, CFPUA, Pender County and Global Cellulose Fiber-Riegelwood are refused; Bladen Bluffs shows "at least 188 h" with a LOCK POOLS tag (the full reason is the tooltip). `test_clock_rules`. |
-| 1:15 | Address bar and Wi-Fi-off icon | "This is a browser tab. The database is one file, running offline." | Do this with Wi-Fi actually off, after the page has loaded from `make demo`. The tab rebuilds the graph from web/data/graph.json, made from the same build as store/first-call.rl; "one file" refers to the committed store. |
-| 1:23 | Agent: call sheet with breadcrumbs; "Will it reach Raleigh?" returns no path with the query | "The agent drafts the calls and only answers from paths it can show." | Needs your real key (Ask panel) or Claude Desktop via `make agent`. "No path" to Raleigh: `test_no_path_to_raleigh`, `explain_path` test in tests/web/agent.test.mjs. Wi-Fi must be back on for this beat. Keep it to about 8 seconds: show the answer, don't scroll it. |
-| 1:31 | Agent (Claude Desktop is best: it shows the Relate MCP tool calls): "Fuquay-Varina wants 6 million gallons a day from Sanford's water plant, moved to the Neuse. Who is downstream of that withdrawal?" | "Same graph, opposite question. Fuquay-Varina wants six million gallons a day out of Sanford's plant. Everyone who filed against it is on this list, and so is Fuquay-Varina." | 69 systems, 1,261,643 people (conservative 41 / 1,010,956): `intake_start` + `call_list_river_seg` + `call_list_buyers`; JS test "downstream from a utility's intake". On the list: Fayetteville PWC, CFPUA, Brunswick County, Sampson Co Water District II (through Dunn); Fuquay-Varina through Harnett Regional. The transfer request: 6.17 MGD, source Sanford's Tri-Rivers plant (NCDEQ Fuquay-Varina IBT page; Fayetteville, Brunswick and Sampson County statements; CFPUA's 1,900 comments, WECT 2026-03-26). Say "filed against it" or "objected", never that the transfer will harm them: the graph has no volumes. Check the IBT has no final decision before recording. |
-| 1:45 | Repo URL, title | "First Call. Built on Relate." | github.com/esbuilds/first-call (make it public before submitting). |
+| 1 | 0:00 to 0:08 | Still of NC DEQ's July 22, 2026 release, slow push. The ten system names highlighted; 2,010 ppb and 22 ppb visible. Hard cut to the map on "seventy-seven". | "In July, North Carolina's notice about a chemical in Asheboro's discharge named ten water systems. The graph finds seventy-seven." |
+| 2 | 0:08 to 0:27 | `?pace=slow` story. Circle: "51 intakes inside 50 miles, 2 downstream", "The circle holds 2 of the 10 systems the notice named." River: intakes turn blue. Pipe: sales lines; the counter ends on "77 systems 1,322,885 people served", "The notice named 10 of these systems. The other 67 are reached through water sales." | "A fifty-mile circle catches two of the ten. Walk the river and you get the same ten, in arrival order. Follow the sales records, up to three deep, and it's seventy-seven systems, 1.3 million people served." |
+| 3 | 0:27 to 0:41 | Click the 77: drawer opens on "Cypher · call_list_one". Click **Plan**: "PROFILE call_list_one · 16 operators · 77 rows" (relate-wasm 1.5.0; two lines read "counted in the operator above"). Close; Oak Island's row opens its path: "357.7 river km to the intake", "buys from BRUNSWICK COUNTY WATER SYSTEM". | "The whole list is one Cypher statement in Relate, and this is the engine's own plan for it, run in the tab. Oak Island is on the list because it buys water from Brunswick County." |
+| 4 | 0:41 to 0:51 | The call sheet: Asheboro's list as it prints (print media, US letter), first the top rows of page 1, whole rows from name to phone number, then a pull back to both pages side by side. One line per system in arrival order: river km, hours, people served, "Public administrative contact (SDWIS)". | "This is what the duty officer gets: two pages, in the order the river reaches them, with a phone number on every line." |
+| 5 | 0:51 to 1:03 | Back on Asheboro. Click **Take one sale record away**: "77 to 61 systems", "Without the sale record JOHNSTON CO-WEST buys from HARNETT REGIONAL WATER: 16 systems leave the list." Grey rows. | "Take away one sale record, Johnston County West buying from Harnett, and sixteen systems leave the list. Every row rests on records you can name." |
+| 6 | 1:03 to 1:16 | Oak Island, **What's upstream of this tap?**: "609 permitted outfalls upstream, 46 major". Click **Play it for the July 2026 notice**: cards draw, the caption ends "609 to 2 permitted outfalls still consistent with these samples, 9 river samples so far." | "Now run it backward. From Oak Island's tap, 609 permitted outfalls are upstream. The graph picks where to sample, and played for the July notice, nine picks narrow it to two." |
+| 7 | 1:16 to 1:24 | **Check a system**: Raleigh. "RALEIGH, CITY OF (NC0392010). No path. This system is not reached from here by the river or by up to three sales." | "And where there's no path in this graph, by river or by sale, it says so. Raleigh: no path." |
+| 8 | 1:24 to 1:40 | Board card, drawn by `make film` for the video only: "Same model, same 25 questions, 3 runs each. Lists and counts.", "Graph agent 57 of 57", "Web search agent 3 of 57", "Key stamped in Bitcoin before the run; it scores agreement with the store." Numbers read from README.md paragraph 3. Each piece fades in as the voice reaches it: title, then 57 of 57 at "fifty-seven of fifty-seven", 3 of 57 at "three", the key line at "The key reads". | "Same twenty-five questions to two agents, answers stamped before the run. On lists and counts, the agent with the graph got fifty-seven of fifty-seven; with web search, three. The key reads the same store, so that's agreement with the store." No total is spoken; B's header line may set the final words. |
+| 9 | 1:40 to 1:55 | End card, drawn by `make film` for the video only: "First Call", the tagline from the page header, "One Relate file in the repo: store/first-call.rl", the README's clone line and `cd first-call && make demo`, and esbuilds.github.io/first-call. Title and tagline first; the file line at "The graph is one Relate file", the clone line at "clone it", the URL at "First Call:". | "It names who is downstream and who buys from them. It says nothing about anyone's water. The graph is one Relate file in the repo: clone it, make demo. First Call: who to call when something goes into the river." |
 
-Words to avoid on camera: never call the Asheboro plant (or any facility) "the source" of anything; say "this outfall" or "this plant." Do not say "people drinking Cape Fear water" for 1.3 million; say "people served by these systems."
+About 260 words over 115 s. Tightest: beat 9 (41 words in 15 s), beat 3 (32 in 14 s) and beat 6 (31 in 13 s). Cut order if long: "Every row rests on records you can name" (5), "run in the tab" (3), "Now run it backward" (6), "The graph is one Relate file in the repo" (9, keep "clone it, make demo"). Never cut beat 9's limit line ("It says nothing about anyone's water").
 
-## Re-run on recording day, then check these
+Upstream (4 Relate issues filed Dec 1 to Dec 3, 3 fixed and merged by Dec 4, [the list](relate.md#reported-upstream)) has no beat yet: the nine are full, and a spoken 4 and 3 would need their own card. Said anywhere, it is "fixed and merged upstream", not released.
 
-1. `make store` (rebuilds from the cached data/raw), then `.venv/bin/pytest -q` and `npm test`. All must pass. `git status` should show no change under web/data/ or agent/. store/first-call.rl always shows as modified after a rebuild (its bytes differ every build even when the graph is the same); the tests are the check on its contents. `git checkout store` puts the committed file back.
-2. To catch upstream changes in ECHO's files, move data/raw aside, run `make data` and `make store` again, then the tests. If any of these differ, the voiceover must follow the store, and the README and this file need the new numbers:
-   - river walk: 10 systems, 806,849 people
-   - headline: 77 systems, 1,322,885 people (67 more than the river ten)
-   - conservative: 47 systems, 1,069,372 people
-   - emergency: 114 systems, 2,319,049 people
-   - radius: 51 / 2 / 2 of 10
-   - tidal line: km 327.6
-   - Bladen Bluffs: at least 188 hours
-   - farthest notice system: 368.7 river km
-3. Load the page with `make demo` and watch the counter end on the same 77 and 1,322,885.
-4. Put things back: if step 2 changed nothing you want to keep, `git checkout store web/data agent/queries.json` and restore the original data/raw.
+Two fixes from the old checklist: the call list is one statement (`call_list_one`), not "two Cypher patterns"; and the close is the page's tagline, not "Built on Relate".
+
+## Every spoken number, where it shows, what pins it
+
+| Said | On screen (f8ba13d) | Pinned by |
+|---|---|---|
+| ten (the notice) | Beat 1 still; lower third "The notice named 10 of these 77 systems." | `test_asheboro_river_only` (same ten PWSIDs); `docs/numbers.md` quotes the release |
+| seventy-seven, 1.3 million | `#answer-head` "77 water systems · 1,322,885 people served"; `#saved-answer` | `test_call_list_one_counts_the_77`, `test_asheboro_with_buyers` |
+| two of the ten (circle) | Caption at stage radius: "The circle holds 2 of the 10" | "reachCheck: no path to Raleigh... radiusContrast numbers" (calllist.test.mjs) |
+| same ten | Caption at done: "The notice named 10 of these systems. The other 67 are reached through water sales." | `test_asheboro_river_only` |
+| up to three deep | Caption at stage pipe: "Then the pipe: buyers, up to three sales deep." | `call_list_one` text (`BUYS_FROM*0..3`) |
+| one statement, Plan (not spoken: 16 operators) | Drawer "Cypher · call_list_one"; plan head "16 operators · 77 rows" (ms is live) | wasm_smoke.test.mjs `ops.length === 16` |
+| Oak Island buys from Brunswick County | Oak Island row: "buys from BRUNSWICK COUNTY WATER SYSTEM", "357.7 river km" | tour stop 3 in `tools/check_tour.py` |
+| two pages, a phone number on every line | Print sheet: 2 US letter pages; all 77 rows show a phone number in the SDWIS contact column (checked 2026-12-01 under print media, 77 of 77) | `tools/check_layout.py` "print: 2 pages on US letter"; `make film` beat 4 asserts 77 rows with a phone and 2 pages |
+| sixteen leave (77 to 61, 1,155,617 on screen) | Caption "77 to 61 systems", "16 systems leave the list" | "callListOne with cut ... gives 61 / 1,155,617" (calllist.test.mjs) |
+| 609 upstream | Upstream panel and caption "609 permitted outfalls upstream, 46 major" | "upstreamOf: Oak Island has 609..." (calllist.test.mjs), `test_basin_609_and_upstream_609_are_the_same_outfalls` |
+| nine picks, two | Caption "609 to 2 ... 9 river samples so far" | "traceStep from Oak Island's tap: 609, ... in 9 samples" (calllist.test.mjs); `check_offline.py` trace check |
+| Raleigh, no path | `#checkout` "No path." | `test_no_path_to_raleigh` |
+| twenty-five questions; fifty-seven of fifty-seven; three | Board card, from README.md paragraph 3 "got all 57 list and count answers right. With web search it got 3 of 57" | `make film` beat 8 reads and asserts README paragraph 3; the answer key and its Bitcoin stamp are in eval/web/ |
+
+Not spoken, visible only: 2,010 ppb and 22 ppb (incident card and the release). Don't say "ninety times": 2,010 is one sample and 22 is a monthly average.
+
+Corrected from the Dec 1 film lens draft: the trace starts from 609, not 610 (610 is the basin count of outfalls that reach an intake; the panel counts 609 above Oak Island's tap). The trace's samples are not real: the page says "These are not real samples", so the voice says the graph picks where to sample and the notice plays the answers.
+
+## Wording
+
+- "The notice named 10." Never that the state "missed" or "only called" anyone.
+- Oak Island and every town: "downstream of", "buys water from", "people served". Never contaminated or unsafe.
+- Upstream: "permitted outfalls upstream". An outfall that stays in the trace is "still consistent with these samples", never "the source".
+- A permit is not a finding. If a terminated permit shows on screen, it is "permit terminated <year>", nothing more.
+- No ranking of utilities.
+- "No path" means not reachable in this graph, by river or by up to three sales. Never "safe" or "unaffected".
+- Offline is a property of the page, not the pitch; `tools/check_offline.py` covers it.
+
+## Beat 1: the release still
+
+Ready: `build-2026-12-01/film-out/beat1-release-16x9.png` (2000x1126), a render of DEQ's July 22, 2026 release (link in `docs/numbers.md`) with the 2,010 ppb and 22 ppb sentence and the ten names highlighted in yellow. The highlight is ours, added to the local render; the press-contact column is cropped out. `release_still.py` beside it regenerates it in one page load (robots.txt allows /news/). `make film NOTICE=<that png>` films it as a static clip with a slow push toward the names. Quote the names in the release's own words: Bladen Bluffs Water System, Brunswick County, Cape Fear Public Utility Authority, the City of Dunn, the Fayetteville Public Works Commission, Harnett Regional Water, International Paper Co., Pender County, Pilgrim's Pride Water System and the City of Sanford.
+
+## Before recording
+
+1. `.venv/bin/pytest -q` and `npm test` on the commit being filmed. All pass.
+2. `make film` (step 2) asserts each beat's on-screen numbers before it keeps the clip. A number that moved fails the run; then this table, the voice and the README follow the page.
+3. Clear any drill (End drill) and untick **Include emergency connections**.
+4. Read the voice against the timing sheet `make film` writes; land between 1:52 and 1:58.
+
+## Cut from earlier scripts
+
+The airplane-mode phone shot (offline), tidal rows (Kings Bluff), the Fuquay-Varina transfer, the emergency toggle, storm mode, the drill, the November flow clock and the live Ask panel. All still work on the page; nine beats is full.

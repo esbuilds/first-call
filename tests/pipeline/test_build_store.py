@@ -10,7 +10,7 @@ from pipeline.queries import call_list
 ASHEBORO = "NC0026123001"
 # Node and relationship totals of the built store. Notice adds 1 node and 11 relationships
 # (10 NAMED, 1 ABOUT) to the 11,850 / 12,987 that the store had before Wave 1.
-NODES, RELS = 12_874, 19_042
+NODES, RELS = 12_874, 19_046  # 19,044 before Harris Lake S01 and S02 snapped (wave 6)
 
 TINY = {
     "load": {"indexes": [], "nodes": {"Seg": "UNWIND $rows AS r CREATE (n:Seg) SET n = r"}, "rels": {}},

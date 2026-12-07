@@ -24,6 +24,7 @@ sys.path.insert(0, HERE)
 from check_layout import launch  # noqa: E402
 from check_offline import worker_ready  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
+import ui_reveal  # noqa: F401  (opens the tab or menu that holds a control before pressing it)
 
 SANFORD = "NC0353010"
 READY = "document.body.dataset.ready === '1'"

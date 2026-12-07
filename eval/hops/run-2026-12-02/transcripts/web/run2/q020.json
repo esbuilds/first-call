@@ -1,0 +1,700 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 5,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search"
+   ],
+   "uncached_input_tokens": 14,
+   "cache_write_tokens": 5344,
+   "cache_read_tokens": 51180,
+   "output_tokens": 2012
+  }
+ ],
+ "tool_calls": 10,
+ "web_searches": 5,
+ "usd": 0.0886,
+ "wall_s": 32.9,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "PILGRIM'S PRIDE WATER SYSTEM NC0353130 SDWIS source water"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"PILGRIM'S PRIDE WATER SYSTEM NC0353130 SDWIS source water\"})\nfor x in r[:5]:print(x['url'],x['content'][:400])"
+   },
+   "tokens": 483
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 948
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Pilgrim's Pride Sanford NC water intake Deep River"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Pilgrim's Pride Sanford NC water intake Deep River\",\"Asheboro WWTP NC0026123 receiving stream\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:5]:\n    c=x['content']\n    import re\n    i=[m.start() for m in re.finditer(\"ntake|eceiving\",c)][:2]\n    print(x['url'],[c[max(0,j-150):j+200] for j in i])"
+   },
+   "tokens": 539
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Pilgrim's Pride Sanford NC water intake Deep River"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nfor q in [\"Pilgrim's Pride Sanford NC water intake Deep River\",\"Asheboro WWTP NC0026123 receiving stream\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:5]:\n    c=x['content']\n    i=[m.start() for m in re.finditer(\"ntake|eceiving\",c)][:2]\n    print(x['url'],[c[max(0,j-150):j+200] for j in i])"
+   },
+   "tokens": 575
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Pilgrim's Pride Sanford NC water intake Deep River"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Asheboro WWTP NC0026123 receiving stream"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import re\nfor q in [\"Pilgrim's Pride Sanford NC water intake Deep River\",\"Asheboro WWTP NC0026123 receiving stream\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:5]:\n    c=x['content']\n    i=[m.start() for m in re.finditer(\"ntake|eceiving\",c)][:2]\n    print(x['url'],[c[max(0,j-150):j+200] for j in i])"
+   },
+   "tokens": 2131
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 20,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "downstream",
+  "control": false,
+  "question": "Does PILGRIM'S PRIDE WATER SYSTEM (NC0353130) have a drinking-water intake downstream of outfall 001 of ASHEBORO WWTP (NPDES permit NC0026123)?",
+  "cypher": "MATCH (:Outfall {id: $outfall})-[:DISCHARGES_TO]->(s0:Seg)\nMATCH (s:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(u:Utility)\nMATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)\nWITH collect(DISTINCT u.pwsid) AS river\nRETURN $system IN river AS answer",
+  "params": {
+   "outfall": "NC0026123001",
+   "system": "NC0353130"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 20 (answer with true or false): Does PILGRIM'S PRIDE WATER SYSTEM (NC0353130) have a drinking-water intake downstream of outfall 001 of ASHEBORO WWTP (NPDES permit NC0026123)?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "CAQSsQoKEAgUGAI4AUIIdGhpbmtpbmcSDLdOsXLd8pJ4+CQf+BoM//AQxZqRqiHb+XzVIjAEbSAZI0NqVPC2/ZslW4f/dM6Vwuu0a7kDzvG7OZaSfAN3L1lKn412gswAaEFh1lQqzgl15rFYTTR5G7iUc1FRcCgR5Rvv1e4Itx33EziLnrYgUr1U5tg2Salu0Cwgip/zKi10j5EM5XWHsgCq4TLLkOmpAiQBV4GYqUgGzI1YCeu3aiAucH+KiLm5Q7w67wtyNc0jlteNC9hNKbabn1a9qxqehbiI7gp8qAgd0iOCmtKGhsAQ58aVx53xsdVEXJYZ1ccAAmlPnbDD+LL1NEphcscoAWPJ6bk6J94ArUDCWXSYtabaYAR1GqEQ06PS9M9AM0zDkeHfojGWbAIF49ymYE2qpR5m2tmdKBrs5mnoJXlzlN8/oKP5bwcljh2UXt2OA9WJHImXcliX2leqYRcRHe8zNKC7Y3PBZ5xgKaU4rpbLcVFjD1OrzHcVZYO9TeXcQ+kswNmPPVvnxyNsf2wflHn5rPQ++oKpPa2USr8uaLq21EwtcNUqoXS9F9yBwlBak/2XoL58J8aFDKKghPYHr2l/fFYfx7oo7XCaIUIYUesBC+Fj/9Da4TXmIpAk8Lkmakhct1b3uXrgvhDSgcHSTOQr5X4FUUu42IVH17aXpABFRbXJfghkwv8h+qf3xEdZKt5ma1x+a8+f+ncUiXAulE5J6zN6mlZZ6Vm7adyfz72px/QV72euyzt+4I/CGCuMW+u8XuiRe9cUpqHuxSsIQZAIbVkEaOhA8J0atagC/4l6GNcCpzqXlf38+HQNVB+Js72IeQdH8n0nbHb80ZRXJAER80tM4e+fcGYnMylhWPg9lM/rGkKeR9KYSfuLRY+DJTpaNaWcZrIQvxwMyAcriVECckh0GY0AmR2cRx9tKazkFXUYde4gJ2YL9adOviLv8eBG9PMSf2tI/N9SuE0LGnQKF+M4f14AIDLU7xwAdWLf/nif9DQ9vXs3hPzqWUp+aHEZMTxgwHT55r7HijK7HO4AfSzhxY3ploVKIAm68UplrHw+dsA8sbYgpYqf/77r3q0h7GuQ1iZ2jm3wQmNhU5KqYxA9yiLDE8PsMK2dzQ71wAtCr3PoBXJBZwKK1LTId7BE9sx5mgtG+yWlgzIcbuKooc7Kh1aZ3LtMNxq7+lYu/AvPXjqjdZYYFLFl8Z2+SklVJqF1BVmFmpAnrQkHL08/u1DrcA4YE4xpcOgngcwLSK5KalkTd1Chk6pbMn8tz1dy26yG4CZFFq5AazPNpbaTkCdS+ODk8XclkebcDvGjhR0Jma8WoWkf6Ysyg+UVmB1EMHu0nUwGWYa6ClZXSvbHF4YAJGlWFWZTPe+AOL76tOlxtU1ebqhjVc4B7Rh1azPKLhFj+tkC7e7bQACfnzintHUANbUDyAZVhIPx2Ia7u2J2HNAiaOLFROMj6RNCDpgjUzauT4XorO+bpk2vomIsT+JiFSA5K0sdaAVMxLSmv6knLU/4d+xSHP3Dpf6xLyS153JWkGgzOSqLFL7bbcG8tUg1CKc3Pi8AZovdiPo/9E4lA6vBSZZGthYF1HVhoLEDFhrRcSkeq2ZRfYVRNX/4FjiHNRfFMB9QORhNt2/WNfGMiWwOBz59nPIhOjeKZLgDolSgCABk9I/9LDZR/ovEL3GBxIlTJIP1RgsrlUvYNQCgxgD+ymrjZBRmabroTwym9yihkxmk4ty+mZpKr5TGsDunXEktsf+SOHXUcmQYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01JvfSKVvWyJn4HpiUfGpiCR",
+     "input": {
+      "code": "r=await web_search({\"query\":\"PILGRIM'S PRIDE WATER SYSTEM NC0353130 SDWIS source water\"})\nfor x in r[:5]:print(x['url'],x['content'][:400])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01VgCceidzBMah8QwQFUDt8y",
+     "input": {
+      "query": "PILGRIM'S PRIDE WATER SYSTEM NC0353130 SDWIS source water"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01JvfSKVvWyJn4HpiUfGpiCR",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EoIICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIOfpDwmbRolUrqjtRoMOgr4BBlhjx9yDmrqIjCcIA4mI/FnxPq9r/lUucfcnRPvuzNemPFptXmyGlMenGLMb3Zu48Ips0DfxJtDgtEqhQdJBbS+N44eAQHm+4I+9lpjf7B9LEC9VJ+SStMLHZR+7o+0r2enl9KDTWrq2k4UE2h2+IKXx/BdRe8DA8525cryjBPbglA7hZbUQ2+qlU4neA0qwTfWqEqsJJLy1EqB9p2YBfzACngMLktRbFpW43gmkHXz+n8wqtVZw4jOXZMHghPoLV7Z5nd2lES48E42pCzvxWJlBDNee0hLPpMgK1p/dDdN3TLDycdrnU4naORsICxxLulZ0wOluN8Hzc55TgGqJnH3fWzc86/2YGTGF/DuQuyeDfV4Nj1yQKi8Mtk/QYr1HaMU1N/heC5elLDH5SJZwNXX8LXGb5zn9NUIrj0ymE1r7523eeu5d1ohfdA3eEfgmNKTg452WQX8U7m5QUbIHL6DQo0ScemwlLGpBpxlTf4Dy+Yz5rAEzSlOTAdV4RQZUQkOoHYAJRhEZOcDM6A8myUnISPLDyCzfMHtvlsQ4OpGp3Luizmyze4lRPkrnmc9hItcon0M4Bs2JagJX6KxDzcXWWvdtsRQ0bKYXu+Oa5y5cyvgpm+n1HfU/4qVtqroPefSolnfzRLMEpREFuOaJ+lNR2gdRhpGtQgBmpphq/yaFPTninHp2b0BnAoIT1Id9QRMEbfZQDpOuiOlpkqkawwskzBxmFFyIVP+Y50vGj7XEmryO+i9pt81r8R9RGHSxsGhk11gVx+G+qqxK6AomzBX28t2Mk3vHO7sV6uI/u+jI7G2dZEO/WxuFYDXA+hRn128L+W/WFfvFzkMlG6NsGr/5xI+Re90vkV5qbeFD9TS2UOxeVv7pcx33Kdti1BWoRPOHtgoa8X143wR0aV5eZW7o4JUaZLBfj/1GVXsKzJkTluuQuHkYmnZjl2Qd/p+Pdtr9ZSJf2jhIefQ274S/Xc0ljWxQJcTrg0YXiWxMDW4T5xirkAQ9f4e8ULte5dB8tL0YtmylM8aYPR1NTbe8E/UeA8UxPiLY5/0b3KHNnICOv67nNuxNZsQuWHl3NQgDXqejXvAasyUhOhXQ77kN9a19Z08CFl9bZUxTP2XwQzRbbzSC6a652EOFxeGUxVsIQCBs56fHiEknNuS8np665oS77t4TGWpL4wMte8p1om5tkdV93zKGa7vleibQz/3pEbCDVnSC1rT1QiWiRBumqFBT4JleQxwU4GJP+Cy76QB11GszMRKxwGqKiWj9LPiiqfeGAM=",
+       "page_age": "1521 days ago",
+       "title": "DEQ 2022 Municipal System Sampling PFOA, PFOS, GenX",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/key-issues/2022-pfas-data-pfoa-pfospdf/download?attachment="
+      },
+      {
+       "encrypted_content": "Et4ICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLX5B1HXTY1zIjBjmRoMKCCcZH35XcycV3c1IjA3fj6+5WQMlqjl5yxkfsYc+sqFFT+MpORj9kHFA1VwDpSNwSmiX2JePfm4G+UhmZ8q4QfWP2h/qaefKAx4qDww9wTFHVi5PElL+8itAXf8Zn7Ya9kFeBN8MCXwVqIio59GSeTNj8f4rSd10HOclIuVDOLmplAdW8W/ksC9JWVDUhzi0jLRe3hFo+AFpJpR/ZfiV7Hte7GuHeroPBVR7Eb1jcSu+CO7thqZ+BtorWZRCA1zgNN3IoRdnlKhxC8d7AQ5mzoB65Znw6PGmgDPSl6mTCY2DkEz/oi7AC0V+HEGQw1aSdb79gxFqB0dOKTC7kUh9v8f+XxFTCyHIaHZ7PgSLd/TnjcM5eUgi9qi+nooRF+roRZGXjLdpprOyeifOkRwx6pIeP+QCQMWIPTBiS3zmhCibrzYHwH+fMlsnrst1Z9+1RWN2yXfFXW51SbWxuJOP0FdXm/rM5jQawKwlDmUnyiQwtK+YLvahUNCAY86tFb3qySr/EbS9ZzbWyJFvoo9jj35IrgABcY/FsaHPKBsgm9UCH40+3bjMCTANBBT63pOq8JsRI+758eh/vyw+JVwo7mcH7PpBDM7FBq4Ax9L+AChA6HeuiSxuNkKZaZMnEDTPDCv5XlAqyqoCpru6QX+SOvsq62L7wix3PzDDpF0TW9zoxDevrSMOZrH0Fu8PO2vkg9GASSYfkDZTqLRkCUMfHwA5pulGwQp+GHf7BzlvdURCPpixkA1DYvOvSRytfs7ZI+wEy9RqUmQDmkhHho1S3OOsRLUkW2FipQLbuFs5XnAX9v9bAras1WiyfgbBeATAcYS1AVzqLTrpbbP5KUVIDhLr7DF0w3jg2hJXFF8Ib5mgHu3TpFgoc+4MilIvg6eehfN4UYENtnKJPOdz+OMTv+I+W6cUCC8zbPPvi/Uzs7oJmUtgNpeQ065s7x8l6c9/mdvUvZfLAnUQ6fmxARFhHBkYKs07wSYJ3TtStjB8ikHzddgCmhbITXZLFxv0AJWjKqMy2e57JFX59vSRQMkcrgVkBytaKfND+qjS6vxyGvgomwXOn/0ETmP4AdPmqX7Y/Z+VpF3lEUr14h0jwSd9LIwS9QmYo9rMwhfQKO2XhbuHc/WbCIMlgz4rNu5IhUFGOFrmiJ856qiPRMyVk59tKS6/LL4azLCCFb+MkZ2jKvQxKNcIThfI72cy44UH0LZtBhdlFilExN90mvBH1quKtF1H+YVU5zNvNZeT/mrP3yzPN50uSYdIOT51RxTo0BWu/NqCpIaSj1RaCFcS1YPvKronTXwCKNeVqZrsBXxq6JY81CCUuUsdqtowuDKWi5PFIdSwUluRR7Hs7mljXsuu1xwNlcPegvIzYu9zz3ZXEA/AS+sTtqc4x6QZRiN/yw9WIwYAw==",
+       "title": "In this tab: CAS Num 123-91-1 Values with < and U qualifiers converted to 'ND'",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/key-issues/2022-pfas-data-1-4-dioxanepdf/download?attachment="
+      },
+      {
+       "encrypted_content": "EosDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMyvt+hDRm8xswi1ihoMaC+DlYzNcs7vFp6zIjBQEHiLoPyIMh+LgFxJYy8iEbD/1kqkfspXZUoZc4JeXm3fK0OMbnMeKWq0Tt4Vd+AqjgK4AQ1As3FUSbkGSpcIiAWXOoxtWhk33SzukXDMdAmcNBHOpBm93Q/DPN4m4wBVot0JjuPzSO/m5XGly99bGzi8y7Ad+e53ZhsxTLQ+OD9oT/s/3Ja932PpY9hkS95RTx73B/qfyLl94nDPiky2GhuStbqaNVUr+DaCUHhwyEtkIe+qZs4p5GkAKZITDY2X4GCB7oslKdT3uKhhlEYbBkptoN3gkoSCSd+0otViifxjylA56aEgfPXlxcGJoFAOfg2VRdMnTf9YSFLdfRXs1nRD3SwFIOWIwGkzrpgZupC7bRug8Lt22PG3Lf8F5FG26zUusxTph9tsoLbux40RC+zy3DJs95GWXoummg+OrXcYAw==",
+       "page_age": "4312 days ago",
+       "title": "Systems Regulated Under HB894 Data Exported 2/11/2015 PWS ID System Name",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Resources/files/swap/List_of_Regulated_Systems.pdf"
+      },
+      {
+       "encrypted_content": "ErIGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGg97Uaym3LLN8+3AxoMqMVt/m472GMAIiYMIjBpHr8wBM0cKGurmhayJgtEetQOytA1dApYIfHUPgcTsYR7+ueDdjfCrgymP5Q5G6YqtQX+XJBRhuCcJUF1YrqIQXRqAclEfXTkGJZy4eQokiCDmglcIR9GeN5O4stOGWLB6W2kB5WnnmfR8E5dUEwAFsFLM7KLTP+27Dxqq7HZh1VXhdXSxtR1sl0iH8E9mCeSRFBV3+qSDHmFP7yqHfFJSnAJsguKjgbqAWfVbqMKXMTfjPDU9OF7iNUQo6lKJ9Cx9u1sAWpWWvQdbHVKkfIl6kq0qPm4zKqOASbBNM22xfjz11Zoa+pSJBRPzyXeDhMsaYucjH3GS9qqxX9dZT2C5W88Wi4j4anIDAQQn6Wi/vRCVEuY9x274+tAo3sFMLi4lemP0tuc+FQPwEYJMlQZIhEai7nx1yUIemfdmzJkTxYjpKnShX6OvnEUzFGP5IH6RxKR8NrU3gWLFz+y+GLtxI9yPG8+zObMlgm+BqIoF/v+X7hkB7QVl2Mu2LV9MnAXUXitn6x8XW5VOYXon1YLlyauSKwQp3TkAhKQhzSiBUktVTJT2qyTOIfHbY0Tw9y1VL1U80vpaUCV6Nb9wl/lokMllEKxI6Cj5Eb7HdLN15QCjsZQUPXM1fxl48yC55z1g0Ua+Xruh+TQbVlfqXO+rDe70IED/LvFhnEDM+GFmwg7OdNWl1Hg1n92j3vSl5IiambGGyVSmD1FuMOuB/ddYoJM1nPt9ppi+49GIk+KAuVtQFLShuiGbJWeJdF/sh6iEGoCTnSYi4EajiGZprSwqRpa5ixEIEBD3IwsvdiPLwBRREfWXEIajFwAQuNBy40UZT0sO41C3inIBods7fTdnlpH1lzto9zxyAQS2OPjahj3DEmBei3Q5XUvXUyLH5WrvaTnICT6WkU918e1C0b3g6KVuCHfSv8xY8tSWZKRToXmHVPuhPThj0ixJFMcn90uW4RarG3sdV4zP7GTjpuoW97594KY/5MYAw==",
+       "page_age": "804 days ago",
+       "title": "29) e Wastewater Plants",
+       "type": "web_search_result",
+       "url": "https://stories.opengov.com/mountpleasanttx/published/et7T630Ge"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "92 days ago",
+       "title": "Fight Against PFAS Water Contamination at the Pilgrim's Pride Water System with Marin & Murphy Law Firm",
+       "type": "web_search_result",
+       "url": "https://marinmurphylaw.com/pfas-water-contamination-pilgrims-pride-water-system"
+      },
+      {
+       "encrypted_content": "EsoLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEX/NqHOlRW+o0H8MhoMWGyDCsW5mjm2buqbIjAMnLBy7Yt5h7P2fAK+4f1gREyfSADzBldpjqWl+wqfiBB9ZWvSXD+WewPPOiLY3WsqzQq3+rw3orB3AKccBrWO73rPHmUbWJrG4crbBmxa3NVQacqpPg9zhN0mZIUGrB+OTzEXYU5vpV9ZJQbvzc0p+7pX9AN3Wb09GJg1r/B6G6xn1PpClDyFWIO+9JCPQzAffCtzUOaNDMdZCGLqGmIa2bY9E7vfoUvkPHRRqQGr9iiz2HFf5JYnxy/rSkWns8BH5QnY4LiuV9CN2NAO44pPnVWTPiWQsL2dsZQkY2I8jPdJJn1ImWyraDfORdaEM1yhUlpjU+YG4TwUxIDcw6EARFctG6CxMDpM6mkQzbYQt7oMDBWC8KXcjtQj/9FWUU5Tdw/aYhMvQVdorR7i9cU/TIr3Jvi40ctvme+GXjfW9S4GmNKQDywz1dwEiKUmfdpEYMg3l5gv3o6tCeJOwza48nVQzOvWN7i4zhAFhah0c5HeunPL1Fu+LSK7phtNw+4Tmf36FZZmw0LWrv0Cl4hRbYj614pNTLWHBrhct2YaQZh/3+JFf13wBQqzFW9TTSx3zPau5yDoL+M06H3eQWnuf39vkmPfF8JbOlA8IZOzKMcAX3VmemChg+ti4lyMl90u+jBPZiDT2849QmAhFTNrL3MmYpAzePWO5xtyXNYb0OuAg4RqeNpc+e84EAk8M0ohkw5gmDKwuptLVWfB60lieopglmDYICPEzkinRQENZY6rhhF39w87qONHcmZh+pD7yCBtX2h8sNyP63muVEjj/PLHud7yQbwDju1qEqZ81Le2vLIT6aIMGD2shFjICEaVZP+/sMoJuMYg78Gis7/1Q7KPyOjH06bLMnYifU5WMo87IekswYTIVL3RiqFA4GxyjWOhl3UJXqQ4Fys0ycSZP8LsbpUbRaksO6+5WDLYorV3MLz571UXkWF3DNwurE9wBHq/ep148yo7liTYLEzLIeb/1cd0BiPkM0UJfEZaU0Jp4r9LY1ME99M/ps8qYlz8z1sgZMfYWvBzbMrZI9Sg4j4Ng7JiCLifL+JobfvOb11kRXCcyxumdfK7FPOqdX/rcfuadQCguFMuTgIgX+2s9eUW1ED/Rh9zak6QsthObpskBW00y8CyPrOeO0WM0p5sWZuBWZRd+BnHq0u+ZxoMyy7Wv7ma9ttwUSaZPvXgrVXbBMp9mYJJqfFDVX+S8rMMathnolZ4sS+WKSnBZqY3AZbL6bhjerQCfiZuXm5oz0PSvpL8dtU9RCRoeg/yxyz5h5jfsUYyGWom5kHyz65i2w+V7JsuEs2IzVl2aKchKaxN0K4hT8PK4dkhXDgu7bW9a9TuSBawX7HXIC+BQCr4OSq5jkTCqwfWtiMdMjwdgK1JhTjttDVxJ/DNMN5HC8Sr5bPHjQmsPT/D7y4GbKtZoUY1doa713A2rmdetTcxIxQ4wJlc5VkpF+NH4m5C6vKeQlvCQIhH7liklEjLmutI1LKBbq4UAFa2Zyroou/l//ofb7a30ModSBoMszWlMDPlT62YyY6x7+YhJvQ3+0j4+VKONxNBrs2czg9AuMDcGms+jO+i5cLUekMI0qPUgI23BRSBGdIrGmq4ojFYjlWYZDqGT7L2YnXYoSc+sROd9yFKwumH4Kr8uHunhcuA3FxhBbvtioK1wJ49YPfTkSaQntB1QBzx3m+VkDZ/j/pJWLsyY+0XaM/fVQAEFr/HbmrKYhYhTZYPMPAix2s41MnFPZKjvmo6V3xD/aPyKvhHAcWUKGdXeKPMW0rdz5R6c3ycxKStB242rg/Ta1XgZw3LFUtG4a/Gh+KHkWMAGYA7p29TdDI3O2sI3IK0btzFSSyYYhpNA5OgWdDDmp9he7SIGAM=",
+       "page_age": "2974 days ago",
+       "title": "OCTOBER 11, 2018 Water Pollution from Slaughterhouses",
+       "type": "web_search_result",
+       "url": "https://environmentalintegrity.org/wp-content/uploads/2018/10/Slaughterhouse_Report_Final.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Pilgrim%27s Pride",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Pilgrim%27s_Pride"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Pilgrim Pipeline",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Pilgrim_Pipeline"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "358 days ago",
+       "title": "SDWA Data Download Summary and Data Element Dictionary",
+       "type": "web_search_result",
+       "url": "https://echo.epa.gov/tools/data-downloads/sdwa-download-summary"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01VgCceidzBMah8QwQFUDt8y",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01JvfSKVvWyJn4HpiUfGpiCR",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDM9HcydsndtTLNwU9xoM8i3iUlNnMQiUWA0eIjCgLqE+X0oq2BjMQIM+1APFR6YyRsOQeJLAGyXQsPOxNflLPQUxiETJst/d/VahmnMqEltH4QxaPGIEvJdmLrgFnTcpohgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "a281c899e5732f1b0dcbd3ec2b79a6a5e759a38a0e61529e8f2648045abb6a36"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01JvfSKVvWyJn4HpiUfGpiCR",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01KnH3Kh87GFE1dgzDLFpPZZ",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"DEQ 2022 Municipal System Sampling PFOA, PFOS, GenX\", \"url\": \"https://deq.nc.gov/key-issues/2022-pfas-data-pfoa-pfospdf/download?attachment=\", \"content\": \"Pilgrim's Pride Water System Lee NC0353130 0353130-S01-20221116-RW-PFAS NC0353130-S01 INTAKE 11/16/2022 ",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "3c04f532e0e6e9274a04aa59c4f9cb353c98f83c39e62f0475acc8c404541219"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01KnH3Kh87GFE1dgzDLFpPZZ",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSowkKEAgUGAI4AUIIdGhpbmtpbmcSDIYTNPBl7+Xqzs6DDhoM4eSpqzkfsDtE13JEIjBtkwwZBbkiqADWkjrfup+XqLFI/vQsXXkC4zIn9lqwPpYHr18mVUM9oFY+fBj7ljAqwAhCAbS7ub8G8JCTS07gL1/dKQn6H+BJnBmIGBQKZn0Cd3zZdqYSs0N70QX7fG8FAd9+DfpTqxuPWEtz43dwM6JeynFcT/9XLrsgjYFnIcDDjCqCEtddK2b+aaVseLCPFZZmn+NIdGyFXob0QDeHZBdU23Nu1JHNWUF5GsVUehbu2iXJgeQju7+SUAwOUvTwPvUxyk2nfKnE4QOUZcE2q7XTc/TU9zLHxrUT0a0StA9Ba8NnIXeRzfxvdHxfP7+K0IQOwXGAnqyt5qqqWE0QQXTnjUUHuwysF+1JE7cuz6mkP1ykqFZmLVbTW+ojfV0XAdhQ3Bo87N+MwY3vgfGEOiPwxaHyZGmnX1mPqnGuUZf4KbwPCglT2E+kLVwSfbY7cINdvK4f1k7LALMdZKw7Cjj8xclzrc45ipJ3huImVTYQzRS+J2bj26o85hA2yetViJoPjLki9uxhgcC62WFg0P+gCcH4w0paHqsjkgWgx6v4dJHzHAHF3J+3ABRLZPTlokkPspnDmh4nB9xL4HrCZh4fONbvvG+hFheZdefuzsIAk7HB4nqJLdAu0fo6mFqYNKodLAzK0W1uR1Uo8hOWGqwjF4gweIaUqbwPQyF3VQXS+T71lkRmI8/MerrPOOtqZuobVSJ3bcVXZqVEpLtE1kKE0qLUBubdsG1ybsy+5/GQgRZGod/VRaRU05d9IqH2TsCTd9dHrkCuvIkb6akP29w+TcyztaQakmXkatLSVq/CRODUY4nt640HE8Gv2Ks5HHIU7MsLZgZtyHGMN4oEM4e8+9ps44VhTx3Qn8IPtExNy052+ov7EGb3MUCu3z7XiH5EB0scbfiryawv9setB1kMjfqgrzCG6e00PmSgJ4KqesTjPrnErMSIAImZm+yj5Y3wyjQtmKneIfWbb4rKoHT/MUOA/lwNKVQs8WHur+AW///aFeBia/uJoVcns3z2biTzfHs+Nx7KfJzS8eZeCEOmocp6PrgryRzPq0IxHNrwt/V9KsLkw9gOHrRyKMiGAPtNrVayrMyiWF8wBOMEJpStPzHqIayXxUyLGkuhC9jlvrM8mE+F2N7bh3m7Fe9/RU+wBLBInOWS58uvXlmOcv+1Luntu2doRaufeMzVr6iPwNtRoDzfMHFd8fmhUCtl4vkG/LD6NZ/8acyw37Hazlw11jmrZHA+Nm//+oLRUPIOlPOn98t0aV2oPRkNN1DoiS/jC+8QEzTuqXZSuy+GzcCr6oJzT00CZT+CtSwvuObnQcf+k3kMFmim+gQSqXpXbTIRDEMz6e86kSZvmXN6lR1JmWh04oWsKOfyzyGAXxAdscyXUMqDXzj5uazgOttoYBBrqy917LP2qLzrW1TAr5aqwlYl66c13gTKsAK1Gn3tLRKVsW5+9i0bT/YmTGGFm+b2vL29z+jOSABjGsxpm0O4UKUjOUbRe+JnG4/KxoSsJhgB",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01CERBeotkHayNe85asyocef",
+     "input": {
+      "code": "for q in [\"Pilgrim's Pride Sanford NC water intake Deep River\",\"Asheboro WWTP NC0026123 receiving stream\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:5]:\n    c=x['content']\n    import re\n    i=[m.start() for m in re.finditer(\"ntake|eceiving\",c)][:2]\n    print(x['url'],[c[max(0,j-150):j+200] for j in i])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_017U78rzkbzdrRLKVDAoELKR",
+     "input": {
+      "query": "Pilgrim's Pride Sanford NC water intake Deep River"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01CERBeotkHayNe85asyocef",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EuYHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDA5jkwIhaucg8Hl8jBoMD+q+agBlMRXOvAk7IjC2YwBjrCiyy6xOhSjuHrfgIXy9hRh2QcN6at7sIPODvZAILlJWP0+3pBj3otbZu8Yq6QbBU00UX0MdmJMizjY+gL7J0ZRK2hlAIGFFUV76XUMPkCdAdre8w+wK9uokn16FjqRnJyx3RYULWZwoPyTUwqR6IKe1n4nGAP7OI1WotWHhDXqKULFY2mphqKZ5i7SVlijg2z5m6WVL54uIMSYLFsh+ZGx9n6/15+XACe57PrAWNizQtOixFcik7cMBoy1Y5jI59iXuP/MB8NujDJc/Pzbz6XwNvWhuDj3OPUTGGxCvYhd7JHcNSyZ6JcKuxeN4ycyg2H+jQV3G4XYUQHkFici9J9blzySejzX91fmC7DZIEmGoL0JZyb5DKhXsfdabgFiyMC0vg9dOlIm5As2m6BeG3VM1cX+tauQeZm5T7ZaDCB/Da+Kh/mm2B1fQTwz9uccNPnFJmpmE+HwDgm7Ktk18X3gs2hTo7Cu+vJOFWVY3xO7IChC6Jsi0YzJ2PQ8TNIw4cO6yNodiKHXv0CJ75TviPer2E3O8qZB30m+8K7YW87ni4tWnn0nmxVF0wMMno9xxxIGpGFPfI0mu+IBkGAt2GUYMSZ3XgqiXcgHcQtRWVnxiy2/e9fOkIrVhwVlgwQBzT92m/wvVX+hkXF+osmZVhHoNTJJ7fTkRU2cMljo5lIs2dYnBSr5YNU8WE+/rAn0oe8kzr6QF2phYBeZPoJKhFnL2L2ERgFrzg+Ko3FlAB6qNVhbz+URptmFKZTMocYXO0PF9pbse461Ki1YPD9p0dAaNrOPxIzFbvToOIf0GKqckYgQW/+srhjk5aOTJneMnUAKBNbb/bOm7F1TaLGmcy+0sTu6qAQw4lm9M4fvk6lOCeuO1WMvsQ40aPB2A3qvW/UbmlYo9BcthpQlVTii7o7qL2zXVaCcuzPoi5iu/DXK26ylvq3OvjT6R/oIiAHt41KoTYeXdK8wdhRGqqGsF7RhAc7fnvZUMmiRu05XD6PifDQNqWhoa97c/FDtwx2YuyqVV+M30LdkmzV3IRE4bZoupPYtZByXUofQDenO8XE55IU5p03fjY/QpE3yLlZVh+jbj5O0sgFJqhZvonzIQryAxyOvSVP6H7iv9mmNt9v7Ffqw3dCoDkGZZFMOpbC8j22B3X+EnwxYRCLb1rNYBvOqygpRdPbFuS7/c8uDW2KDoCvO4dgHgpxkH+JIZSXagMPBmS2//SQoYAw==",
+       "page_age": "292 days ago",
+       "title": "Comment Period Opens: Pilgrim\u2019s Pride Corporation NPDES Wastewater Permit No. NC0072575-Sanford Processing Plant",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/comment-period-opens-pilgrims-pride-corporation-npdes-wastewater-permit-no-nc0072575-sanford"
+      },
+      {
+       "encrypted_content": "Ev0GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHsNZkXdVAnCh686YhoM9Tis8gdKVgNqRpQbIjBUDQrF+DeElG1Sd8OtiyI93DmERoREnKcdsX1qGtZSyinJRuUSyNSQWe2e1XYIwOQqgAaU74zpRTGVcb69jTyalOF6iEE1JWEFtiZOghzZVlRKQeKP3W/uBCtvJNjVo4GSHzIo2hBb8FlFHdRx1Qc6PeHhiXFhdpP6DziSVFyQx7VasGBUI05Re71VlT6UoxMqyi7ayU6AuwraY7igvWo157/Dfl/nqpKp5X1pHINm0HXthvkKkXYFQifGt6GBRX8XZ1K5Uc7MU8oB+g70nZ4x2dZFSGl2piXTwmmk32pl6EodWpno2T02w5ICIeZG0aHhIUIY3sw4zJDM0F/WacE0Lzzrk5LRnu6JB66XYalIfrrtxzKI4N3ST5UHkNuO4Q38oTuxm6l6ok5r0I4N3d2n++RIItonAxzRz/qO8DbKiJ9PODgwCgcI9KeS5CHil/68OJae1q/ApYyD7HiL9BeqJRbl9ljWr78v0Gji/S/dIWIauIUIIYgClkM1rZf8/TXMMn1QVcPVk8dA+2p1AaBwVznIUWlUO49bSEqc5EttrsXxRahsjQFPFjLpKwBIpKwG+3FUhoIRWckwrikKY6547JW6RitQMTHlzVqnl12dHSxGJwn3PYv60hHJl8je0rTYv8HvUuJ4Eg/6J7Sz6ocrBOvs3OHpVA4k0HEPwuZhXrpbow1PMh7RSomB8jfsqXqWLJrhHW4K9ODNVGAED9RQeZj1fsbZetP4VP0BUDnc7lilhJlUtV0mLeSrDdeVDtoLh+t2pWyhaxU58NYL9H0PtH6o5rBEeHrgpdMicx0gFoTp8PorEl9CmIY1avnkAAmOnpimUWcSrkDTB0iylBs4TehyCodi1XXnSFRLiYpjXb7XjATfsN9JDWyuyAuniQgyNhxzfxXTz78JkSZ2Ufz4lUQU5Ydm5l47J/OoOhkNAl8zet9CqvGQgyGvQLnvp4aYFGeVyxhgdN1lh5HHUw6n3gstMPH9rJwafgQtb5+xoTOYo79epLu+o8O9wkAZevEgqzzfuSwtHBCRPJZdLQR4tfouB99jiiGb7WBkXcAJLlvvMa5Ff3slXQq9FiDrcIFSTvAYAw==",
+       "page_age": "2134 days ago",
+       "title": "Notice of Intent to Issue a NPDES Wastewater Permit NC0072575 Sanford Processing Plant",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/notice-intent-issue-npdes-wastewater-permit-nc0072575-sanford-processing-plant"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2562 days ago",
+       "title": "Efficiency, sustainability key for Pilgrim\u2019s Sanford",
+       "type": "web_search_result",
+       "url": "https://www.wattagnet.com/broilers-turkeys/processing-slaughter/article/15529583/efficiency-sustainability-key-for-pilgrims-sanford-wattagnet"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "9332 days ago",
+       "title": "Nc",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/planning/npu/jordan-lake/olderrounds/jlar3-sanford/download"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2185 days ago",
+       "title": "What happens when there's no clean water left to drink? \u2022 NC Newsline",
+       "type": "web_search_result",
+       "url": "https://ncnewsline.com/2020/12/07/what-happens-when-theres-no-clean-water-left-to-drink/"
+      },
+      {
+       "encrypted_content": "EoAKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCIYUc4/yJWVEh/60BoMliTZqyBguUSZ2PCeIjBMlfXWy+PlLGPV44hr75QxofAkULsOkUk/rw3sORbLlXdOdMlsYeZXe7Fq7T/JFGcqgwn86uK+iTZC8Jo/W48KTUgdfh7jfQOJOjBKJUPwXErFw85KnlfkZyxxvpF+ALffvvAZ7dYUEJ9EdDfXGyDJfeGNBt853EFo13qVr4Rt0DADobsLSIeGqXwSTDd/8UZGLCgdnLEU5HlVsa02HM8HCFQZ9/S0sfD2vOYsB1Ub5rSQiMm4AQdJPPllxOUhDJOqrahRSK1rMTmib43KHPg3mYRaX8s5ETF/otjEirNHGe1rT8ALxgwJ6gCkEcZ6QUO3AGNFtHY1UP66Q3J7GwhfvlkqvVaQL5ojHb8IOjhzNCK0iGbklAsosei05v1Rp1MbGgO4NaaAkNXGWbj4P93/PgjKzuvZChkXa9QpEdbYQwDtVkQxZP6x4gIyBFDQBjpntYkavpl0YEipzWi9nhEgNrlyv0CfjvrNbRmpf8e26ycG74DtmRW1xFx2XqgAzwv/VWIetrdm2TV6XxXbMrxmDFOzBPteVXP3EiyMgQnlmCjEV10yxZNeup5RBI3HW/L7HAOuiCTcoqGmdshs7zhbbo6CeZzqxhOaT5+b44FT0nluLpL+8zF/rDf692lsJbVwQ0TdVxS6ugBKiWwWXsmea0zQyKmfR5BOpxHmf8kHPBoLn6wX5DocnixKlzv0q7pme380dUWipfPtUHB0Hkf+9L/mZJgAziwDhvKuYo+GzIqCI7JVROPRLUuBCxvqrm5Zp46HakZ1mO1fcDJ22LMCuse42hhdTNTBbH2+NzVIkOPJlOrKn3A9kqeIXg2Bd14imBQiwuJRCagkY9bs4jmwVz+BGQfV4mCDdX47itNiQgqcdDk5LonPgzaazF6TiyseRS6TTvVd+DL6uQjgEkjR44cKk7IZq7Uk8Y0s2sTDYxKPj+crC6QtnuzaUKYq+vp6hdxAw5cG0MapMpbmhS9ZdR4GO0OyvcmEzDl+iD4ZCw2KWKQDaluGDGOljEMRa5sna/ZJs2mUiW5y11Hd6AiFI8XbNzjHBfzarlGv6YD/CNJOrwhpGW8jjfxGuyfY27Dadj60kOhtBVwQ/WaZZ360HqMk8oxLkoWNP0SqWQRJfMkvi2oH1ZARBCodbCbipvaN0wjXChP5D5UOQsKWybNaVBC0EgubOKe7yYp/Wpu/rsp2gmpf6v806dZFziOt2hOinj7/Jj2Q4/Ab9TUwbNm7C9VtMqFDhSpK47jSu46HOa+FG9RuTZhEDdBm2c0YnVtwJNzOm+r/XI4c0N1BZrm5tnSuqoqgbBRdDS7jV8TcSLJLauspKby9mMLl/ddJsDl0STh4clT4wUcuFHGAvIRI2lOFNlPltXrK/ZRdpvisuQUiXy/6IWlYDuQf65MUvcbagT0oyLwkZEM2QB+J4+dG2MaggcMv1BuL4+zrrv726E0ZW/p2FfE3hG7cLQXasvVdtKxhnCskZ8f56gjNy2TuG6bG0W3cTi0EDKagIMLgNgn2WthC3PPRMCiKvfvl/UIy1SlJb4zNWUzlwVMg1FHugQdaiTZIZq8mW603POeZAfGXeH5YMsEgS1mhNnwec7zDYTKyytwYAw==",
+       "page_age": "1366 days ago",
+       "title": "Draft Sanford, N.C. permit allows pollution of drinking water source for 50,000 people with toxic PFAS and 1,4 dioxane, SELC warns - Southern Environmental Law Center",
+       "type": "web_search_result",
+       "url": "https://www.selc.org/press-release/draft-sanford-n-c-permit-allows-pollution-of-drinking-water-source-for-50000-peoplewith-toxic-pfas-and-14-dioxane-the-southern-environmental-law-center-warns/"
+      },
+      {
+       "encrypted_content": "EvAFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMqprBnvXnMw5o7ZMRoMBkJZ54Ssm0s/saSEIjDAsN91lMhedWNfKKt9xSeWA6F961X/EuR7kSurrH74cSkhNfGfATVbWuGr/q84eHEq8wRRDGf7/lRU6N3oAzaJ+9W1yhWO/U8mgL444e3WyIqY0Ue+aWYlCkYFbbwjkgFc83SO7HcQW4B3Fxv2webI77T+Dn+k0ndLqxTfS79YvQ+Azi+VrkpP5FiRyItoPBtlVVC0zpN2d8b8eMrjfMkwYZdcVlLCNqIf/3QHi624XHL21hPb1wPiMKB+FVe/jlkx1x+YDqOrNsfo2n1RPOdopvYzzBFcVeHjCz3Aeh6KmZGB1JPwO6F/dC1XlSUCcKGp4wDeUpITmJo5aaXGauBXTfQMFWmGjNoOE4Yulw0Gmyqnm1IVnNrZGPeK31g51BJFQSKOJued+VCusIH1nS/eO6WFeUdJrGLV+TJUz2nxmJHk+lnLPbQaei89YlsSjTykQgQ8KuMrAOzwlKc0dCo8CuSXn2CrBoP4Y8htTtmc7AOhSfWgECKnvZHDWfjAJSxW67t2yKSCnWNSQOy2PUyMCSXeAfXKHpBsZS359VNhYRbAwiaNXPFJkzeZm5AeNHjiOC0NYouddXtEBG/6K3v7aplBtAUMTYNSto/GhGsMr7u3ovubfpqzR9c4S4j9hdcjvrJKH66bEKYHWF22hOiEEkFS+xpdjzIwAfIp5HHzp33+8CRqZXxXr8d80sWyTVzM3+omXBZpLhhWLjFdWkKfBO/0qtXj+nHn+xEbZH9hEUAT/g2G5xzoMMDX9Ifj/8ePGurNH8non7c7vw4IbGp2uYLwuTCrHvGOuXehHXSIfR1KCZDF1pk+salbMYDQrcW1fDz0JBy1xsPVq1P0eOmZ3b7F8/EyVJd4+f3BHR8V7ARBHtBo4XvjNst+AWBFnGevnph70LAYAw==",
+       "title": "PWS ID#: NC0353010 City of Sanford Water Treatment Plant Proudly Presented By:",
+       "type": "web_search_result",
+       "url": "https://sanfordnc.net/Archive/ViewFile/Item/410"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Water Softener & Filtration in Sanford NC",
+       "type": "web_search_result",
+       "url": "https://www.orcabluewater.com/sanford-nc-water-softener-filtration-solutions"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Little Buffalo Creek (Deep River tributary)",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Little_Buffalo_Creek_(Deep_River_tributary)"
+      }
+     ],
+     "tool_use_id": "srvtoolu_017U78rzkbzdrRLKVDAoELKR",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01CERBeotkHayNe85asyocef",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJZ1KkJgSe5uAJ0daxoMpQX81blkZMu55rkTIjDtATfyuWCWJns83TJAa2K7QekyjiP6eBDohYE0NLfE1NLDUALlEKWPL6L4Dme0H0oqEukjgqnFI3BQQ3LtjUqjHFMAFRgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "63942458f78cfee324ddc505d849bcf1b3c832ef7e3f4f73b55606caf7165965"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01CERBeotkHayNe85asyocef",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Results seem to be a string; print it.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01AA1kFgjgiNc6zWbC1LHShC",
+     "input": {
+      "code": "import json\nfor q in [\"Pilgrim's Pride Sanford NC water intake Deep River\",\"Asheboro WWTP NC0026123 receiving stream\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:5]:\n    c=x['content']\n    i=[m.start() for m in re.finditer(\"ntake|eceiving\",c)][:2]\n    print(x['url'],[c[max(0,j-150):j+200] for j in i])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01TubLSCVnyac4fi3JxPR2QQ",
+     "input": {
+      "query": "Pilgrim's Pride Sanford NC water intake Deep River"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01AA1kFgjgiNc6zWbC1LHShC",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EuYHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDA6uCc7VLmu4yX3rZBoM3AOOFfP4WUbhj8l7IjDxePLbtd2mxUYnRuo0sbhW7YWXqoQCpGl9KTCsPYbcwCY+xBhztj9v/K/bhhJDxLMq6QYySd/wEs+9TqgFTapXOH6pZwWa1aDgguohdA50hYw/mC2ghg4pNe5uNws0B2YR5sePosZEwPxZ9jMwOGL3K/X5uv5GJOwazs7UWYT6/MqcBCl8MfxOOX5YHJAQV3n/2Ent4nt0WS1i2tMK1LOSU8kyCPCoxWFyzLIQLfSOjqE0P+flU7JPO7fOOWwbo/Bm0ZgmB9G6pTF61lz1hI/aURj5CcnZ83zsjC3kY7qpwUZL/qmXGRXA6Al4T8R3bJkcU75e+thq9ZA9m/6Z7LGAThRAQFyRedNuGaeixaHDAGjlLml08lV5edZ6wr/lABktzV58HMO2FTAEJ1Q3iKOrP/NdF0WGnplAu9NFNShJa+hc+KVepHtIOGwd92dzmF3u6Xj+BgF0AxjLM+URqbFnGn8qpJleA6RQwYTVVNHsNj9e0Kwjsd3aa3nTnFASGKKetx/lEnfthC/FJFCDcFF0EwxqMKHSF0TmnMDHh1DLgn0BrAtNFnNhTdxGQAzgSPUbnFVFtcAkRC5mheh6KMg6j5Kr71Y6W+f2p5xW3U78b4oWbE5Vkk23OekcbsKflBLn4FvUjaIZ46kL5Ybi7etnbhBAcXW66uNvE96WG5VGYzB+LrgyE/S+lf42XK6TUIwRkp39j7VKgFKq3bhn2+UvsGfEYHldHB0aLXZ0oNwOYwFP2uD6Cpzn/X2Po2keGrAB+XeJnOI75msNvY4CQB3vRySrdN1YMtHlLCfAL0W2CMlv6JmrT5FTnAmdTCq0kA6vKH/HBI1iPp2LFmzZfXk8N+oc65nPJ9Sa+23ULL+NNmyvsGaO0S1N6wBrxBfJ4DTnINptTKjfvM3zUoYroMeEpvRbZcg5Hj6GOefjgQ1/nq0lnvzXWLmcE3anpUUAE4Rja0U0RJtzZIqEWgxMIPV9LAbFopjLumV0Jk9NQh/J3rOtiCsMhxWVmjD9mke23JBB+SNthNgitgxvM6bQZ1GXc4LM+/L8fMZhLPgfH3V/5AstbSObSITAtvOyQOFNZZaPtrVrLwuogszvWh4bGz4auCd7Suh2xrVpmpjXYmy67Uj2nPKqAPOg6V8Mp2asZZuFpPtiTVNygOCmNTNhlxmUYUrc89kRomHlMTNbpEgjqZFpuJwx2oPpgmDfDeqYs8yzPc/CZSo2RXPTDDYYAw==",
+       "page_age": "292 days ago",
+       "title": "Comment Period Opens: Pilgrim\u2019s Pride Corporation NPDES Wastewater Permit No. NC0072575-Sanford Processing Plant",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/comment-period-opens-pilgrims-pride-corporation-npdes-wastewater-permit-no-nc0072575-sanford"
+      },
+      {
+       "encrypted_content": "Ev0GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJQa0fx0Q2r+a5uIFBoMfHivvTfuL6yJf2MRIjA0vIOCoU27d35LtHFLXWiTKPdCKFWfozWjTs4+5KSUMseX3d1W2CMJvxgsbYYjRZ4qgAYmdXAMuVkCOB/EvOpSgG0dvc4MpdtT/WdMEg6KGQ25zhuSL3AakaWFQWwHHeJ0KzD3qfh2xVHHIlRAhWw/N2AE7Qc2MZ8zwfAdsYx0wdRs/d/VP8qIsVkrTvXW/4enTXAUbGwaMQohKKYnb7Z7oFRwc6ocamIw7eLE+3bRa5fM5lRt/ebXpsygMQcN/HfBNORX7xS2iky3GvGbdbfFV34JRqiR024LNP3TC7/wp3aE9XkcuPKfmkGHPyjVrwr060Brbja3/kIB8pyzIXyk531M7SEoYyYVwszQ+VguRnv+wO9PlzReAQ9OTZDBpdZYATs0G5l6SXHMqG7PZgmVnNFlKDe+ekGwGEh+OOr4xj//Pqu0B25FaYC1HmzZgWOb4jNkTCa4fitrhmEgYmatvDuylxiSRjwFshkxUUXcomALHfHBqlfQEBegG59FqOjaLzfX1UehNasLfDU/g1eIU41uu3cMA/x1yvLBI2rw37bgNDfEjlvKZOIo+Qz/LFreu+IPBSdg4Yn678ZJj5SAzx7F+UlepqfN26ByoNQ3eI7BvTZScu/meXqLDyK2oTbUv0ZGl6OD6bYHuqlKuvJaoZTLcp5UA+6FlxqpezZXbsqIuZR2lOc1mP9wgzRdMLaatOkpxD7mAE8PPXM2uEXOb0q8blupaOI3S/MBRRZ4l+SUv7pdSTAVKD+FiP3gvPEoCeI/2ePjUhicts+iCvRx1r1vreTFnB6Gw0/KrykNOjNQkxGLKi28HPTvr0lkR3bZX5d42yOXwb6Ar42iTVt2L93nT9dH5yDtzagAU0GivM7T/vM22cnDWFoh8+jodoTrg/ZlOu9hP1GPzdDncAOtEB3KUNEXkbs7+0dmilIi11UkVf6f8sKfCQMtBeMLF5ayF62jgd7tbobjoTPCy3s4XRzcEXj+7ZEWhjAD8ccqR+OhuQa1dgwMuICPT0HYdFQGM+ZLTydDKC/2uOR5G/F0sBWKyJs3Af08TV1CubWjYCZ8VcrxnBTy2dyErZYee0NfJ9kYAw==",
+       "page_age": "2134 days ago",
+       "title": "Notice of Intent to Issue a NPDES Wastewater Permit NC0072575 Sanford Processing Plant",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/notice-intent-issue-npdes-wastewater-permit-nc0072575-sanford-processing-plant"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2562 days ago",
+       "title": "Efficiency, sustainability key for Pilgrim\u2019s Sanford",
+       "type": "web_search_result",
+       "url": "https://www.wattagnet.com/broilers-turkeys/processing-slaughter/article/15529583/efficiency-sustainability-key-for-pilgrims-sanford-wattagnet"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "9332 days ago",
+       "title": "Nc",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/planning/npu/jordan-lake/olderrounds/jlar3-sanford/download"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2185 days ago",
+       "title": "What happens when there's no clean water left to drink? \u2022 NC Newsline",
+       "type": "web_search_result",
+       "url": "https://ncnewsline.com/2020/12/07/what-happens-when-theres-no-clean-water-left-to-drink/"
+      },
+      {
+       "encrypted_content": "EoAKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLGLX8dv/5YGX+XPABoMguWyN9N021T5S8uvIjCt3MdB026PWlAFEYzd/3Nb+JB0tlv2ZeLzZERPnF5suNHh0E21plAde+t8BU30gJ0qgwkQPLxjgpLruNeIZI61wvs0rpNC3Z2q/i+tys9/AICPi3FWdebtoG2mUzHIJ4NqbT570dWKDVN3M+hlkoNJg75C54xprBEwWJHptjFpJfkBIZMxEM8BrPg4D9TzJw5lZa/vipgcBACS6sMnec3t+lKD+wwOWpmmIy8CgZZ1AOwnye0qDEJr2KKk+Y2ZGtirpK/1W2pOd6yUtTudwvskmgySPe9vhRpsKx1YrM27Y1ibseaAVWxpHo8g7HEBv5TCoDc02mQ5rzNmWON0L+gcp/AsYxhwqwdShFk9fX+duO5Z6cK9aVbxHoFei+yb+h8QPn64K0Qe7Fh/SLNO2kEKfOXz9sVvROIVd3tu5744ckzWh5Fsy4Q0c6sT0P912qSmolZQnOmhUR1Xz2uYXKf05tkVZC0QNyn7vGVd2+q6MeMJ34czis0aawG9lwTOxbm2Vc4guMrUZpjrQ5zCX1QFiPIwETbiBGvolR1OlHIcyizCPltUyF29UHZ6JWIgDbWz8BNX5WYwTKDMB2pIGIqcbBINd6+xbubnR08rfxhOx+D02GfaXeJT4exjbJo2UEmbKzhWz/UF+Ojb83CV6kvyU7XsGu9lxGkUVo6LxMbR8/a6AZ7Ps51VdZcL3o3A9oQ/zQnpW6FvDbTM41ChL1MVe2rosH5IYfsGW9fYbXqbRgPGatr8Q4iGrx8t+xyGBccq0uo6FJTnn+k+GvYzHB+LISQj2eXfrvWN7BDsOqxwTEY/lo9I9fHfJmEcKlAW83BH37DG+TmASeeB0I9K+akSo1e1m23TlAggSJ/nSwKO5CsdKgHzM7q9mFxkn/Pm6u22g46vCUB2SaInbnsjMppTiOqQ0G5Y6eou3pNtaPOmumwTpKo2RFb5xayl03iioOxiDiOa15+wk7YNctbZp9dwMryMun+KkOl3GnPF5mI6+I9wMPik0lOIv62F0LzxE2i4jAHuyRBd3mhlMR4NkCkVxjrkG/JH7JxOG3QQCl/oH4B1jugFih7rPl6zmbwt61zmNXHjmAoVfP5f9bLsceSxFjInYePPFMG+S6XzdjetTqOy0X1YUj5uqUihYRseyZs8vijj4g346bjWZ6BZK7Q9XMZ+fcrhQUKgwF0tGmkfxdgoj1+Uplw0M5AP2Jw2rj4WaOaUhZVwUPehYFWGyTDA4jBdeTEMYFJp6z+LWEOH9zaAGOYU4eR5g86Ftib4Yla52oY44YKRw5PvviJvhpDB9lkOqXNUGA6XQtOv0GDHpkBbZmQ2ZGAZDx9AaNr4tLNW/cvLHnYXu2JTXwTuNxVCcgAbgtufvTr0btllI/DOaS4Qcaf8OSrNcSCexYsbRpR9ywVcM8uOE/ODWATwTx5QsoNUUcu3Rzho0gB/8nYWynUBtxSlgR2J2v22V8WqlQgNILJO+rw5UpgnKnCx2Pwiz4UE9JzHoyog6oT/G92OIxWWDkNKchMdOxmrPtAUeN3wqmFiIwzmCv0DVA/buJ/5b5S3yS/z1QLqXLnqTn4vSJSNqY0itAh69r10h0AZYXlYBCGFV9sYAw==",
+       "page_age": "1366 days ago",
+       "title": "Draft Sanford, N.C. permit allows pollution of drinking water source for 50,000 people with toxic PFAS and 1,4 dioxane, SELC warns - Southern Environmental Law Center",
+       "type": "web_search_result",
+       "url": "https://www.selc.org/press-release/draft-sanford-n-c-permit-allows-pollution-of-drinking-water-source-for-50000-peoplewith-toxic-pfas-and-14-dioxane-the-southern-environmental-law-center-warns/"
+      },
+      {
+       "encrypted_content": "EvAFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDODKfhuIf2+ub+L5tBoMey+6WYGD2HZXw9NOIjAuuqvUd11QVAk0fJVuI+VBvIPeN31mwkvowK/TLNeB1rzWaYHIkhJ562j20uLufAMq8wSn5ED/jVuix2vsHzITj69fkErq5nxO4fkOSoYWg2j4rZ+VHYhmHNCeV86TVxFTJv/QhczpUGlLaLmFVZ6u1hy5+ZAqiBJ2xax+YUwsdKng4aAa295ks0QROmck4uM/kYLbhc9A+xJLMlNKcEjUJPiZt9KaNwacLDBwkQ22t8yu8N+1VmK2HXulPdy56InoDolhWh8Rw4RHxv0foiFiwvHeJK+jmFb4wyV9+YK+y4soQndjj9AJNmEZn0YkQf+3sumTMyBRR8UajNG2PnkvEJCFpUa9aBeN6G6GNeMOSGOPlwBX5f1o5vxsLRYMD6nyhV8UkC5iaqdveSyakt0zH+8mARANAa54D//koH/p+DsB4VE6Ede4umbwHFbVcCUccqJ2KCENlWsOlzDQXN60BEsDREfRfj7pPdS0NDo18vcvR2sDH5rjL3pBBJvS1lpE22CBc5in7MElrN/d7aYxHNoZFv3+E8X73RY1saYCuPElM2CCf9e+6IEmsQmXEUluKhrcIY2YrWPwre7E/Qe6lKBpeRNEHWF66mspzJQFWuoqyYSvrxxPCdG/ccrMlrUTNa5180FIoagvha6JCYXyNd9+4uj7zTz7jkz66sh7WXKpyquvw5T0iF2zgzj60fiXUm24DLvDzX6pcc+AdM0qXAILapygaPrYkSWeDPkjt1nV87TO1Web0Qz8WzMn4jLipQX7JR//7Avn1mAwd8fiuSHpeZ3EuB2gBqPlSA99JVOQwfxJKp+lnu8gQw/fNd4ugnDsfRvScBfFDotVDINKK0BQm9DNOET9Z1+kstgcPLRU8J9qh62UHvOQAF6uq5gsKY9RnxMYAw==",
+       "title": "PWS ID#: NC0353010 City of Sanford Water Treatment Plant Proudly Presented By:",
+       "type": "web_search_result",
+       "url": "https://sanfordnc.net/Archive/ViewFile/Item/410"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Water Softener & Filtration in Sanford NC",
+       "type": "web_search_result",
+       "url": "https://www.orcabluewater.com/sanford-nc-water-softener-filtration-solutions"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Little Buffalo Creek (Deep River tributary)",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Little_Buffalo_Creek_(Deep_River_tributary)"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01TubLSCVnyac4fi3JxPR2QQ",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01AA1kFgjgiNc6zWbC1LHShC",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHmMn0fic7rUUBoI9RoM9jGtXf98MgXRcD5gIjBVuSkASx+yLYj66qQFwXYd87Zo7LQJ1MlIH8lThx3CCuK8pqxKkyXQOY0hwqDrSosqEtbGlu9QPbMchC3Jct2jf5s+JxgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 680,
+       "sha256": "bf7d8973504d452a706f6e1d7933fcf638b76daabf5980e77d5b38018af0a794"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01AA1kFgjgiNc6zWbC1LHShC",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01NehfsDc92axzz338XtHgph",
+     "input": {
+      "code": "import re\nfor q in [\"Pilgrim's Pride Sanford NC water intake Deep River\",\"Asheboro WWTP NC0026123 receiving stream\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:5]:\n    c=x['content']\n    i=[m.start() for m in re.finditer(\"ntake|eceiving\",c)][:2]\n    print(x['url'],[c[max(0,j-150):j+200] for j in i])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01LL259QEkccWWjHtXMvLAxb",
+     "input": {
+      "query": "Pilgrim's Pride Sanford NC water intake Deep River"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01NehfsDc92axzz338XtHgph",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EuYHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFp/lYaGKqEhIktebBoMt7MG+H4C+JQfMysPIjCGKYJtS8mIUYekgYGLkZ8QAELB79P2q+XuVvvwQWoBY6hOfuNN3SsYxrX24HRCx2gq6QayRnKIFaqoFv/FYy1Fr+SvlqQHVPZkwQ3wRtl7MM1ur7J6MFZdGtITAFCWoUvVJPRUwzwtFjpTDG12u7lWOLTm5GA3rorwpnOD5y3lCl/e1sQXlVRbG5NF6ZIa17eUjGpah4QNJ3DIRUw4gBG5qNqd/R0mmwlyAiHM85YTKq3lzRDGuqMfESz4vuglIeaM5yomcTz9buLF2RKMd3BSJY50YAIBCETjIENJX+hqNPluAc43yg6s/Y8AORReYjSGyQ+dXZhsZ4BiNVT8jKg3hMVF4yLmzxZjMXaxy+YO4gySs+rFHhduMoUXnR+6MyLeI5c+aWA9qdUWemtZDovaG9rYHiqyIZm8qfLHTSlhn8DsLlVpWKjjkMC4jEBcKU/qJRGNt5BfvFcn22unOd9HWO9zLyMA2VqMiZLvkgUYGQBvqkZtOvfiiq5F/93rlwDPi9J9lzC81cjBXFZFITbnxmbh2+RxQNJekJHTCtYToU1glXimfUFQZj72oZ5fPXS2ObsJOPQfhIttnWLFWMdq7i5jsjDvd2VUZXVLttFrUeer3YZt7fkqbjCwiIURROTnpiTjKyHXyJ6+L6uXmELnKTEZ/1h/7EQcZ9gJoPXiGIhfapbZl91ziFILdj04Y//V/20A6zBwIvXnu4J4gVAVgkn33UHZMhhLOxGjKQ+Wkt3F5wHfKH28N4aG5Dvqct8Clh1+q2Wr9F8I110TtwiKN+YcoKqEv19JSOSn+vWIRzVESRdf6o+8hIcE12wmedimZkbFIzuIMiHH61ZmTCaEuyjUGDr4xx6Vh98RLOa68MTDVSbunOIxoDtAOV9tz9OenJLsPtFUqQWhSA0Wxyv+v+uxHYHjHnMY2WRwXhNKO49y3mdHj2fyp7ArZzYnUVhlsY3pF9HLywXYzbBAYgPRx+UKWW5A3FntzQvf9JKluuDMbLk+UMuEVnj9JTjxA0MJZ+iPGhz3lI+O+x1hasmDhG6eHwdJXhWXVJASY5iHAg9beXb5yHbBGcteIbuWzfZ6oNHJSm4/HRD8YpocNbH4JdtKUqAYFnLUhBKB0mApdWR5/VsmeerHsBjeizqcfsjOd7i/hwyteqbIMweT7xebqIEllF3b668KfKz5fRfHw5ffL1J1KeDHkqPlaVzyIlkAVrmFP8XDAV09vxUYAw==",
+       "page_age": "292 days ago",
+       "title": "Comment Period Opens: Pilgrim\u2019s Pride Corporation NPDES Wastewater Permit No. NC0072575-Sanford Processing Plant",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/comment-period-opens-pilgrims-pride-corporation-npdes-wastewater-permit-no-nc0072575-sanford"
+      },
+      {
+       "encrypted_content": "Ev0GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCWZZmDTf4c1KqrooBoMcuizhTiOJwH001SHIjAs1mXEl01CqPd1GqO85M6dTAg7t3KAFGBwAQFvMUDohgrPoT0XMh8T1Mmwugywe2MqgAafzcKQc0nBpMQHwPNXcUDlgbFKdReA6D//vrd3d/+OD3uGgw0K5LmigqBGWgtNZ9N21R03D3iLnv8N0ZANjyvdMALV9Xv4OGHQChYN16Eh+UP1Xpld4NjQojSRs1IySWrslV0qqVI5E6XWudboSfIXcM6J0sED8St8ZIolvYK30Sz+Q7gvjvuf5nYlNvSHWnWDhyAsgVm9WC5C7We85wBsc/8MT1z7g358qhf53Jddbj5BsR7ZXbkRXanSG8lrNTsVAGAKe1xiuPzFQkA9D2rwY0cf6xg/GY0k9LQHcsjQ5BO0fypSBRwcVsyxLqmmpI8oOm9aMimrEvl4xoRcRADLAGxC7VM2rNm+J+uJlup8t7dHdtajdwuFjlz7+WShhWrIcQXQN6U+6dowSJ/qp7CcxCpc+ZwquzkTWEQhQMY2B00QY1wIGJRELouP3H0db58QUBTEfQRTzM/UlGhstkCqZvZ10CH1IpZB4dFYiZB0mpAI1b+Q/uebJCR2lq3cVZb58AgiaxUKJcr8WvRXoeo+7rvrtDEzlfRJHQAR2mDiK2gMaLWJ6ypQkF/5ioCxBHRvuzvfCGLoFAvJkt1OscY5ZKjf7CMIxWMlHwLEZEDHWFHQqTVz6VY9Glbi4WgrQD+igFK2Xg3ky1CeQJmCLTcXeDNgNfIfoagYZvMwSxQWVMj8eTt8wruvA9oYodHqyuTkLLNGmwa2vbYyLZGNkf9MzL4TpYXlQ3ISdjGKmuIRHTARcswsBLosw5EpgbcFpn3neWSmamVKOhQdAkwqGiiXGRksg2caed6dESDVZlJfoTA1a17EchmIIkVwb+pJasHlG3OUPlgPBjaxl8aYETec2wINN2J/tfhQWaffXYc0bpzegehEU1ecJDNJKm87r87YhIyYjKkGhaQuWuC4Chg6QAvD2xhR56vS/N8hj/lvMf0Tbs3wVF9OPnhlNl1c0iqeehfu2JXbgeMfVeUNHbKNUgVS84CM6332CiWXaNWXb1ao+RxP4NDwDp9S0BhLKAoYAw==",
+       "page_age": "2134 days ago",
+       "title": "Notice of Intent to Issue a NPDES Wastewater Permit NC0072575 Sanford Processing Plant",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/notice-intent-issue-npdes-wastewater-permit-nc0072575-sanford-processing-plant"
+      },
+      {
+       "encrypted_content": "EvUMCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCLnhH0nTGhIYW4sHBoMfXS1eYYkYnp+eW0tIjB6KRkeQ0JdVIn6kmvJnfQ8UHU8POTQ56xW+Dvy1GyS581EmyDJ83C245K6Q/8y2Mkq+AuhIHe0AoHPZH3EqUvk3AsyIU3wp12pE8dhizFKjpoASWsnR6mNJxChWT/nD/adc63wrVHJv0cvHm0rMYiiIPbgQdSgRo7C9PWfWd0yE498Wgn4Rlyx3yn9L2Uy1LDcKUN+NC0O4+vVBy/tVIVldObulyQRMAQ26OkTkfmTf+T7CADSfYgin9w0m4o/qmGOvoa462ZInwXalAdB24xRKx0ETldlTEoLp5TrWdxvlY0tR6LHBh45bLePr3qY7kPI9CcIpilXZ5bcy9ExrM/mG7PlBOjZtx3EvQ7drQQULd/dFkBEcmDzTfozXOYcA1QCmZ+Np9Y9SuZ6ifverEjP9GIggJ4aTOutaLXRICAe6qK6y41MtMTRhAxIER//UD39SL/WXC09bGssDd07/LT5tc9WL/2Fzm9Y/P9b1b4T2hUTDi7YX6Dpb5F2l0RRtq5ZEaBJdMNR4MgKS0Kzk74tvDtiJFWKia4efMhvGgrmhoMwc1JF/AnXMn1PG6Vp7D7LSGCTU140B8izAMdJKKGESKpqouZJYV4W57diiMVFyKNvDvHixWwPmVqWOczNkLLoEdi5GHrj+oEfd7QRbTx5Y/66Z295t0vbwu+9xzK/C8VUQXgt34WmIa7XI9po8YUpj/hjrNPfykP7SZJygwFPVqoPXWj59SHlqGl11+0b+zyzX0pTGkv71fRcT7JTjtKjDe/6ILCI04fB9UfxHrxxkP3IKWkO5vrqG9bwHzequIVtB+6Gxx2jqme/08emFm8HpDBfNwBaaHs2HX+i37k3gKu+hxmqFHyNd78TLyU/C1o1CiQF83e1VqWhPiI+oKJSt5qO0hp4oqBBQ0ohdgKfY24j6VyeHQXw0fZwHuEUqa25Fcy4IBMwBzbFoYu93xXDK9I5kXrEaHRLXDWr//KZ3QLvV76NVNUwo829zhuz1f2i3t53hfq+UHe9Z/kIy/mB+sWx9izZStPVs9sk3JKiVC4uUnfW13MPvw3tAbMTtVfcgNl5y302I5pYyd3sfFk8zVESO6rZcbAPqkE3kSmLSPBHVmOaKyY4Hrf/+2QrZ9TCGLzsmBVzV6zjiaN9KweQYyoAQhHmsTzY6lzltDxs6Sn75zmaJYAsF4KT+qlFLC+EepdgQxpiObwvKCqlOcATZ7Hqk8y05XbzLbXESf98Vrlh/RDsj1lXdfstZ7+nfeGeds2YXD/XSJy9UL2k5Ul6be/hV/8ufJxQFMPjNaPkydpNPlOQPfn+5ko4GiYkzl26gb06v6VWtVN4b6z1P3Zr2z3tfBZhFpq47WAT9nMHLNVBbjwBjvM2qeJBlai4R1XTwkuieE8AZpQlQPmpEB7A2PKQgd7tBsyMQFVIpiSiJX55YjRS4FTjQAD0QfW5XoPBVh35uuckQgy3lirlmqRkTd3p4yHZi+VDdyb2WZCWSc0DlpfEGUeT0cnaDuMtSANN8G0QB4su8BaVr1qd8BNiIj/noySBDwFl0c+gssj/UgoVk2tYnEPaW4zIJ2VzYIf+VUf4q4mGU8HcwYLYrcuO3eQUXnbbles9Ck8EdEWWwG2x9yl9oIbUTrq2Ac1rXYtnZs/A7O/zj9wNh7EuzLLxsjKD/WdpwMmkusyNw3yFwZu08+hOL/GTV+CnMj4TdnLBGBMpTvNfN024mlWEK2fG85Fyk1dmUydA2SjHG4zf5+nkMht4EgGIWmplisgx0+T/It2oqOimURT0OZs9x8dMZKpNwV/z4Vlc5I2vNbvYSonpbiVLrpJ03Z7pHhnLwf3J0EqF+zC6orcmauIBhvs02L3yOIzYI22wmTxOWDYHLjPz9DIWZCR/Cnx79jfC4yiJL3ag5mo7F9H7r0ndG7G7+YEPQVnZM9PTfOJxgckM4Wljnk8nr67EUnbE+Qcf7DpbRIeqFG8GX1xP5LJB43maGfTie8VQvljTDZYVcKLdX4/m2jfK0TZ9z2dCIW7BoC9x6rb2j/91c426U8ttBQgna8bN8ZrUfTx1pWWbqC5Pvt6UJKAzb0tR7MpoBxx15sKrZ0mFUm1phfdpGAM=",
+       "page_age": "2562 days ago",
+       "title": "Efficiency, sustainability key for Pilgrim\u2019s Sanford",
+       "type": "web_search_result",
+       "url": "https://www.wattagnet.com/broilers-turkeys/processing-slaughter/article/15529583/efficiency-sustainability-key-for-pilgrims-sanford-wattagnet"
+      },
+      {
+       "encrypted_content": "EuoLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBT6nVFxQCovcqLUfBoMk+mYI8HUiI76aJhRIjDf9aCT+iZIP5gR+PgUhlxLfz9PLRE2IgOjKP1B7MogS2KyAj3ZCiVSd5H4RnL/7sEq7QqGqoKChOp9TBwVeP0kW2jExh3dSYMskaS8yBpaXOgnxibJMU40vPjGu9ipxrQiggBtTMTwtKSGNMzS8BeFe10jNbX07xYF8L/V+oIHo0hySG4pshY3GYHhLnVFL1PJsX4hkd3wqmt3L5XLHAEY7e++BmeIghs+elzR2h79KN2As35og2tcZUpi5gQDJ4CDQ5MuSSSZyOLIm19ASBdPgOob1qtTmGCkQBHdXQ4qUkoUZXL3fNfUngO3zhRVfUF8s8osA6o5dvTOsFGsR4w983VSQAZwe3iz/xlfkZjok5dZKyqlAsaVfu/pO39f3tmGdYaN2EUeNTsGwhV/YNZnFOlbB6pc8Jt8RHI55QefGtL4dKUiiu7DX/BHTO7QtRcUu4YVuUr90A+c3MEc9IWmhLkQSPysLLK0Z2HyjVTnwIJj9FM3YzkB1iEP2sapzgtMDBkAO2Ft1qCTH+VRbIJpF6fjQag7uWOpbrF9omnWJNnyNi0gOTnBrf0Gr9ONM9qSH+LXFhPbwCRyHzvSkKVBaw57WZiRvhxw3dHLvjKzUbJl5fdaOpbRtHu+Lf4zURa6bOPAQfWfkSmF0+a+e198qywfkOojiLqOUEXyYpwugq1UeqPO62mInRbMoDXONoeLffgY0uwh7gbXMP8s6QGwWAElXiStlV55aT5QxR4kvvkYjuByX6mO8EB8qgT/3mIbJsbL02bj4huezHbRE7f/ATOjjGI4aQ4rVY20S9ZDvLPRUEOFLucgFuq9qQNIw7g9mjB9KtxDO+mE4XVg+JAdmnV0yYUFoKSQ5L21AiyCbq4/D7RESufjpR+sgcnv73hY34XQ/hCazqo2q7Icpba6vuKy65I7uG3N/5G8mXGKN9r/jlUmT7KkFDzRed4dS3j6fuIz7oKyVCuatW682kmkSJ2vVxoCb8OkyKNOeTtQt79TBdkUCY3bBk6ZjXkJRiT9Blke9/grqLIrIyGGI81dF0VQJVDzUPccYT9LWDeg2J+2GexW37IWtAAvfi6wXhas43YxTrn5Mpo96CQnvcu6JbIuw92Ug3GnQqKQxE1xL98GRRQQVz+7aKBWqWaq9YyH06x2lIk0NlTAVU/qaQRvemiHgPtkALg3K9/41MoXP1dfMEM9AvjhzKTlicPgtUmKyS83UkVYYwRXMDX1klG1b8MSCpR9+ZpfINsP0SntoN4VmaeNyHNYA+PLaqZCGOTvQLuRRPhNh4Ee+NIzqoYe+eLX9VXW4DLGCl8q+kvk/bktada8jSRcPdieiTyi9i0OOqesjCF3NBZ7HxcD80p7tS0AT06lvcTtJNJR5vqXYJjd2hCjtXAj4/OuERHwSs28u7NJzd+FalCIpzAYlKTguJMYrIZ+Oe0Mxi06S0n9Fzt50wS7wLrLa8XUdSxBTpjgyHXl87C+z6jXpfXHSP52PZEl4bMEOqjJ0DbL6XQEy/001Z5n9IcapMws1/4vRE2lyzX5Wf4hxi+Lll3Kxe5LNgUhIBFSim+MQyp6ihrzCNMayrW8ydxm8pZmvgs/fdNMWbIlkWP1E66hP/3xxLllAymLtRbGzgjSlMFCRELwAWEYvy8EQmdrMlC9LN4BGFBwiv0JSYHylwFaF1hwRD7PEIn96LNiMpoWHHEqIQE4mZTbj6g9M047zyHLS+B/xtWmDplSuCGwmWHb3I0a7JApnnadHX7sGu/LSDOcoZFTM500rfBQoDCV5yx8E41RzE2ehSYMSHKGlG3t4QCLedBlW8AxQTxV0FSt71AFDPDdKcVMMj0qGu2uDM4tbDCOwD/VICAlBGBQOio/6HNENlgGpr27Q3Xy5eH6CqA+l5B5dspz/Q4UvQxutA9rAGLKgiEYAw==",
+       "page_age": "9332 days ago",
+       "title": "Nc",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/planning/npu/jordan-lake/olderrounds/jlar3-sanford/download"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2185 days ago",
+       "title": "What happens when there's no clean water left to drink? \u2022 NC Newsline",
+       "type": "web_search_result",
+       "url": "https://ncnewsline.com/2020/12/07/what-happens-when-theres-no-clean-water-left-to-drink/"
+      },
+      {
+       "encrypted_content": "EoAKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNHr2ZU+M+dFELeMGxoM81HnpPXeCqcHOSWLIjBzcyhHSULytMiJ2+3YTJKVWosl8h2ln2BGlKwE29CZAKouUEnzSLEAl99c2It3bxgqgwmfuPL/H6idHjTYCfdeanU/uRgpUAILNkSK2+20n8TP9L4sjJZWQstmBe0+lQd9bE/pCkxmMzDQqGSAeFCznK2czdhYuJlQSvlah9Cg82CiXmpJayH2EBKGZmedkZhxG2J33pV9H2m+O9302u4VVHKv7Hs39y4ith/C1Lek98SIvXgu61veIQGcii2gKm23l0HbnzZE/BUwDt2JjDwMF5F3VbFcbDafC63WrEXXfFXNY1JMxv+0XI1di8H1So6AFbzDu6o9iRxMtPWGNW/84U7PAsEa5TfiaeFeIgRx01yY9FB9PODbtSSk6u7zC57lYUoBvUp2Z8iRl22PDWY75rzmuiCIXsoj1jx/GULntJiC7Oqn/naGyylcomTsHqbM/7DxNNFAwwYSLaBXatjGqaA1gUZAF3x75LUTChpL+lXqJu5bTdzgh816JJp95tgfbVrIYscWhz2vQClalYYoXHdscJ4jL8YArmdXwIsUqMKYKIy4GnpQIJIRg5VtOimYtSNIumxrkYLPtE44smAWD/5+bMn9tpz9gugxKPA1tMvPAYxOYoIF+0rTMGhMtOjpef7eDzrDrVsd3tNKNig5LjrFQ09CsZpoO3rxsBRLB2Yau4VXoKdQr9y1QcJKOULGN+yIySRKmLuQgN4mnwbKYf//S1c/QBuXyZXAdV3N2TQG0ZEfXYY7VUPdXaVEYkvvLyHfbgxI6axd46naWejjVME9WFcZQf4yC/yt1DO8Zeu22UeNUkNYmEcqwPu7kLVQ5bEiB/0uYS6+7LF2fHPgQDszg/I5DLp5P/d+6zUSDp5ESt+fuLroWtxXJ+mrO+nDOcN8g39z5PCtGgt56B073XwX0QU4A1aitTtFULpBkAh4rGS+ItLrxxb64VnkGWIIIcMqGSlxyQtqYw7ZrITwHR7OyYlYg72d10NJZBcfjniFDiIic4irdn/ZMjRuY1brCYoZ1Rxl6Otaz2vKdJhd8ZEQBbl/G1/ECnEO3z+zozLFqRXkl3fcKnG7YWpwEWwRHPRUfwLKOqKt31wVAS7Pn4AAkalif1BCFjCaKk8j8JB+8lDIhcWc4qigWULDDzt0zzDq8/00eRdHMYHh9isZQerWA1bTrw612JfLYb/D+Ragli6dfQg0LYZPvNuAGdIjK81imKdRXUQfOunA9SrwDF1mjSvvWy6O5lUFn0zsN8AnwTvj1O0ErKkY4x2OBDGuvmIrL4SIpJFp53iVDhiV4fVwC+nPZ9hMNdL9ikrTuDjCv2H+Sou+7C70hz5S2gcSRyDICacmbnrBlMSgSHIndmfZja12Ny4pJblOGRIFvFb3X0T3VSPHurFxvTd5gYmKbuaXXsTT0FWWFtXKPRHia2mEnKMGLcDooINHCwE2eFNjuJYj3uUuAs9t6uSxCQY2cxv9nxGhf5Uuv9DXl4ayzSngJhyR81/nvpRPLXcf83ry2F5apBtn0yNo83c6XWJT1lmtHs8oCWTFmxJEqmFNbxO/C3xIC8jvDjmVfUTOsQDqdu6c/NXuruuh0Bd6EQYmViTJO/kYAw==",
+       "page_age": "1366 days ago",
+       "title": "Draft Sanford, N.C. permit allows pollution of drinking water source for 50,000 people with toxic PFAS and 1,4 dioxane, SELC warns - Southern Environmental Law Center",
+       "type": "web_search_result",
+       "url": "https://www.selc.org/press-release/draft-sanford-n-c-permit-allows-pollution-of-drinking-water-source-for-50000-peoplewith-toxic-pfas-and-14-dioxane-the-southern-environmental-law-center-warns/"
+      },
+      {
+       "encrypted_content": "EvAFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMJpjEgEhwb0xKjQwhoMCeXcCmE42OBZAT0zIjBCyoIFrLWtz0jzjWvUZM9qVvD4OsWLm6CqDsbwDqm4kMSjfGCGG0Llcp1og97ik6Qq8wS6rrQzkPCVZQ0LZ79KsUQgJ7OyQ2weYx3JbN5X+BrnKDmR/xNOCN6ad338AVHaAegO+55QcczjNmQH+KTKI3PwrP9Lr/RXXdatDAJvKxhtEAUeNtcH4KUAWuC2CVpBy4xKz2K28co9XuRGcng90q70r66JAxZ4loqZdYsKl/MXaxaqN2TWbz33EtKWEwQGor25Cs4OCVmkfqUNdTMUz8RPinesclX8ELKg32eCc12QAIYf3zWTAAxi5OoTCSubVKgBMwTEgLcoFhwUy2jYbUspNR+goNLM+Eit8uPRLsoGXW3F1gquqFvR7LkooCIml0DlQxMAcfmDKm7fA2cZWUIKFjYEg33jkYleomi3QcJKT2mlisZHDCPzog1U5f2xxFOaPQSZivAtQ2I3JyhNq1VMMJa9b8ky5gBXaZZpIxb7JypSCOXwIOWLlZ8etutcaDRbiYktIdCewPli93Exvk4iMk3D4h83FoLeEgW0Z9NsRt/x6b+IsPUF1QoNYjRYT/P1nk7gAh8bs9ATeb/YTDjZq4AUSZOIJLWAHRH0nXNU93Pb4jIHyV02c/Z6tVBEBzQ6y+RKMXNBaZCRNrlcXG0i+KY8kxQZC6plY+s3b+hr+E4HJkqq7ZK7TFtGqq/DG0F5fyMBC77TBt3Nilln1ru+rui5/KCn/ww0n13kE442YlX2Uj+H8plAWbN5u0XqJ+sIU/FYpHvbMP1x38/dbD7vZYqNNFKxYEY3+PlXvfSVUEe8ubPE9bqyeXBZolvuBbhBw7Kftn34rTbGLCj4TU4CV/oP7xBSIIdrWQDD8po6806u66s7VSxDfe6zUT76s79aivQYAw==",
+       "title": "PWS ID#: NC0353010 City of Sanford Water Treatment Plant Proudly Presented By:",
+       "type": "web_search_result",
+       "url": "https://sanfordnc.net/Archive/ViewFile/Item/410"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Water Softener & Filtration in Sanford NC",
+       "type": "web_search_result",
+       "url": "https://www.orcabluewater.com/sanford-nc-water-softener-filtration-solutions"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Little Buffalo Creek (Deep River tributary)",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Little_Buffalo_Creek_(Deep_River_tributary)"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01LL259QEkccWWjHtXMvLAxb",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01NehfsDc92axzz338XtHgph",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01YPXhBGCcqpq3UAT4fS9LNn",
+     "input": {
+      "query": "Asheboro WWTP NC0026123 receiving stream"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01NehfsDc92axzz338XtHgph",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "NC0026123_Fact Sheet_20230821 (2) - 6 Feb 2017 14:55",
+       "type": "web_search_result",
+       "url": "https://edocs.deq.nc.gov/WaterResources/DocView.aspx?id=3040167&dbid=0&repo=WaterResources"
+      },
+      {
+       "encrypted_content": "ErMNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHw3G3m7GshsB9mrihoM1C8biwMJgf6bxs3gIjB6wvrvcSDM8Lk17lZKdmSy7wZU3xzZWfh8XXGUGKmVIq8zI4TmkxNwNZDN1PflNbwqtgwT9VwlA9PzAB2yb0S2ca6B7WX3fKExPimHE4ObBlKW2gehagHEumhwJCcwgU412Qm24Tu2fciPN67KclqbFJY/sunc5teQziR9IxK512TWPXn8bv3/xS1jk2EtR1+koKp89oBT9bLfjIbMye0PEPOoSrIN66uVzBDjekDZfXHlRWx2uMGecDIMoCUoNnuS3mdVUtwW3rtmvZeNE6PvuIHlFYCjMMgJJzC8+UmsouXf6+eelvvUZkrbRSF3CHP+X7jf8aNC27CjN3ndTz12zL0KFVar+b4oDit/+TpFoWQGiXspH9kjS1qJ4ie1rEUUPdnb6X/CBUCtTnzFIIsiiYlEZYM2L/wijEq6DtGgzhchLC6qCYWfDVVv5sPqPweSKH5m5tmJtBjxTru18j/CNQRK7emlCi6kafCUB28KAr1bh7VjWp9992vMQQXAhRQiYYzjKXcMv9yF5f/7xY0sB+DnusPPnXEJv/WrlqEKuccqCb7q5ab42pVM4tVh9kijiCdMWnX6GRnnqQLi4fMz0FMAuo7jMk7FZ/PT+Ih/zjQtY+FR9Q1MTwypQls2vIHsG05d+p4N1CsiGkSjHp/DK8D1yuWyMWcovuc1ijMK885pVtIZVYN4VSxJja3xRh8svH7X3jAg2p571qVWH5ctG24YE0fpAowmy5quj8ejFprQTtnSPuU/0H5zJWgM1Ex/1MOKtuBHoJZP7se4zf9UhjljafDg70cdkSd63oVq+G0CBvTUDP9ihHKevoP1OSmWmI3xt913hz4B6lG2BL9UgbyErclOUCOKyKrlP7e637dP3xgCj5r0RvGwI+0j6PlJdOZ1mHziptSrS8fV3pWz+6Eiywo+uEO6qJeG1l5Bq4Lhz3L61HP+n+wjoJj0NASQoC8BQO7ZYqo3lsJ/x8i0sFDAXS0HiErTBkhzsrSeN6Mg5RHmhCYJj+7cGNvQk9Aad66MsnDO4CzPyBq3H2J8jYAqE/nOKy5t3TZPEJXosjTaTmrgxxK4JZTK2Zqtd8T2DQvcgvAKRv8NEj0pyBaHRVZwIAZJkpgpeJyqoAdMPFtiMt+spV0JoafCYKYzj2tJBpoJzAf2iWBTYYIG5GXYlePhbI6qrrWeo+M8Upt7sAl2JgrPCuEmVg67wAlVpD0/af4ZUO3QlnHSe27zS5I2z444PTYORo9NPlcCIxFKq4YsLVClkN1YD15EVhw1bVmKUY0PkR4l9C/Mx2MIK6dz6yNtvFZMI37HofPHHmGZEM9ZLYWZY4NXCuRJeCwNiJ87ZoC/HOyU+v/Si/T2YwBDyvwkain64pwB08X9sLIoz0kV+Jqo7kxfVsimGYetqKhJCv97I2nwisgwWSBJgypbLspjXTzK3mbcqf/13Ndunug4MUnIwoSdG++JQLjqgXXaWr2RwotpzI5iTH/3yWxHSpBh7VXBU1RrJ+PsvvQZg5lYxPQEExO8VNbJnMnAUY7HqJwltoGPp3UgrovSZ7GL8mljMxH2G3iduLezCkmQZlr6fBZ17NPDeNaIelpHM9qtDDRFAtLxjufDR58J28zxWWkmxhNacvTeOMrGc5bkw4kA+z8JPr2ux92kVjsW21JmgQ3TwqL6vM3Y70NMRxXeMopdd0tM6EdvIH6kd8Kkuo/xChb2XQT0fjJ/LvfXdoV04Z4WFoA500smEGnsMheVf/l+LtmWjigbtsrwE678S2jkDwqWKsnpYtmES1GtfvvzyIL1Xgb6KvxQQOjS2ld541ryyMMB3y1ppn7eySi6PDGd9bmq5ZcAeFt499vbzh+EJZZrTandPgbQ/mVUwTWennWLDDKztX/0mGJrhJFmkOFW52ZbLw9OtU9Zf/Pb2UDXl/LExD4pVDAdvQ71jjGveoCqAs1dAP230UveepM2cOjDthEZ7SvSf8do2WbX5M0xeOoT4RkLG+6f16Q6Ruy/27b1Qr+n8C4RLNZvAsgkeG72mk/t484GrJnJT1PR3hXzZYXAVP+STjEr/KC25j0b0E//s/2uJrOub7Hw1OGmdCR8j36qi6mb9LmJkELRwMV9nhjtl2J9DnwIaBlvNtf0KXONnIEemlY6axy/doFBoWNS5R2Lygbhl/StB8S5oOCxmGDxXdUpgf4YAw==",
+       "title": "Nc",
+       "type": "web_search_result",
+       "url": "https://edocs.deq.nc.gov/WaterResources/DocView.aspx?id=2923489&dbid=0&repo=WaterResources"
+      },
+      {
+       "encrypted_content": "EssFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBfdpsD1I+t3/dWZmxoMgvUUCtRg2gxUAsTAIjA61zBgay8aySLAYwqhi48kLrTfQuYh8IKclBluOewB04VWb0rWotVOUDQsOy4PrhgqzgQVAnjbPx9BhGtfXr0rj2rcNO6KTD7trUEQp3WLpkzK3zmxMKRxCyce9QFVsjbdXLBsZU3wQR+RW55J5yNhfSGmDac4a4o8IiuBbARBM5WhAawRZqXImI3X3uUXlQMbSOEG/yeCdHHzo4wvOJd78zKcGjFUUQejoHM9mRsllQriO1aQwfabNjemu85bsSlaHIuB1UnkkZJydgt336SJCP6hpgW1XlqMubAP0DOA5+3r8rb7VItpaMvvV55YVfXpedMe8mmtjIOgPWJ0+AxLyxwJAE6rr0ZV71vVvqYZh1wmx0RzoUmg9s7FU9VyqTPH0M2jU6QwofLkCWsHXTsgG+cTD8tkN4CzaDDnqbE2UZSvyILAViszgRaUJJoGhP8w1f1iahvUPbrH915vk5Y+TkgbzWVLbRpjl8ZRVTnMOXglLKOb2yt4nVycwLHdn1sZEB17MhLiBTA+HydFb2siCgMZnL3BIC6eGSAxiv8WvRPL2X1vXspJC2F6TDbevjgiiaXD4fzvprTkhJ6aq+vlCjkWmGCjm5c5n7mzNubd2CUyQNx6xjNHyldbAuFB8seNZ8tZSIuoY2yfx59MS/g5V49Otlb/glsdDqARBkjmU6KwjwujlpT1Djks0HeipzkvRVDom7wXLTQez1wpoFYdwiBW7pu2Qkf0vByKGXOqBn8CeJ2CgYrhBcq6EieFMepb5VqpVvEvFN0pQVbw7PxC/arTcafZh++ryGhbVJEKg8v2qsMOlToZDUOEVj3afmeWyssfhpyhGEz/VRghq9GdJhgD",
+       "page_age": "3129 days ago",
+       "title": "Asheboro WWTP Permit # NC0026123",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/asheboro-wwtp-permit-nc0026123"
+      },
+      {
+       "encrypted_content": "Eu8GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLJ2E0ci3O630cqPGhoM6Uw7dkVnf/dWjPSeIjAsltc0GNjWJmif+lkdU6KrDLs6SGN8Z5fQCjSgWMMp1vm/sZXTSGFuipOLtz5fZxUq8gU1kytLRDBIrwmdNxhJbTc/vk8KXWCs+3Cnfy19dSF/zTIFUfqUWjys4cZVPK7diUWR6veTgUxypa/juMhyXbD6AWSgQ33dX9mPAubWo51Igp3X9IJllJPXH6RgLCOU38DIw/jc6Y81LoAF5XNtIDAkkt8TYlavjrOB/Eg5mfSpFBNztsHe/+xXPrmtGw26Lv9nGcMQoilhD1F0PSR18BL+jPbmsDev6w8jCkAoDzOBBF+3Z/RUKcAYy0KqU260qIe2k6BcIGbS9DV522rcPOC+kEfQ3Dw4Pc1GZE3tZsgy8yHtpvCGFagpA1XP7iRaLgA57gBbiqQVSOxERtpQrFFC02jhxx7kjQdMZOvoxZTYpV1j+6gODEgttxz4AteNkhX98jgHqLfSDK5PgDrGuqFk8D4JHPABeTZYeu6aPdVa9Tn5i7fjnRdp9YWvQUlH6RXMarAH8d81Wskf28j0MnlVUfjIJigQfynn3Syqlil/Kna8B2LaBH76U50huR9JZ5pMKaeIVUtjjdOjVgdN5xsB/1CjeqyTFUZur0XGwb4bXLtJ43CTgWQ8lRqU6MJfgphWJPsufBnl/tVlr4AZ6SlrgnPObrWzpGYDtV5H60gtcKzuahWakOUBuEZAxS3+2ZTrhxZCCB6qtDQdDFUKoVltmIHaHgPzCo5eWmA2cvTwKle8FlaAvxaJPHXJi0tt1D5IfYIsM5Du4ehFaQwIZojvPj8c8pnWmJj/oqWmH42t6iRR+2xmh+mMGDgXHcdb5njfLc8yYajUqNl0UIAmyGFJiRmGxXTHLz1Qf2dJ0sBcVfulHlTYj082d2PBNTBZmWTjl5GprfT4PDtz770dXC+cOZwIblJqE1B7qicH2Uv7HM39mJwkcyBukihRuRtfCCz/BtuFxg5iv5fOJe0UVzD7os4QDB3Kl6w2x+wGi8k2m9Y/mFN24kR+J7zV9REI7YXh0fWssBsbr7HBJ9nu9pX8oFNxdPn9MA6AnsYej2vjsfpdGAM=",
+       "page_age": "1405 days ago",
+       "title": "Notice of Intent to Issue a NPDES Wastewater Permit NC0026123 Asheboro WWTP",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/notice-intent-issue-npdes-wastewater-permit-nc0026123-asheboro-wwtp"
+      },
+      {
+       "encrypted_content": "ErkLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPMKPqcKlk82+KQ+WRoMbBBLsDcPAdmAgcU/IjDk+aipJX6e/JVqrE+7ET0T8l7nOgc2fZ/4YcnM4RY+h4HCqOr7+0dB7gaSzWWUz3oqvAqfgLfNKNZcJUE8CYIvCx+lt0Z2e0cX962A19SJVQae1uO/qGwcomlqaQVD93VS1HEiez2pGQI9sXNWai4BmkzQcmM1AXMIDFxltK8GEvkjCMi5UJR/yjDEQZ1wVQsysNazOd55tnaxUX/8pn9W3vnIJ1kY64VVWzQaKqEvbhMu2k1HBSIKcS4XJMPFCx7nRN+zEhNNtKbL03dPVDIFQg0KOqpPjB5eHSvNhgTT0AcltTahG8KQR2m10oWgHWZFwpj4uc1d9Z1f7gDU3BjgDWMIQa0UYsADwG3emWJQgZhFB8EggKXsIenE1w3Dtn2IcZZoKB6kVm9A0dB09QSotv41e7KTxa/+cAVTM+vJ66sZSwzi0TlqddysbG3GZd12lt5yockoYNuPyY+rU/vxFySW+ke0nvzRrUx43WcwSz+WnWQmdmfksAyIp8/bVHOlFmnRymQl4pu/U19fLtG1N/Kh8nxwu1vtbRRpc2HDbWYiwuaU5FAPeqjs+IkV47s4VMaaEWLO1S64mTT4X1JLX8ARd86+aTyDKocii3skGlHh3c7MH9/QNXzZCGGCAeXjFfD5nkZA4/2vbKyYtx4MY/+bSKHKiC5l7AF0e/wo1qBgP4Xd/bRxYecyT7YStHNgspZBMWRwaVqqjDOCbRJfED3FIJw97g0dmFSLC+rRBKa4+OonBVMy4eM14HFqxgMdAEd/Bwg+yfgJaIVilhC5254eRlGyXJDTIvTIBX7v0opsOff7ExVyc3wodlLLL4wrwbeUpsynt1OEFk1HEaUL6bSw3H8BIkBKLKIYuYNNqioRhUobAih9Jm1p5gF6J13aPJMy9eHkBo1vNNO/+K5qa00B81ZEa6OFqtCMY6J7aEmQ0BAsiI/JzeQRxfZKGA/jTGix8ZAOMsIot/rTuVu79L+TpfJ9R0dLIDFxf+eKOvsR7Iyovpvp6C4CJ99q4xfY3+25z0FykBbUpWkBQX39N4iH5PRgrxcY7uXi5u36A3yQpmyfBPLnbfq/9dtdo+QoDG4qi5JInqK+HgUV0NvUQnaolh7vYIEivJWB7tsxCJX4I6y742gjm3AAHgNJZestirQRoEC0g7+nzmXZrhrA8M4dkvBa2HHRMEqroW9tYyvpI8gkogOQLFMj5jewF/1Rg9fGi/MqzA1trO5Zy2pwpImYXub7c+rpp8Rw0Zn/L7/0HW56X+x+28v9H9iprL7n97iwdE5EN+tyxfpHdMYYDUZZ/+TodY3/WcVBl9hP+0JqZ322wnrYd8/76iSrydIrKlfAt56iiLok2c6GJqiA/20FYN8UEOTrl0B0IUuybrxA/1w3P+ptUA3KQMprKo2H5nNAzCL8vzLA6g2HWPsj95s/ENUghdshMM5JaXPfb1puXT4koLit3y3MVnFKVJFp/owGGcOxrmJNVeqh+czrT5x/IfcCeUkpVle/5lyulo4E8vLlWvOFeYzuoMJ+O6IPyFiNGoqU0vld8nW2gh1JBhYl0brGaCfckcifBKdaHUXQ61/n7tua25d2VxFV0h0YTH+vINBWUi+/tJXGC/yK+yJu39A1c92LE16wv9Zv9khaFO1tj098gszchIRrZASHAxnMiYWJr5oko6uyEqDgj/zSFIlgfB1c+VnQn3bXumb5V1EBOH+hGGTNK3RnTsm0fCP14YNMbNdHl3F9MWLu94B5O2jfnpBzJwgygk/CwtpiU4PdGIgSRb3AFtTvHlTsJnbFZV47BsNoAfq8/bwtn7RzVgcfBRtVAkqikDF3mxiMbXd3U53ngGfD55aT2xgD",
+       "page_age": "1199 days ago",
+       "title": "DEQ Issues Wastewater Permit to City of Asheboro",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/press-releases/2023/08/21/deq-issues-wastewater-permit-city-asheboro"
+      },
+      {
+       "encrypted_content": "EpMECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJzPFQiHqjNWjBN/DhoM6EhD54wEI6KqR5j6IjCpanOzHHOPKUmzDHCno2ihtTMMWd6yRHaWg+vhzKZcuqzvmNbscJyKtZepquv9r4AqlgMV4RS25tljeox3w8GrqOnPiM0292S+iRiyzMkZyGjEd3PxU7EVV9UbSmosICsJNYIc3tiHidiiBqX99Isj31dXLWm7gZA0PO9kf7cFbJgBt0xE2PWv27e9owuHc6bO8H5fE+KUORCvQXPWHOo4A5MDbheWS329qLUedWT52XzzZNFgFdpKO22vWtqNBVUQgl/X6B4gg9KWHId0vCxdnsY3IYmVAm++v2svAIrDpqHJ3RSdlR/Y+uhMdyB5Ti6Rzru7L76dFhZ1D01ICSzfNyCOQ0PEavaUQLjbivZ+Tb9i9e1X2Iqyx8E/xSReqzE+xmxB/VEd3+xqCF7w9AuFBZ7cmpYTY7PngT+pVAlec/474QBVD3m95qH8hZBsJ60vcJ9PwdvtCS/GMfKS5b0KT4l8Pwp5df4eu1KsPrtOqpyKhEsLvSJFERuYvs44cVkF1Pua9GylKdTZB5sOoO9xalRtO7GwWCmE7WdlTAiEotY/0Z9yuvwxhpXTUBN4fVXLCTOo03bK/pnEj5K4+yLBIyiNwaFjXTeLGAM=",
+       "title": "NCDENR, Division of Water Quality",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Quality/Environmental%20Sciences/Reports/CapeFearFinaltox09.pdf"
+      },
+      {
+       "encrypted_content": "EvoJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAYwHQjVe+kCQwlWDxoMGma9jpFcud8DecZbIjCkE+BcDI5HHDVtioTiGz8PSWcGeV9avGDZ6FgsX06ofY93t6R+7GDZ5s3UScb/+LEq/QhawMu4hOYZWC661/PsN07yRv8+rUwIrjeGM8jMlQp56GUyQb9vXfWv3ujEQBr+Db+pUPDZORrkPh3eK0O6VT5QqGuyPk2fBDwwBgGTczIjw2OciPsIBdMVwZXv5H0WVPVoPDCZb8sSagsksxoGPoEY47TqoTIsFq4sz2Rtf6oWyjFb0Ks8nZo3BoJXKZOgunDhBKRTPZ8fC4ocyHDwYvWnk3jvNqVqiKyu8yDWmXM+2W46drLqHW2rktcC7vzTdy9RHNxWuuYF+i+pncHnRl6jn9gX6N2gHEyAfXWonwuM5SAnq23g+m04OscAWq3hO8aNjJB4fwWrfW57Nu3ZlbWg8m5I/mth04Xzh7Vt894OrjoiSLdBhgTMDHXtsY6bQDK0k15KLiA+DHKnJ5uXIsZ5sBGT6PpEXdJZsr+n6qZxEmvWHkcY3OqmIAFCjLpT8xAAgbiKGnb8YgH/+O6bo2Vctp+3i09vYfQXkVFdKMHBf9BAb6A4QIWJJuuNRFn4lxOFOVcvrlIKYqo5hyve8PXM0S/ex2uWNCMTZqNUzKJP2/BWcbIvR9krYk9Wz6F4JSRavm9raVrgSunGSLIvXJwNo4O7PvtL37D+k0eAknzdnuhiwkgT6fAMo3ZNIdzyqlE9Ze5OeQJd4WD15KzEEDWO+bCoLZHMLJ5+8cQ1h6JFbRf5sfSLCPTzIff1sZNSACYmammA7caz3KylWYRyc9f4FjrtuSx4OQaQn1zTQysFT8TGPOJUYlc6GNMgJMKlpiGDEnTv+ZcI9grtx7Kcjw4/lDzw56+z80jzRebnk+h+6uSItPdfew+q4YZtZtpOI/S0pm2fjgs+Pxx0amqB8rJuZTqyIXHJ9i1SRKX4DGWTRvZ8NMbjbpycH9KFb87JxiIAXog7gsmc7bSiUxZ78qfGfe3mJfR8wPC5+qffBGsNFRHNv2ZUS7zUTK81q6nvMwBnfmSHNfOXCJREmF612+GvG1xkYYEjvgnUfnPGdEomI8NslU/ff9CYcaQFy9eUncG9cRPB7pZRfIi7jtqYp2HmUP3E6p0w3sli+qQgKeFQz3K/yf7ctNiGbGWq8+6WFPcEJ27ZMOPCUWvIRzxO3sIykIR7vKIheepkisucT5WNcLh1AulrWo5oAQmn1PJHDimASTj2fiyjJRulp7q2lZJtc6FCmKQRjkFZ+MhetUjHQJTO1Fkl/aJiYwu7BFjW4JiAdckNcfcyNE5bvhbq1cuwAWwUA6rdQi4mU0CAJq4Ohj121gLTAVCxsZ89isqFvqQs3Mm4g6WdgDfWt6/NcDgut9Z9ltRKRBWfXX1Tiw5CqkgYUx0RjxHeNYnCbffExDwPvyiwC2f3ZNPfwmHiyl1+5QlxK/R6mD2PCrYM5fx4wU58NRlqk10kR7jETHsbBppKZrqWS4s3ZkJV4BpQueNCmKm1LBIfVQZ9fEf5EDnSU7ncoYivk3ZXWekP6L4jifwqYlvQMecIG76gxBj3rSL8Xjzg8+EaPPYe3fiBHMbbYy4c4BBk6Q87TcY+NJ0YAw==",
+       "page_age": "1237 days ago",
+       "title": "Semi-Annual Progress Report on 1,4 dioxane in the Cape Fear River Basin",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-resources/wqc1-4-dioxane-semi-annual-progress-report-presentationjanuary-2023/open"
+      },
+      {
+       "encrypted_content": "EvsFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOV1XxKty+siQ0Dh0RoMp1cbgbeXW4kr+RZUIjARjQB/mv7T55rvduFF51MgAsGFhHxtbO4to+Esb5TQCsB9kBWFjNqzZ+zY7psZcqEq/gRtTruun69MbuWDD9kjCW49fgqPuAw9NYRjU8kS0ML4zbreKuC1rXqvTdshvw4kiCmDK5rwfxKpCwD0X7GZjS/2uIrlcmnwisAOElXS86mlIuQ9rQmRYHh2a69ao4Ms/kYwDKXq/TkRGSx7AyUyg/qbTm8hI2NOwd2XrbMJVyS8EED1dJAJXBGed2bmOv5nKTZ88z3ncVCpke6eqrCLH5p1uY5qKmSMJI546ZE0N/WHvtvGQvWp30AwwyiPu7+tZ7VDEk75e/2tIDCFFspLZYxrGb0VEVMJcg8nM+d27lsF4eHT7lu37WsfhEqvzGsFO5yfQNraNn+Mpb/qe6NHA1pP64XwVVE//awCzuJhDMVqsdx7nTtAG0IGTMmWIyId+5OLbPpE8iXTVbwvoQmYztMVadJAqIngsvuoYjiTnrCnjIlO1928DlR0ixZYYBVy0kgTH3Imkq2I0AmGWEWJiqrd0IFZcjAbFnzIW8d9iOBT9VjqOsRmTHixf+R3jhrlUfrbd7tjLAroObl8QNg7kQkjBKHgRzOAluW8DdTnuvbevXUpmJx7UkLSmkEv2F3E2p+xJwdfHu73oCdBQbgssJEhoimQqo6E3F9lWOkpNPZhXl+hKbetqVds8X+HlxHc5RfM7bkpKBXsSvp7qjNyLOehJ1r9x3GVbzF7pdEjWzm7e4GqRjkPi86nb1/zWH15AIWshUGp+TN8JVy2Nh/z3mjtp0rra/LFCjAHJaKbxbkJ0EMKTdJ5s1Zh7TeUBV5YkraDCqtdvZ6XB+ZCKfdrXtZ2Gwae4RtrDny45H6lZoPe/bEyWiWYrYjFKlq4s0ewU/C0CPHkq/HZ8r/Wl0lA4RgD",
+       "page_age": "1322 days ago",
+       "title": "DEQ to Hold Public Hearing for City of Asheboro Wastewater Permit",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/press-releases/2023/04/20/deq-hold-public-hearing-city-asheboro-wastewater-permit"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Hasketts Creek",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Hasketts_Creek"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01YPXhBGCcqpq3UAT4fS9LNn",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01NehfsDc92axzz338XtHgph",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01NehfsDc92axzz338XtHgph",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQS9woKEAgUGAI4AUIIdGhpbmtpbmcSDJEp4Cqy1E4CTYy0WRoMgJZvyIxozldsFY1MIjAfDwRC6FFSYk4JxCURGRt+aLevCrJTqUf1FJr3jmT5sm7yolioQqOYqJXYbHX3yikqlArCRehYzH+Gp/are02SpSdWRtpEa6era9nyJWHbl89MB0yPZslT9GU4drVts+HKQWTTKYzpitNoB/bIR6FSxDwXNoxTfaL8xh9b7Iaa0g4zCa8RJcIfioYvkuZR30oakTdC4eeRoPp4Nu6Q5X0dwuIrq+9yjY8qLrcLAwwevyQue19iuUny7WOe9NypVRA4pvfM5SO+DTXCOH289Dc5Q3vt/ztdd46rqJdoqLYEdNHBAiJMWmGL41mcEIDnrusH58utgbxGGWdZOoRMXCXihuAILkIjhXwNsY0t14J/Lwrw+tub/HvRX3bW5aCjSh2l6DTYr+Z1mybyoZCk9sbJuOsnrLYgG7mPP+R7dogA4XS+4ka+YmEh0vlVUa0vChMGuh+LKzXi7CN0BRJ7RPak1FFupkcPr1TF3kZMwsimBvXdcaFovu5ovGAFAGsBv3kCA1QG2OBH+0cxBnnpfvME6/RBuF9TY79TNmRsxmXFo1akTxFF1dNR0j30eJNMzVpyIUYNMriMdzpivYeMawi/WfQAg9u6W4lIQGyMLNmU1gTGbB4w3SExOSd3jTh4ckHwmYQYwIzlx5ORA/W7NZacydqV/iRY89LS6QRJHdZHjjSk88BTYRb29JZ9lKQoK8sziBp7jyS3lLTbEtwp7XJ4tbfcIQ5nkhYocNimtifI/R15AaZZImOWYNPw5dv6iGuUPxaZIw+2/SS5BQcAwRaH5uxjmFbyM6p/kmMBlptltObW6XxiccqWhTRZZCaFAktkiMlFXOzX/2azydz2STsm+5EB+pOcNaXsgsHx2JWijm6GCTQhvY/uwUOlkSjgsRBjfyKsjTE+8NJlcK10jrkxrjHNYKSSzCJi0xbqQJeVgKPSAfPVHGdsjQDWFX7QiqWvQTcWtGAvw5NEW/AK9GAB25O4qudV7E+ZIb+LUGjU9Dq3QoNRJrOwL4zx5aMlPua/d9lfWu6dhVV6iDMunCF++xTopkuU2OY9F/lS25UJmd4yzaSOfHC5lVl+Ya3zikQsUfCm95Sr3oAR23DeiYRT0wn523BgRCuAZcCYMCcHSEZ0sosb2UeKE2zlwkfBohfIrb0c10yl7Diky5c4JC4WQs8HRSdntpXPY+tvyTrxhtSQeYFrCrNZrfZTG39U59VkF03aGNQhYCFWIqhWMqQ0xoBdHclRNdVEgxJjwlwvR/XvHALaJOJp3AcK6kOpDZi2F+5vdYEFgXnlmUwcVRdCoT8V4a8QQ+Q7i01CawePZFnqjvh/l+bxUb3eKb+NFT9p9nbraTPZOnQwt6X8BfMDdrghTnp/OYuuMDggF4Z6TeCwZAdNkykXzqLD8HjBbysYeLR56uO54LZlLYcvSE5Irh1GZj9wQ5siDTS6suM/7zsor0B3XZqoQB5eImFgHQxR+wvRzdkAx0/JYk2dAk9PTqiQCtxJMuaSvxmp+2J2zNjKsJxnxIsAKCOOk0+Jq+B+ZntVaeNudzKd3gzlh6wnR1AcO4tXACi3C6RLU7zqn5WDUHUGf/h8M51ffmvY8WON2FL7f5AVLK//YEnUi5zo7d5bEf+WvzX+qaMSt5XGR2+x2cgZBy/ZZKRLZoA4uoHciqNG8CEYysCdEEkOKUjKK9WnR+8Pe+6YOzP/unLJZkQFHzv/b55lbpHqMr2EucPsZymF6AeoTi6fZf2lAP+itnGM7dS+Z3tSpVRl1Z/egpHJqgj1MxCAPyTEs4QjVNXt10tb6bGiGAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "Pilgrim's Pride Water System (NC0353130) is probably downstream of Asheboro's outfall 001. I did not confirm where its intake sits, so this rests on an inference.\n\n- **Asheboro outfall:** A DEQ permit document gives outfall 001 of Asheboro WWTP (NC0026123) as discharging to Hasketts Creek, in HUC 03030003. That HUC is, as I recall, the Deep River watershed in the Cape Fear basin.\n- **Pilgrim's Pride system:** The 2022 DEQ PFAS sampling data list NC0353130 in Lee County with an \"INTAKE\" sample point (NC0353130-S01). That makes it a surface-water intake.\n- **Where the intake sits:** I found no document giving the intake's exact stream. The Pilgrim's Pride Sanford plant is in Lee County, and I'm assuming its intake is on the Deep River or the Cape Fear River below the Deep River. If so, it is downstream of Hasketts Creek.\n- **A related quote:** One Jordan Lake document says wastewater discharged to the Deep River enters the Cape Fear River upstream of \"our point of intake\". I did not confirm which Sanford-area user wrote that.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

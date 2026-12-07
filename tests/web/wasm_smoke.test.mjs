@@ -63,11 +63,15 @@ test("PROFILE call_list_one for Asheboro: 77 rows and a relate.plan/v1 tree, Pro
   const ops = [];
   const walk = (n) => { ops.push(n); (n.children ?? []).forEach(walk); };
   walk(r.plan.root);
-  assert.equal(ops.length, 14);
-  const seek = ops.filter((n) => n.operator === "NodeIndexSeek");
+  // relate-wasm 1.5.0 (wave 6 A): 16 operators, was 14 on 1.1.0. The seek on Outfall(id) is fused with its
+  // first expand into one counted operator, and its two steps are listed under it with actual: null.
+  assert.equal(ops.length, 16);
+  const counted = ops.filter((n) => n.actual), folded = ops.filter((n) => !n.actual);
+  assert.deepEqual(folded.map((n) => n.operator), ["NodeIndexSeek", "Expand"]);
+  const seek = counted.filter((n) => n.operator === "NodeIndexSeek");
   assert.equal(seek.length, 1);
   assert.match(seek[0].details, /Outfall\(id\)/);
-  assert.ok(ops.every((n) => Number.isFinite(n.actual.rows) && Number.isFinite(n.actual.db_hits) && Number.isFinite(n.actual.time_ms)));
+  assert.ok(counted.every((n) => Number.isFinite(n.actual.rows) && Number.isFinite(n.actual.db_hits) && Number.isFinite(n.actual.time_ms)));
   // The same option works for the row check and the upstream walk.
   for (const [name, p, rows] of [["reach_check_row", { ...params, pwsid: "NC0410020" }, 1], ["upstream_of", { pwsid: "NC0410020", include_emergency: false }, 609]]) {
     const q = await db.query(db.queries[name], p, { profile: true });

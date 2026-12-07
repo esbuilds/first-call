@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First Call: the same tools on other graphs</title>
+<meta name="description" content="First Call's graph tools on other graphs, each opened from a short JSON profile and run in this tab.">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="anygraph.css">
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js"));</script>
+<script type="module" src="anygraph.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="mark">
+    <h1><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 4 H46 A14 14 0 0 1 60 18 V46 A14 14 0 0 1 46 60 H18 A14 14 0 0 1 4 46 V18 A14 14 0 0 1 18 4 Z" fill="#0d141a"/><path d="M2 18 C20 16 22 30 32 32 S44 46 62 46" fill="none" stroke="#f4f7f8" stroke-width="8" stroke-linecap="round"/></svg>First Call</h1>
+    <p>The same tools on other graphs, each opened from a short profile.</p>
+  </div>
+  <a href="index.html">The NC water page</a>
+</header>
+
+<nav class="pick" aria-label="Examples">
+  <a data-ex="nc-water" href="?graph=nc-water">NC water</a>
+  <a data-ex="relate-cargo" href="?graph=relate-cargo">Relate's Cargo workspace</a>
+  <a data-ex="neo4j-npm" href="?graph=neo4j-npm">Neo4j's npm packages</a>
+  <a data-ex="fda-predicates" href="?graph=fda-predicates">FDA predicate lineage</a>
+  <a class="own" href="#sec-load">Your own graph</a>
+</nav>
+<p class="msg" id="msg" role="status"></p>
+
+<main>
+  <section class="plate" aria-label="The walk, by depth">
+    <div class="draw"><svg id="draw" viewBox="0 0 640 560" preserveAspectRatio="xMidYMid meet" role="img"></svg></div>
+    <p class="key"><span><i class="dia"></i>Start: <span id="k-start"></span></span><span><i class="named"></i>Named</span><span><i class="reached"></i><span id="k-reach">Reached</span></span><span class="m" id="k-cols"></span></p>
+  </section>
+
+  <div class="pane">
+    <section class="answer">
+      <nav class="starts" id="starts" aria-label="Starts" hidden></nav>
+      <div class="figs" id="figs"></div>
+      <p class="line" id="line"></p>
+      <p class="caveat" id="caveat"></p>
+      <details class="floor" id="floor" hidden><summary>What this leaves out</summary><p id="floor-text"></p></details>
+    </section>
+
+    <section class="tools" aria-label="Tools">
+      <ul class="try" id="cards"></ul>
+      <p class="past" id="past"></p>
+      <details class="ran" id="ran" hidden>
+        <summary id="ran-sum"></summary>
+        <p class="ran-note" id="ran-note"></p>
+        <pre class="ran-cypher" id="ran-cypher"></pre>
+        <details class="ran-plan" id="ran-plan-box"><summary>Plan</summary><pre id="ran-plan"></pre></details>
+      </details>
+    </section>
+
+    <section class="sec" id="sec-remove" hidden>
+      <h2 id="rm-head">Remove one</h2>
+      <p class="sub">The walk runs again without it, read-only: nothing is deleted from the graph.</p>
+      <div class="rm"><select id="rm-pick" aria-label="Relationship to leave out"></select><button type="button" class="go fill" id="rm-go">Walk without it</button></div>
+      <div class="rm-out" id="rm-out" aria-live="polite"></div>
+    </section>
+
+    <section class="sec" id="sec-records" hidden>
+      <h2>Supporting records</h2>
+      <p class="sub">Each removable relationship is left out in turn. If the list comes back the same, it stays out. What's left has nothing spare. Another order can leave a slightly different set.</p>
+      <div class="rec-out" id="rec-out" aria-live="polite"></div>
+    </section>
+
+    <section class="sec" id="sec-source" hidden>
+      <h2>Source check</h2>
+      <p class="sub">Each relationship behind the list is looked up in the authority's own records.</p>
+      <div class="rec-out" id="src-out" aria-live="polite"></div>
+    </section>
+
+    <section class="sec" id="sec-past" hidden>
+      <h2>Past records</h2>
+      <p class="sub">Each date leaves out what was not yet on record, or no longer was, and the walk runs again. Nothing is deleted.</p>
+      <div class="rec-out" id="past-out" aria-live="polite"></div>
+    </section>
+
+    <section class="sec" id="sec-chain" hidden>
+      <h2>Notice chain</h2>
+      <p class="sub">Each row under the row it came through, one depth up on its path.</p>
+      <div class="chain" id="chain-out"></div>
+    </section>
+
+    <section class="sec" id="sec-list">
+      <h2>The list</h2>
+      <p class="sub" id="list-caveat"></p>
+      <p class="cols" id="cols"></p>
+      <ol class="rows" id="rows"></ol>
+      <button type="button" class="go more" id="rows-all" hidden></button>
+    </section>
+
+    <section class="sec" id="sec-prof">
+      <h2>What carries what</h2>
+      <p class="sub">The profile this graph opened with. The tools take every label, step and word from it.</p>
+      <table class="prof" id="prof"></table>
+      <details class="raw"><summary>profile.json</summary><pre class="json" id="json"></pre></details>
+    </section>
+
+    <section class="sec" id="sec-load">
+      <h2>Load a graph</h2>
+      <p class="sub">Your graph opens in this tab, and nothing is written back to where it came from.</p>
+      <div class="load">
+        <div>
+          <h3>From files</h3>
+          <p>Two files: your graph and a short profile. Start from this example <a href="data/graph.json" download="graph.json" id="ex-graph">graph.json</a> and <a href="data/examples/nc-water/profile.json" download="profile.json" id="ex-prof">profile.json</a> (NC water). Up to 50 MB each.</p>
+          <label>graph.json <input type="file" id="f-graph" accept=".json,application/json"></label>
+          <label>profile.json <input type="file" id="f-prof" accept=".json,application/json"></label>
+          <button class="go" type="button" id="f-go">Open</button>
+        </div>
+        <div>
+          <h3>From Neo4j</h3>
+          <p>Copies what the profile names into this tab and closes the connection. Nothing is written to your database, and the password isn't saved.</p>
+          <label>Neo4j address <input type="text" id="n-uri" placeholder="neo4j+s://xxxx.databases.neo4j.io" autocomplete="off" spellcheck="false"></label>
+          <label>Database <input type="text" id="n-db" placeholder="neo4j" autocomplete="off" spellcheck="false"></label>
+          <label>User <input type="text" id="n-user" placeholder="neo4j" autocomplete="off" spellcheck="false"></label>
+          <label>Password <input type="password" id="n-pass" autocomplete="off"></label>
+          <label>profile.json (leave empty to use the open example's) <input type="file" id="n-prof" accept=".json,application/json"></label>
+          <button class="go" type="button" id="n-go">Copy in</button>
+          <p class="n-msg" id="n-msg" role="status"></p>
+          <p class="n-hint">To try it with no Neo4j, Relate can serve the NC store on this machine with one command (<a href="https://github.com/esbuilds/first-call/blob/main/docs/neo4j.md#your-own-neo4j-in-the-any-graph-page">docs/neo4j.md</a>); then enter bolt://localhost:7687.</p>
+        </div>
+      </div>
+    </section>
+    <p class="foot" id="foot"></p>
+  </div>
+</main>
+</body>
+</html>

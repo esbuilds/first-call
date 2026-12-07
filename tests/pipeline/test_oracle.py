@@ -57,7 +57,13 @@ def oracle():
     return walk, people, swept, notice
 
 
-def test_oracle_agrees_with_the_cypher_sweep_on_every_outfall(oracle):
+def say(capsys, line):
+    # Printed even under -q, so the README can quote what a judge sees.
+    with capsys.disabled():
+        print(f"\n{line}")
+
+
+def test_oracle_agrees_with_the_cypher_sweep_on_every_outfall(oracle, capsys):
     walk, people, swept, _ = oracle
     sweep = json.loads((ROOT / "web/data/sweep.json").read_text())["outfalls"]
     assert sorted(swept) == sorted(row["id"] for row in sweep), "the oracle and the sweep cover different outfalls"
@@ -68,11 +74,14 @@ def test_oracle_agrees_with_the_cypher_sweep_on_every_outfall(oracle):
         got = (len(river), people(river), len(buyers), people(buyers))
         if got != (row["river"], row["river_people"], row["buyers"], row["buyer_people"]):
             bad.append((row["id"], got))
+    say(capsys, f"{len(sweep) - len(bad)} of {len(sweep)} outfalls agree with call_list_one")
     assert not bad, f"{len(bad)} outfalls where the plain walk and call_list_one disagree, first: {bad[:3]}"
 
 
-def test_oracle_reproduces_asheboro_and_the_notice(oracle):
+def test_oracle_reproduces_asheboro_and_the_notice(oracle, capsys):
     walk, people, _, notice = oracle
     river, buyers = walk(ASHEBORO)
+    say(capsys, f"Asheboro: {len(river & notice)} of {len(notice)} notice systems; "
+                f"{len(river | buyers)} systems, {people(river | buyers):,} people")
     assert river == notice, "the river walk should name exactly the ten systems in the July 22 notice"
     assert (len(river), len(buyers), people(river | buyers)) == (10, 67, 1_322_885)

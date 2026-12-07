@@ -93,7 +93,8 @@ test("on a phone the contact moves under the name: five columns that fit 390 px,
 test("on screen the phone comes first: rank, number, name, then the figures, at 1440 and on a phone, and row 1 is labelled the first call", () => {
   const html = read("web/index.html");
   const screen = html.slice(html.indexOf("/* ===== The chart sheet"));
-  assert.ok(screen.includes(".cols, .sys > .rowline { grid-template-columns: 22px 118px minmax(0, 1fr) 50px 88px 64px; }"), "the screen grid does not put the phone second");
+  // The name column keeps 130 px (wave 7 H); narrower panes switch to the two-line rows by container query.
+  assert.ok(screen.includes(".cols, .sys > .rowline { grid-template-columns: 22px 118px minmax(130px, 1fr) 50px 88px 64px; }"), "the screen grid does not put the phone second");
   for (const [k, area] of [[6, "1 / 2"], [2, "1 / 3"], [5, "1 / 6"]]) assert.ok(screen.includes(`.rowline > :nth-child(${k}) { grid-area: ${area}; }`), `cell ${k} is not at ${area}`);
   const phone = screen.match(/@media screen and \(max-width: 560px\) \{([\s\S]*?)\n\}/);
   assert.ok(phone && phone[1].includes(".rowline > :nth-child(6) { grid-area: 1 / 2 / 2 / -1; }") && phone[1].includes(".rowline > :nth-child(2) { grid-area: 2 / 2; }"), "on a phone the number is not on the first line");
@@ -285,8 +286,10 @@ test("Edit view: opening it runs nothing; the guard is reached only from Run and
   assert.ok(part.length > 0, "edit view section not found");
   const open = fnBody(app, "function showEdit()", "function editParams()");
   assert.ok(!/db\.(query|editRun)\(|runEdit\(|frame\(/.test(open), "showEdit calls the database or runs");
-  assert.equal(app.match(/db\.editRun\(/g).length, 1, "one guard call site");
-  assert.ok(fnBody(app, "async function runEdit(", "$(\"qedit-run\")").includes("db.editRun("), "the guard call is in runEdit");
+  // Wave 6 A: the guard runs in the Edit worker, never on the page's engine.
+  assert.equal(app.match(/db\.editRun\(/g), null, "the page's engine runs edited text");
+  assert.equal(read("web/edit-worker.js").match(/db\.editRun\(/g).length, 1, "one guard call site, in the worker");
+  assert.ok(fnBody(app, "async function runEdit(", "$(\"qedit-run\")").includes("editCall("), "runEdit sends the edit to the worker");
   assert.ok(app.includes('$("qedit-run").addEventListener("click", () => runEdit(false));'));
   assert.ok(app.includes('$("qedit-plan").addEventListener("click", () => runEdit(true));'));
   assert.ok(/else if \(v\.dataset\.view === "edit"\) showEdit\(\);/.test(app), "the Edit button opens the view, it does not run");
@@ -300,7 +303,7 @@ test("Edit view: an edited run never writes the page's records, the map, or the 
   for (const forbidden of ["traced", "runs.set", "pending", "__firstCall", "shownQuery =", "map.", "callList", "setView(\"plan\")"]) {
     assert.ok(!part.includes(forbidden), `the edit view touches ${forbidden}`);
   }
-  assert.ok(!part.includes("PROFILE") || part.includes("{ profile }"), "PROFILE is passed through the guard, not built here");
+  assert.ok(!part.includes("PROFILE") || /\bprofile \}/.test(part), "PROFILE is passed through the guard, not built here");
   assert.ok(app.includes("planLines(r.plan)") && app.includes("function planLines(plan)"), "Plan reuses the plan tree renderer");
 });
 

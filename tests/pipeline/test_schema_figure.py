@@ -59,7 +59,7 @@ def test_figure_shows_every_label_and_type_with_the_store_count(tmp_path):
         assert count == n, name
         assert name in shown.split() and f"{n:,}" in shown.split(), (name, shown)
     total = f"{sum(labels.values()):,} nodes, {sum(types.values()):,} relationships"
-    assert total in out and total == "12,874 nodes, 19,042 relationships"
+    assert total in out and total == "12,874 nodes, 19,046 relationships"
 
 
 def test_committed_figure_is_current(tmp_path):

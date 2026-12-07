@@ -1,0 +1,677 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": false,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 4,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_fetch",
+    "web_fetch",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search"
+   ],
+   "uncached_input_tokens": 14,
+   "cache_write_tokens": 5053,
+   "cache_read_tokens": 48999,
+   "output_tokens": 1357
+  }
+ ],
+ "tool_calls": 11,
+ "web_searches": 4,
+ "usd": 0.0711,
+ "wall_s": 23.5,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "NC4019010 CHATHAM CO-ASBURY SDWIS purchases water from NC0319050 Chatham County South Chatham"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"NC4019010 CHATHAM CO-ASBURY SDWIS purchases water from NC0319050 Chatham County South Chatham\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+   },
+   "tokens": 492
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 787
+  },
+  {
+   "kind": "web_fetch",
+   "direct": false,
+   "input": {
+    "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-050&year=2022"
+   },
+   "error": "url_not_allowed"
+  },
+  {
+   "kind": "web_fetch",
+   "direct": false,
+   "input": {
+    "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=40-19-010&year=2022"
+   },
+   "error": "url_not_allowed"
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for u in [\"https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-050&year=2022\",\"https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=40-19-010&year=2022\"]:\n    r=await web_fetch({\"url\":u})\n    c=r[0]['content'] if isinstance(r,list) else str(r)\n    import re\n    i=c.find('Purchase')\n    print(u,len(c));print(c[:200]);\n    for m in re.finditer('Asbury|South|Sources|Purchased',c):print(c[max(0,m.start()-150):m.start()+250].replace('\\n',' '));print('--')"
+   },
+   "tokens": 454
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Chatham County Asbury Water System 40-19-010 local water supply plan purchases water source"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Chatham County Asbury Water System 40-19-010 local water supply plan purchases water source\",\"Chatham County South Chatham Water System 03-19-050 sells water Asbury\"]:\n    r=await web_search({\"query\":q})\n    for x in r[:6]:\n        c=x['content']\n        print(x['url'])\n        for m in re.finditer('03-19-050|South Chatham|Asbury',c):print('  ',c[max(0,m.start()-150):m.start()+250].replace('\\n',' '));break"
+   },
+   "tokens": 568
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Chatham County Asbury Water System 40-19-010 local water supply plan purchases water source"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Chatham County South Chatham Water System 03-19-050 sells water Asbury"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nfor q in [\"Chatham County Asbury Water System 40-19-010 local water supply plan purchases water source\",\"Chatham County South Chatham Water System 03-19-050 sells water Asbury\"]:\n    r=await web_search({\"query\":q})\n    if isinstance(r,str): r=json.loads(r)\n    for x in r[:6]:\n        c=x['content'];print(x['url'])\n        for m in re.finditer('03-19-050|South Chatham|Asbury',c):print('  ',c[max(0,m.start()-150):m.start()+300].replace('\\n',' '));break"
+   },
+   "tokens": 2546
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 110,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": true,
+  "question": "Does CHATHAM CO-ASBURY (NC4019010) buy water from CHATHAM CO-SW CHATHAM (NC0319050) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC4019010",
+   "seller": "NC0319050"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 110 (answer with true or false): Does CHATHAM CO-ASBURY (NC4019010) buy water from CHATHAM CO-SW CHATHAM (NC0319050) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01HKpVbVZmgarfpddNy3ikoF",
+     "input": {
+      "code": "r=await web_search({\"query\":\"NC4019010 CHATHAM CO-ASBURY SDWIS purchases water from NC0319050 Chatham County South Chatham\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01NRpZE2T9mvjfim8SKZZ1qt",
+     "input": {
+      "query": "NC4019010 CHATHAM CO-ASBURY SDWIS purchases water from NC0319050 Chatham County South Chatham"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01HKpVbVZmgarfpddNy3ikoF",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EqEGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGqXO4j5yJBn/KDCLBoM140PlbaxYvuBYiFcIjBZxPfPKRmATqZJZP9LjftrFyQG9E03yDMplj6yQrW7NUy2QIij+jO3RTGB1jKoThwqpAV2LiP9pfhE6ABNz11N+TA9ONq0Er+GBOkOd0blzxWhk6aMc9AJaY3Qr3h9+sPDHr1w6FEK6lJjNpuNSztTNEE1BOiRUCFs8HaCkGbTc+Ma+vjENWi5zl+WCqAbq7pQ3h0b56kfQLi9DZYYhnLk7782C0vhvIzQZacMEEngSVoLRpxUFhhc5+aBlMMtc+u0KzM6f7FY3t1QkwYJXruS4BuPuQcqKfg5vRsfpVjuTgJsfdrCCsrJ/fsmVF53v5It+v/4nTkRdITybuQBOcLwXBoePnMEBRZmheninxg5yUWxf/sS+9my0PERR+ob7wJKZFgNv39hR0tw+t5e063XZRISU9sxBOqWKyiQZTGOpyq/ToDxRkMBKzK9++fmTHFekNBqtLd43jxDS/c1FSBFOc+oNVhNfqdf3Xwwb5RWmK35BBy0YbcSdbWE9kNxiAmxhczaD+96Qa9/hUEc+o+mlgppLXitnEhhGV7IAEdcubLbJd/BCzCpfvtDHcKiEkezrtzoRGXDuMztvierdFAyQmN//wSR4TCEtIhiu8VndPiwm0eSWfuzkP3zugw8HiDDeNbNV/8/5ZqsIgghm0qg3mUXtM+QQnXxT+YN4aWKj+i5H070LiyjpwUBmkZRRfwTbe3MhBNWRK+QdG1H8nrz1dkKbquNVaZg61bwdW2zefg2TpTydVGu6LLA2gaZDM+l2t/lm08jSBONmU1rkQ9HWI022Yn1farxjQG8+n6pmEXzUCd4Wim/6bW/v+tQ4gIVm+cjADViF34Y51mWbIm0nds+gHe8fpIF6I0Gvv/PGnhlQLDku4CZD/XQpLb2ZHORbYxoHBI1BxC/wIcs/QWjN/9tBjujW2frK5bHRK3hVOgYZjyG4MzCpAYKLDm3LgnIK/yR7lyfGAM=",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-53-010&year=2020"
+      },
+      {
+       "encrypted_content": "EvoICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKTqSSNtWOO7huLz6xoMU887SbAw5lYgAgArIjBKi+SvDK5JT+Q9S37j/NO9+1tg4wsEQMgg97FQAk4mimEYHulD3c1Ze/4ROt9O77Qq/QdWplcb+7O6Npd4/5J9BvnlgRdcxM1MrhN9xFdIQvGmdsjFfBnFWt9H6TKlpbPTqli9mjJFpAZPYtDucoXSJ3T4/O3kUbXsWW/CXAe+NONaGm4Zy9XOZ5MIr2yDQjnHuZhoZckk9aWgoy/VITnAFB1/gBcEDJzteOUVTpLT7g8tOwoBlNgD4YbHQi0zmaM/gVmTvkGWHDKj05742zs2Q5HT4lX3+DW2SDJFT6Gz0mXzBvlXZG5+GtL+z5nkN22r7bhz3Trs8GPInxFAIYAOKoRb9HRpgfZBH3iLpe3Cw+PeCFJJtqAstSI9zBamYaxz+f6fJDizhpGg3ba+t2l6DHvnSKvY6OVbjkCYBFghljPFSUrCSUgoGQrTv7X/cA+WsJUqbONpEs9nuOgZIujwnoxplj/ODGXuVDsP2N/9VbtCtUa9oQ8ktkSyiGNbVV1RaRmNgzlyU12gn7thqO0v8BZIDSBy9nJAlIyzex9etDpfNu4xmtTYJ8iIMsPRSzEQHKRQXY5/OzfkugU6UO1zKkYbhQrEsv1LbxoRTdHs+ObhQNn4AIbxYTheoTmlgAeJY2eYr3p1m7TM91pJq/nxCv/nmQ6uIXl/Yvgu4qefgedB+GNRcVloFZiBW7/UbKL1itEgKTdn8P6JaqENAk+ct1fLBG6NskdYed0jE9aLgGWWhiu7c6YIKJ6odbYPtX5q8mSX5Lmn2YfPiDToaPixXUMk0pq4e2KeupGR8wxf03ZP4Um+1+ClTCMdksifNHAHv/l8m675RrCjeVC1WOSkxyOOsXrtMx4GRTtipSoPAEiXTSJUSE58ZdZWvb55uNYC9i2rTaOU2/YMNjhZmAanwy9s0I5X98QbKy4OvfsUm91Po/6hQA5uM0nMoKFbqwgtjfd3EzZ/E77AudLEvReGN6zJYgrjIeTqiabRioDtuhGNwuNCOXaxj85vPVFfl8OzWSnu0XwipA3wMi+A7x5NT7eJbuXKWqbaQ+Ygn5RflSHFaHPQs52m5Me0WmHjD2QvbhiJrg34YH5t8Ndr9XKduRAnaAEB/I0eVvTcU+p9mHDr9u8YlDRlyGxBRTTiyBpLzqcwWvEF01rAWsZOZ1PdvV3h/PNy0o1hjVrtydGv0WRN2ePK6FnnSSNCJJuDT+Bk/gpcuHXK1FZSFWL1Fzdd7oPf1wQ9UQa3QqPBc6rvPaFQxmR8Mghl9U4MmLieSIq0gz4vhxf9zYDvRnUjwcNhP3EHwEYXu7hVRdnWKU8/oqqeTSh9744SkXOnbr3VhZaIR3Gl64he8I+LtiUhOVUhg5zTBCiM24/BzWzcg6zF864NO78x+Kf0y4UyV2N+DS3S321R6yTYPYR0Ebdq7ZfaGAM=",
+       "title": "Water System Conservation Status - Water Resources",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/conservation-status"
+      },
+      {
+       "encrypted_content": "EpcLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDL3R9vCtRLi5fW1oPRoMdY2jvG8mxJjWo0QeIjCg+ahAsPW4k0oYO3LXTG9WXNSFVj95SolP/KvJGTO5XZXr6Yq4+JSyVIaKzn3A5eAqmgpZA3e1xT0tNt/W672lMgVpwMaG0csN2YQJA4qiO/YrngrqJDWMpBpHqExy40pgXCYaSq/rEL/9noxJHQ+mWNLHJk0FJ3pfDjsSgeJ0cnEEnY2u6hIy3os5LYKK/B9tqHB03f+BvkLugkRFpaT59ar1QAAk8jh7/4fBXpnKRgP6oYy6bA1RHpglC+v0xMYVY/xeKozTXCiPNBzoM3PbguIC/Wfve76W4e1+gzQXNk0bYIX8rl1hR+YVIdpKyy8qRoJzGdiOsHao3tBQpuxTK0mk9Qnp5a/w3n+3uZAAmgXdFGWbnmTqmhpRjfyyLT9QWMQfABqqbCleOiuZbwl124kco8OLAXmxSar5e+9FP8YUScd5Fw4InNzSiD5q0JV/3oyrgMp1dRsv7X21/4f4bNpqSi0bqfdtpJeOEri7RW/+cL4l5SS3uFe0oErvMXTEHkIDGysccnulpvGhMTYGgpuU119QopctsOu/o8Y5dpHb2mxnIZzEbr610PvGtnYw4sCYloa/IT0cbZv0ssGediTLw8H6S2g3qd8QJat6FIuVkATdo0VWfqIGd5psB7qtFlHR/YIxovuhvBAe+vvTlkN5diNR+GRLvHFtgHAG7tk0Y+8YIkuthw5gn/YGtsaZNt/Kvg5Ica9PSti+uMA972RmiuGcQNJsHz5CQ9e+hzo+JJBouUdEo7OQk0U6pRJgtvGYXHgTYXnIiKiBqZHeE/MLNrOTcsJEwaGHwmOLdmODNCRO8bBxhNY4uxObjQT6yClJwilUP+JgYi7pPQU7vZOIahI1Zjdabin8E1fv+V2d2FpZzZzesDO9WVwimBAFMBO57qrXKejFMjnOsyLOjBQLdeVoTPnJAzW/WQopGe3N0lYtkG+0h4/ToL1PLYQqwr25Ikfp1AMyA/aNPktJzc1W64d3MUY4lR+eSwaYig2oNQL/vsUDlUJV1UhUPl+lE1vT5nlA8fTJmGi1miELEJZmR1BzjifqIXIeoLIYqifocSDg2gfoKMiDvTQfFrNYE7IK1p2JtCSxbmlmOg9wPECOJJKduQP0kvDkzHcjy9Iwy3E7kaPmtHLI9Fpczn8LoR+OE1g6xyiwlxiy4RaOkjfBlRlF9hnaLMLI6RchAEmWUy7r55lNy8FUMMWr7azK3uAxZHY0jEDS1xkkQ6cT4KPTxlJU2vHwOJCKGFy037LL4P6itW/g+WWLEjcaFtDhpyTs9MW/FvHJXwDfCKXrWF0cUHPIYS0FmcfYR2JUGDFsBtRQptQv++3q9wtkRN7q8UGUHq57Z9Q7++UrWKSqwwWYTO6gDRFQvVUjv0PWp1/PRjaKqMyxI+ecFiGYpvRQv93yLm6v0NXAxulI5k3T4cdT00G5vmYa6I0q94uib/JEmI8Ff3owU3M+qIg1rBSwKZ+CLLlls6360ULnGySNPJQCfZ+/dGEZ/JqgnOXjZmPkOMEWZjJduFdbZM65d10M80l4xxxoOZYiQnGoTiPN1qIDjbC6LaRyl1FDc571uyVWWYR2kwidySmah7QCeUEXV07qsST+pGeM/5/1x0bXHyrHJaaPTbQcVpZ/nG3l24X7MFY2Y7hVjkAaPUIPFueJwYx7GCbxS1Ef2XLtBwa4gfYmms+bJdX9CUQuh+q6Y5WJqtx6TlAfHtK41vpCocBEaPylA1jXM1fK4QmHlmUh3Rf05BakZApWBVUGh8TjcbABNA0khOHhcOOXcjNHJnVn23y9IP6M7yKMYd/LGAM=",
+       "title": "4-2024 2023 Annual Drinking Water Quality Report Chatham County System",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/107"
+      },
+      {
+       "encrypted_content": "EukHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBZYGnPu9HzkjljgNhoMy08+RaMLyRDLm8BCIjCbyPB4tKkr1vMV+wzqtNFX0SaWcxO0l7ol8WBVP7sT7CT3zhgcyEsrSb7MUL7Y+/8q7Aazp9uSC1UmPWAgAIlIG0KfZf6DclxYBUUc7ldLDM8a6Vv650dDN90uWs21/e1pf6YddrwD9lIdqpnO+9mp9Wkpt8m0g+QLVLqzAVh/teg1eBW8bpUP/GnSk8obVomdSoU10DIism0kGGkNHOgzoOLFLevRf2tJePhxbENNI9S562EB3pgdb58wQjrO/b69NW9VsvW9PmWqnRJw0XKJ9LN42OYW2EvP4Z1lZcGYNmEscC8pvegcEeXTGhlQ8nMNdOAjicr+BSzCe68cK/cee8GVoRErMIMuOyeT1KTl46/Dgz6bgSYdWm+Bqs1ZB7I8O6p5z1AjAmn8qO4qvewbKuMYr91NhWZW/or9p2u4LN2TWyceDI2R0Q5xhZLmd20vRFrdleXAwkr09ixhubwbw4LlZ4ZMTQIgv3h4Ea3ZvESmySd4l4zaNdsSRKQsoZk77kNtFjTfR0H0UdXw6imtKkD491KXJpwoS/YMfVwStxnrN1joxuQue9PNntsvKHIQUdhttg01xtRWl96xYzwhpVrA3JfQmazCtXsLmJl9xRpFrZS6caFAxpDB3/dZClbUhxgm9GMIOqXfy6sSmrNPN+eGP6vA9/wOKAb3SxQLWSxz5aO2daxYUE2vzeD/BUhQcHnJrnSZBZKFc8PpB/WP2WBUu3gUY5130U4ubEtX7qxchVNpmZf93ltgur5Mk7ZgeF+CpXLCz0Zqc9dCg9CS4ZpRCoAT6VGRCdv/ffhJuVaH7YfhPfYmM0zbYeiSTdelJRUSzPBl+G4slvPDjOpp17tfmips9L/lm67RE7djK0JIjkdO3Kb+DcY5at1MkU/lu0UINXFlEJ7iivgx7X9h0/e3Zx7HMBURRjpOWa1VbjvJFEhNBTdMNc+y5TSMYinkgzfYV4OR+VrRnt+c/j7EkyQrDsC8hSXHEKVJvsu/m2itSBQK/cdgCum+ET8rmkHW/Gz3Wj2+Vb1FmpyZ52X9kcmRXOqU90ynG1XeZchYnNqSuc2mrD7ueZ79ZKlipx4n71uLCSJU494u4VUw15I2WaPAe9GYkZAPsXptBoYN4FheaXBTj32VV4jHMIIi3pg58grNJxnqg7tbvZ8NkTmgrGV1mO5gsHDjhGUW5+VxpvPEiEF6s/M8z4seVrudwLKJZfoWS1Lx2EElrLwJJCQYAw==",
+       "title": "Chatham Co-Asbury Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/chatham-co-asbury"
+      },
+      {
+       "encrypted_content": "EroBCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJ1S44E8nLTbnbr0rxoMDeB3javngfLyKxalIjC43POb1/p1rs9AVyOLpSL80+i4Z7k4lYg0xrHNZMMlSzMkmTaTmkLXy53WwW5wdsUqPgf9WpmmfSuZLCwtjDnbQg1Mc98M45oRTzYSLCIpccibO7Oy7G35se90MpUfcIMeDvnvZhmPhzUTDF6NFaRdGAM=",
+       "page_age": "304 days ago",
+       "title": "Nc",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-infrastructure/item-g-1-2026-february-pfas-study-awards-funding-scenario/open"
+      },
+      {
+       "encrypted_content": "EuAICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAILFaL1RDTXbq9sjRoMjyjgJxiXrVxv2+NaIjBMFUhiowjjD5gHdooqxxBBL7wqXPOyQ9iFpfOAMAgXOXCm6PXLU7O4FC6Se+EiQJsq4wctOlaT6S3edMjclm8/7y+kiN46G+VFQniWnn/sgt1EgEvzOfspavvH+VInYyYDJ9Xe0GFZsuIw+1TGOawyy97lZCz/8JKvlm9hxIb219/qEPtiD96UqU+7jPACdi9LRpta1A/gVbAC+IYOmVZa4VV9KTMm2avHpOAnSdkj1XXsocbe3aZV3tFxMpQeOzciYdVTFY08ysgEQ1Mhqcz6u1OzD2DFPNkGGIaaKJBbnzkBBv7vpjNR+hycNjtPpsnvQvZk5iCryvsdo3BfFwlZuPEMq+QHDXrADgNgaZL/wg736SnC6zhtpd0P5Q7qf5243FFY0jLfMdldI33Lr+Z99xprt5mh40ILgv7ANncjGxbLQSSrkmywEshfLFcHhmfYUUiaFHS5CckLy3/DoH5yu8Q7FNwkx0F6sskrRJF3eFFFZfEKGdfDGpjzd1njaWkrplPqg+rvwIoGWXuETeNCdjf/ZOddxvbrvdSI5lwJDbdA07l3+fGlyNZ70q79YZQWLaVSPpEbcYMbOw8nC2hURHvDG2kY8tbHJvxPkTUiu1PP6TY+TqALl4S3afaY6YbHvOWYmumL2j2RpTJ3N/MA/jEKx2oHHp7jGlLScsVFoW49SXFUR0Q/Xi4nDT3usIgbENWZUPSyPL8QXlD8ZGoVj5cf1vglIDgupKU6zEDTCl8ljcjy1YmJbL9WDAvdU+KOzcNrcxMLiqs40gS6n2hraqsuZyYO3FURuohI4hmNXkWt+M0CII8gxGdkIlrFa0VKq1NCbR8lIWtCSzln8IX5TucjTnMihZ9GO1WTyXjAyINV+9qOv6xM1SNfOWqC4I6Awt7pQQZimSzoQUZqGt2dXi/NEB+sSgE7LiSxAyj0ddVm+T9Tk8impSs71bBwWju+Cx66ULOao54wq2UW8yK9pbMR1MoIOVEs0driNggns85VfSoDgUN2Z8aEowWMMbCyOQkRWxASttkYvTo1i3i+KwdskQaubVABS2nPR6E6shrklCTfeFPN/K2KNL69OILxTg0tccOwjZk8uQhufL7JE1dDkbTaCs0R7WC14hTvBp6NCMquXiukGozO5rB8k7I4O0hl9lt0kq8nuhsbNFlZHZRp6wRAKaVK1XqiYn5BbclS+QP8w4PiCTwLYYCTXbEakvML3Hr9As4aStGbCZKHlj9AffELEaiI1avpHACnhiL9i9Q0FbVy0fKho1MLOFb11iofZCdBZYOanIkh5OmRIjzCKukrhvIXspHRRX9xpiSweo+QFhHmkd0Pcnmzvg8RLz1P+6KA3dnZmmHH/+K+WdJ+YF9pAt8TuiImgux/7JoYB+4zIhgD",
+       "title": "CHATHAM CO-ASBURY Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/utilities/north-carolina/chatham-co-asbury"
+      },
+      {
+       "encrypted_content": "EsIECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNhn5JyRWhVw2AIhFhoME5L+onJrtTcQzZyGIjBfvE8ugXWK8LuDALSdidkjMqV1y99tJT0Y+YnTQgqce9qOpdPXLp+VWje8RspSagIqxQMpHlMDSjvsE1ecjoLFDkWCS8KxVGiAUC4jLqqPWnIZWK8NFpQRZDhycnCcNV+nPWYICYUgqkV6b4azZTU250GEh0RrTSd+t16nQwcWW8ebtVMrMT8gue5kJvTFPexG9KsaWDqXs6CqllkGru67sO4D29gX8vHAMsWhKPgQAqqoe+if8+Wpg4r0+I110A3O19mokFzJllSTO99/ZW0e4J5zeRdSGxZork8ntyCQOQu9cQAlLYSdccTfUdkqaZr0D24ktdP/RFrsIMAKrPfdpBOBSu2IGv8S9MEkzV39FIxCoiO2QX65CvsqcJObUN3Hfz8EqF3XxMZJEZzQOA7vQg8gEC3mn0qKNw052PAYDRfzmEcP/6rElrcyw1KWDnj0A/T0eKR1pk0kxvyk71QwzvcK+Cehw4yUApefx3M0na/aRn00p0tCz/s7EgbU7aFykCYq6W5pEiujV6VP74kH7gxXb9HEv1fc1kq5M9tVdrTP6axa/zl5BxI28ZLU0dKs7ULs/urPTGDKVM6MoQjvg4SlqktBrGjNDhHfs7UI/4vw/cxy4Rpl/6+W7418j8G81fdZOAU6NuTm19uoggTuDC1n+aMkCEsYAw==",
+       "title": "04/2023 2022 Annual Drinking Water Quality Report Chatham County System",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/106"
+      },
+      {
+       "encrypted_content": "EtYFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOZkykM1H/nFqLTWyhoM3jBZx6FagXtdioMEIjD4sdiLq5Mcfngi+v6XFC65zv1GukWK2ZQHQGt/vf2uIKPH5d9a2kV6IeHYO/sg8RUq2QRrQ0HL/GANDVUSuJqeVUanXYV4iOxKOlYPO3A84kpqB6z0hDM5eydOpu4w6WNuSo8St3J2p12ZzZostJh7Ujc21Tymcnr/krqWv9mrEFujEFiFX+GU+gW49oJuJyXxuu1rvsFkYSkQUkjh50f8fsP1QGEaJ7ypHXvPlDkqRcTml4QvyTeR9n4yDu/cPpvdig2b7eryH1GToyk6VdC9EpB7G2Yq/fiSa+rOXP+Atw4zio6xrlo6zh6/s91/5sZFQX8CtVkGmCw1oolR0zzw4rNYi96d4IypPakVKrXBy2t3gAC2vZ22kKMrjEQY7nvCg1hNPpj785K007G6URD1Y8FLbErWCedIRCon+aZF7+htcHjWsqKdxI1qY4qGJHz95uYP/y551sqBKxhZ7OXnuZO2tHCsn7Y2AbcB1t8FYP47wnYzTU6SBSXYCGd3IF5PWoldlhLdSX+KO8dE5AOo6dJpW3Q8pTNEehwAh5rHqAlvgSWmXuiXxvTk/zqr2z1aM4SFfxzoDEnedJ1SeR7UaAlJUC+PYJ6mkrAodp5iWmRMK1Ph4lcoM3wpwPxeHvH9J032TZcqdk7BV5TidVhDneuOtutKYug7fqFfrdZ54BnuT8lWdL7ASKeE3LSmwIE1+DRjg3sF58VHcMpjFHFwMc/Az0Wwzo5Thw2t3m2hAfJXRiRfzPXM1Q5VShwlEW9qeeI2cXksgFWQfHPraJWbRRR0s+bJsVDtg8IgSN29dNDiAdMxcYWzyURPI1AvWOt33iNLhMlI6VqfOzUAhBUKgngQ3nXjGfTtNnIdGAM=",
+       "title": "Sanford Tap Water Quality Report 2026 \u2014 Safe to Drink?",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/north-carolina/sanford"
+      },
+      {
+       "encrypted_content": "EoICCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBwSAIaE+uOAeGlB9hoMswYZaXcUyFoYt5LaIjCu/Fcj2T5Jn6ST0vlMoXlho49Ar9YreXo85nKRyQt6PT85qEAe1Lz3QAo9gTSVkbwqhQFMfNwjCaj6VBF6299IM4Fe+Iwh2Q5LG0hAq1V8/v0VfzUrjCl5K1vyCImcX/v1O60/sV0I1O5bVBsC/GXC+KyTKUnFSmeJ5ui2l+nWaP4+RsaocEmslbIw4bS4D3I49ps7AkB+oLC+IsxrGOSDfLGOCEkLJ2TvQwrQA5TqPdI3vRtKzj5/GAM=",
+       "title": "Page 1 NORTH CAROLINA DEPARTMENT OF ENVIRONMENTAL QUALITY",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/water-infrastructure/updated-ppl-iija-emerging-contaminants-projects-march-2026/download?attachment="
+      }
+     ],
+     "tool_use_id": "srvtoolu_01NRpZE2T9mvjfim8SKZZ1qt",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01HKpVbVZmgarfpddNy3ikoF",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLqyU0G8qYR+8hckcBoMPrZyX4UD9OHsjsF6IjDdddh8GvZnFF50FTu4z0FYT/+1WzNvbrJyqhl3YtNd4d43gV7bY+LxXg+JG6MHHSsqEjlDaFxZijWxgqSuIeuBPNthRBgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "5f2283634879657c6c6b90b3729a0631bff16fdf11c42c25bffa0c895f8ecaaa"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01HKpVbVZmgarfpddNy3ikoF",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_017zPxTZFgR6umMusC2hz2vZ",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"DWR :: Local Water Supply Planning\", \"url\": \"https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-53-010&year=2020\", \"content\": \"Pipe Size(s) (Inches) Use Type MGD Expiration Recurring **Chatham County Asbury 40-19-010** 0.4693 365 1.5000 2024 Yes Yes 8-",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "5449cf305f3e7b217b8499cdb2525473cfd087ad5418f602ae158ed33fc754ba"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_017zPxTZFgR6umMusC2hz2vZ",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQS5gUKEAgUGAI4AUIIdGhpbmtpbmcSDEJ3AQ2/sd9iIuxRvRoMA69JI3HHjwqO5zO7IjAdWmuSIyk5UaqL+nJe+3gMes4NqK+HmfAaoUTxuu1koYA1upouvjpHwbxLf9BDHpIqgwVjGLfLyLREK56cZWtWnw3xde6/fP1KYph4vvokafNjPaoSUbK5OlJJ9fR5GBuwSGUsuJ5em+sI57bRNOMJtSl11sS5h4AGASCSUfSqVRcyEJYL8NpuDb6sb7qHLzYWvhrfspRxW83t1d8AFvazm5LlX6Lmdzyv29d3AHe2L6tLSsrum4dZbruVbmm5XDEYQd9gLmkDuKiEiqO71L67zuhytqndQaQkQw7JD5bja7xJF9X916N/4aTHmGr2uqd6B9pdrZhhM6fjQfRVCQ6P+wQAYYQ1Dc7C9tWkB2p32oMQuAH1jfBIOaxxH6rbTNcSnQRTfo+jB8jryVggjDpQEKqvA820Kr6HI6aY05VOEBmJ9AFnfYM9fc+Ppw8c0HfezcnWvlxttGEZNRL7f80TYTCCOX6KIMaEnk/EIqaxwZLOpUQjjPTEdSwc8dk4CDyCksdIkUhyK2zSP9jShmY9c4Dd3N1uK9/ABLZbzYXcv/Di3UjWrUXdQ2sNQ2bOmyp9DUERH9a8Ht1bNlf5BszOq0yOsYFFOkuy3Lj7977Oxs+TvNIIDuDxmUFje2HiajxZvWgYBW5NJd6LEQ+JJO98ovw1IQ0YASJZv43Id9qDVCqzXTOEMIcRpFHlFhLz1K8ClreJFLNwSRezUfYu4uYuP6hqmZgUN/E6q6vlPAea8TKV1e5TUVJ2fYibnLjno+CmGUJFmY/zRWe5Ies24H0AQNbwkGjEG3tERbJK2NnQ3H+ZkuLdS31cLxj7O1kFaExpSEBBdpja28A99olSdxf7skmROMEyAo/n5ThLH11/IRapSK+ymAMuk61bAAgnq/Qh9QP7W/EW0VC5hjv1pUy+/lNtEvT7GAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01LSzDsTUj8wpr4mE9Nk3zJP",
+     "input": {
+      "code": "for u in [\"https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-050&year=2022\",\"https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=40-19-010&year=2022\"]:\n    r=await web_fetch({\"url\":u})\n    c=r[0]['content'] if isinstance(r,list) else str(r)\n    import re\n    i=c.find('Purchase')\n    print(u,len(c));print(c[:200]);\n    for m in re.finditer('Asbury|South|Sources|Purchased',c):print(c[max(0,m.start()-150):m.start()+250].replace('\\n',' '));print('--')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01TU9YR9vqAFcDMGkCV4atBq",
+     "input": {
+      "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-050&year=2022"
+     },
+     "name": "web_fetch",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01LSzDsTUj8wpr4mE9Nk3zJP",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "error_code": "url_not_allowed",
+      "type": "web_fetch_tool_result_error"
+     },
+     "tool_use_id": "srvtoolu_01TU9YR9vqAFcDMGkCV4atBq",
+     "type": "web_fetch_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01LSzDsTUj8wpr4mE9Nk3zJP",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01WjrZhi4BC2Z7XHuGLCEM7Q",
+     "input": {
+      "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=40-19-010&year=2022"
+     },
+     "name": "web_fetch",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01LSzDsTUj8wpr4mE9Nk3zJP",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "error_code": "url_not_allowed",
+      "type": "web_fetch_tool_result_error"
+     },
+     "tool_use_id": "srvtoolu_01WjrZhi4BC2Z7XHuGLCEM7Q",
+     "type": "web_fetch_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01LSzDsTUj8wpr4mE9Nk3zJP",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-050&year=2022 72\n{\"type\": \"web_fetch_tool_result_error\", \"error_code\": \"url_not_allowed\"}\nhttps://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=40-19-010&year=2022 72\n{\"type\": \"web_fetch_tool_result_error\", \"error_code\": \"url_not_allowed\"",
+      "stdout_trimmed": {
+       "chars": 302,
+       "sha256": "27d31e3be3aea99829cbbbfa0381e08a320987cf0fd4d891b61b4ca50ab70705"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01LSzDsTUj8wpr4mE9Nk3zJP",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01Lzqc9uefnqTDJJSqEFrGYA",
+     "input": {
+      "code": "for q in [\"Chatham County Asbury Water System 40-19-010 local water supply plan purchases water source\",\"Chatham County South Chatham Water System 03-19-050 sells water Asbury\"]:\n    r=await web_search({\"query\":q})\n    for x in r[:6]:\n        c=x['content']\n        print(x['url'])\n        for m in re.finditer('03-19-050|South Chatham|Asbury',c):print('  ',c[max(0,m.start()-150):m.start()+250].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_015t6vYKH4qcodKbBSkim8sp",
+     "input": {
+      "query": "Chatham County Asbury Water System 40-19-010 local water supply plan purchases water source"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Lzqc9uefnqTDJJSqEFrGYA",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-050&year=2015"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Chatham County North Water System - Water Resources",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-19-126&year=2024"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-53-010&year=2020"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-126&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "WATER QUALITY Annual REPORT Reporting Year 2021",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/102"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "4-2025 2024 Annual Drinking Water Quality Report Chatham County System North",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/108"
+      },
+      {
+       "encrypted_content": "Er8GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGJ9Hk7BZ/aDCoJE2xoM+ZyDtHGWpU3Oqoq/IjD5dl1+m9PGrZ8Tz3lFKbz5p4zsNKpwR3suLs1C3ufTtnhuhaySemfovJ4e2lVOxzIqwgVuwo5PNZ56SwDbfmbClfbR6tV67RX3Ho6JsNjcJZeVgsrCPywHrS4OVVTdN6tw9K1aIrfKQh2Wmm7i0GQv540eh0D8lHgh+hadx2VU8lgjxwAkZa78L1kG0TzLWQz20HBekDMD6yrqWi1WFqwtNEbXCKyRgQtFZucVX/WqhrqOg0Qdm44Y1T0nJUDlv9bVknNCzG65qCDe/qkDOEFqMXbGKxmj5OM/Og12wO2I1WS3c7bbr0+8F3DysZQWe21kAnS9hJjC+gnkoUZyfrVC6Pry9aPtSG4sVf0tq+wY5OmXyKXxvqOtsXhk7oByqCEevqi2luIyzGv1vvg08dV+SNHY0hwaqQnTxKbmr06viCGZSB96eTaLLdkB2WEnWXpJ07NAjgRx6oKL1ciDGfT3ojc1yfYqFeEU/5Q55dx/Ohzjsyt4WxkXVb17b5C030uFHqKITDp0dGU7KiNT++eAhHcDX3mSu6nZnm+LQP77WjuQ++RseLPV6N0Zg0RddskkSIYFNk+oV+xJL/S2fJKF7r/Q6A4NG+JDMj1TEjwVMx3rAuxhilXr5kzyxZa23js5FCTa3e9S+kmEC2WoJtP6SkcGYIDoZj46sKI3BAOOQFCA0g1ol0pt4Aiz51KMbshWrsdCLbxr7gRSxc/ieazYTV272bSV4wVRHcPJ25YpmF5QfuzpnyccFqiWpC1wxqdRmZyhj4C2YQ5+QS7kgS4sDRsz8PTHo7OSkYvsawfC18oDFOkCc8J4r9+ibmbIY/E4/Fe+jwRUjBFw7yjYc6FtnEASFoFkKte4YX4C5IEEOFJk90unJN0BSdaBYKUJnoVocyn6OfN5vHcRiRScvhzWTOSgYSnTCHUoDVuninL6xZcAifFHtI4ZQWnxdRevjXNJxRsKnrbkfDc9nsmYasMESQknWWG9dDMnSbm6MwNS5S0wrz9YGAM=",
+       "title": "04/2023 2022 Annual Drinking Water Quality Report Chatham County System",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/106"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2547 days ago",
+       "title": "Chatham Co-North Water Company \ud83d\udca7 3date ALERT Drinking Water",
+       "type": "web_search_result",
+       "url": "https://qualitywatertreatment.com/pages/chatham-co-north-water-company-north-carolina"
+      },
+      {
+       "encrypted_content": "EqIJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDDvyYfrOlrmZ81edmBoM7P4im9+A6MgZD0gPIjAVuv66MmQRgMaZaojA7ys03CUiQARwI+qtE1thABJvAeGGjO5Bw7h6QPg44r4WmpgqpQgITWbHzSPV8W9HZPFRM0sum1f9Mg/kA0eUsPQvMWg7GPm0DgwXMF0hCLWn4QIi+KXGah2XBKmrUj4fwwWbtSE8fiOcUTP3U5qeu0TXdZzJYadxd/wq/iYrWN4GepBm51Fyw6lLDuehbSlJ5rzlR4p6NeTLyRix9Lvzi+RtzMct1I1g4nr73aVDcXqLTiUPhmu3qfJq9BNnlpxnFksFqaAz6vurTgrzMy0VSQnoODVDNbuvuoMZu0VXpBh+3PFUPkm5U407AMuoIYivYvo7DdSfIT5+xmhJGlCuFPocGCWokPDJHk/eWAC/25WDEG5tmMZ/QffjPV3BXEQDkWwdARwm8J2CpC5EOc7lqEF5iyyjRtZFYZdFhjAiwzD2Jx3MgD/DvxGRoci708x5q3UHUcHC1p2Zsg34MskF8w7pE2jSPWr3Wn5PdojSgonnHasvZF3OXL1IhfVDGPp612CBH5ytjsw0ElGuUJeoJN5Tn2bUzPQMsWU50hvi1sWzwXJ28FfscCAt05Jf9UPSoyFI6m18PF1h6c/WUjgjsk38cy5gLpPAyHZxC+NqYZWy/AIuVnLDtpCRPhgI/oxAsiE9lMoFKL1lGZnADGEEdicHgl+OAFahNJF2y2JGGiICvhtPAocR3ABmrwbJhQVoH5JUr/4L9Ly9cHpVRatNkir2Vt8lYaE4i8Tv7x2wEmSA0ElNwZoQYg195JvQY8VhMZDhpNkXzmVnRJu1bn2xaFGJHjHr9bqBPM0dt79VCE+T2NsW+XMHF74IRCZ3yMANT0SqYwrDiAaKUtcGIU7rsOXhu8NlDyeH1muWzLV+Oa3tY6/9SFdXn4bGusaznrZLTppXydO1mnBJ6LlTxmcqxo/rYCLTO1UYBbzNoLYvNCVWyi5wwfgX5en2ELdKdkOs0fe8Apbhp2+oLnu0kqmx//LGt6X2Uls6zSuM+HCZprMiC5nob+5BR0+Snd+dSxJicNnVLnQxM/nZOoc1T37j4VQ4qxCJaWLDIFjmE2qp/zQAtrfP9nikPD/nORcCmWhKgJoDA/sTHa5/N8dwawU5NJptHwgwKsBT/winoyeqNp9LpYLefdSRIOYr+FEaHz7XB35oTVW2zETJ8mMzExhllOpKSRVXAtUcBIkr7vaUvtub6YFBWumik0KQLdEURD/UXbgs6wa4emKKJ2GhD33OsN7DrvjvUMsAgIzZ2kLRacYKrhf6sxKANcsX5t7bhXupZeLo7T4OkBsX/oVaZcydM1PejjxPkOENNqHdK3UbrwOxjTgY/OvwVkCa2GLwgU1lhHd1m/Rb+5VjrMI+5qBmFB+jqCsXhzqPSo1lvToso9wX8J7+jrpxgjaBDoujm/aUE8oYd5qQpJLk6292El8blNE6FZY41nzJkFrDgGcn/oLaQe7ydbYeWxFDIRgD",
+       "title": "CHATHAM CO-ASBURY Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/utilities/north-carolina/chatham-co-asbury"
+      }
+     ],
+     "tool_use_id": "srvtoolu_015t6vYKH4qcodKbBSkim8sp",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Lzqc9uefnqTDJJSqEFrGYA",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCfrrD7HJHRylauvIhoMmBkGZmEi2D5MH6LyIjDYSqkUBOPzTpdqYEKdFP5eXgSclNok7LOSKaG/W1GJYvIkHfhQwx/j56akBTIJfygqEl8NkE7rLhvV0AdHvir5N6xErxgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "4612bc496cbb8ff25be30187e124a2d354f4a97e403c6a219b8c4e7cf82a6b9f"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01Lzqc9uefnqTDJJSqEFrGYA",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Results seem to be a string; print it.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_012tAzwZ8kCv1YjgEMWsZYjg",
+     "input": {
+      "code": "import json\nfor q in [\"Chatham County Asbury Water System 40-19-010 local water supply plan purchases water source\",\"Chatham County South Chatham Water System 03-19-050 sells water Asbury\"]:\n    r=await web_search({\"query\":q})\n    if isinstance(r,str): r=json.loads(r)\n    for x in r[:6]:\n        c=x['content'];print(x['url'])\n        for m in re.finditer('03-19-050|South Chatham|Asbury',c):print('  ',c[max(0,m.start()-150):m.start()+300].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01QoWWGx42JtKva6JNWuG3ED",
+     "input": {
+      "query": "Chatham County Asbury Water System 40-19-010 local water supply plan purchases water source"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_012tAzwZ8kCv1YjgEMWsZYjg",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-050&year=2015"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Chatham County North Water System - Water Resources",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-19-126&year=2024"
+      },
+      {
+       "encrypted_content": "EvALCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKdFhNec7IbKkz2LeBoM9DQBNdTQ5yokKnR2IjAN4csvsVMYsLcQV2eqH6CgfrxzuARp8h5gA++gbMaIkdde1Wr0Aea65+7eiO6mr7kq8wqZN+DckWTk+f+EnjDSMnz2Q/Ic5mNUkoTc11CTwDr5NDKf4n0U5L7cS1WlTfZrydm1LC0J6M3aMEaQdfudX9Pj/XwMxR1rJfhbn24uCovVlvv633s8RZEPy+GkYzd+zHcrDa/b3OAdLo/0aPMxOsSJ8QnVXyy0BZr5782ut9maid9lV3tQlb2+ZSb//Vr8Q2oVktQCqpkXTFF7R/okgL0rehyooPd0XEJern6r9+/n1HRnZW7exzwrXWa0hnK6jQvRM1JNw+/VvxSdthRRiNwlaDjsU13L7GnWpR44VswR6ibkTfmD5Q4Cd/FJRgCBH/LkcbDI/zDCFIFaMS0kjE5GUZJwnob22mZ02lhl0nqgEjrJiQ0zPqLi+/Z4+YBeTidumCMMojsF0R26CPs2Tqag2yiPe77TybmOJARLw9S6z8yhZckHDsVgxYlKD3aEIHJzT6JTw6+cswHSXZh9Xr30Gkkvn4YMrWAmTKhMefEYK4Fs3uXmF9tXX92XD8BzDMtcp8/XH2yMZA6501FJP+6FG+KFPDs4g/MohX1bKOX/EqO6W8l6XUJCoqqD6FpxR/VPFVHgT/Ax9wzDbIJMLExOc/32V8n38JnEc/H/yCOKOFVuXwfOlqF7ISbaFbF+qbR8vitfzuztIeafWu3JcNioGHcA1WHhYb5lwyKymu42nJztAnurGW1bLgoCPatxUGuPyGADDLY7M58cfBRnYBkT9r4Y4yzsB/JUz7AN1to3mm+rBSntz4RNVCKV6btr/MSulXQIVMg+G+cfYPHFMA98+nEGXmBNS7CLzZqyI7DWmtEsnTDHByL2MNlWf8/u8gb61oWUUpEhOT2o1T8BvxCPojExe9ksnRy5JGHdyzJO+/evaGXTLQ4XXwcQI1eq7C2A0W4gDKjIdO9SPWiOJfNRc+u6NktKD6OINhkYLguzROEJFSAamZ2bPjk+yC8ssGhKEmvTIcVIxE4Rbngj1R3trWX2opvoRzRevy6FGIVRK4aN6C2sihTN8jgwvFWjKJNvkAzpC2sK6kDkGNxhgUXpZgtAzq40BvNLDJO332wTmUEK1ChD1Zo3aqIGDAX8HWfxin283LICJFZXZvVOus7X/P4PdZ+Cu8t1fF9I9jB8+Bk4JXGdIus0OoS3fO7P9vcTLWWT7M53RJPVjTEd+fYzaDh7/nCtSDkgVG5cIs6iPxqSfBcLubcHNibHPGukM1zI7fXjHM7VWcozJgjtXB55SpDoEb/SVD7P8ZSqET0CN6q4mhiKeBLpFaP2u3iZjtW4ajO+SwhvCGFcjDvMiIPP2HEbsGlMe4yxb3HtqTgVh8NMI3at03gCjGc9pjXCe3OY6Emv+MszxNoHmhfr+yL6wDFx007JTPgrv9wXVbJ5msF25OXW75L8IjmaeSH5imODlgLLJdvpQRREnbQGkFFtw5zNNGBBpndwUk95lOjmGRI71k+L+fhkSvXldWj5MWJBOj0ChC2TYqWO3kp/hP1PWE+IWCThPqBtQGXt+iV4q56+mR/2ekMsSSZkzUgguwSe93ZOGwOqVxMaTd8CzqxY8JvewLXTSpLy7mX+zFRJ/y5gVGknIgjVYrgBtlkGBXYpoil3QkTwFdEMf8bcMRY5aPgL7QEJBGJ3QmrzJFraXuyWqsl3ZQ/K/Jaq+lDWBd4tNdGI1Fr9k/Y5KELVAPldheeDT1RIst0w28aGRgpqP5CCa0GnC3iSEeBMRbK8bSFURjwYJQnAbkU9K3drZBpWhgAaWpGYuuCKmBWZKQ3y5ILa1qKpEMO6xiaWxZKL2CUTy/HIM8OD6WHS0y996O9BzLv7fq+DKjj/DCl9Y4mJ05GFH8+hMnTLR/jxEE6cNfOL8RIYAw==",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-53-010&year=2020"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-19-126&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "WATER QUALITY Annual REPORT Reporting Year 2021",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/102"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "4-2025 2024 Annual Drinking Water Quality Report Chatham County System North",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/108"
+      },
+      {
+       "encrypted_content": "Er8GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFzbE0JduGCiRimJZxoMnvzS7wxouRVkt2NlIjBpGsk/8YqbHk4sWiWL10VLkZIVXm48w3C98sFicSPJnFjT/9WQohruvJyK70zkP4QqwgUPqbPuXEqhO1Iu3Ri6ASTKkqDGdIrnyo/y0J23tkoP61JlYRkdRYt60CwBrD3zkKSmUb2SR4dAOcC3hh/5p/Aqd4PVeopRwGqvmcVF2u2oQX854zcbXoO45McB0szNEyikNBRpDpGfUXMYuq1t4asi9EHv7NQTav7MAutorLVoap0ibq+kqVtn5iyaNfNN87ry+OXf+WEIwOvi9ushiOin1qYIsTU4rfE2SnQ+ihZgDylL07OThdpWW+IFIF6+Y1Z7rG3omCaw85yC72f2Bo7jrj1AJyqy+0MiogPN48+1Ap12+kFZsdJXT+F0SPom0rVmWxqFgOPM7idJddIxy7yfLtnMbqIZgExc9wePE+QHMFJDp1fvtS/0ucqZaiTkb88qan53BkmW56UcgAR7xwqlDBnh9OIDPa2bRvWc9L5wt+V8iK2VMzwfwEnFjmjV6dRxj9BiY+wpzlqhXTqBiQXXhQg/MrAgiXjkqt/2PhjMP9H2hYTvTtMQ2Ac0Bx4X78sXPMjc9VZRE6A+4ETSQ8VzTR3lXIXqnq44SFCOwz5uBSoNl43Jo7KTsUvDxR7H7SUoSJta8Qm0MjhdqZWP73CRHP5MC3nog+8CdqXNSW4cDUxkGUnUzFQMokVQ+DlzCgVlmIEmpiPh2NMlLehuJvE9RhX0dPJP170bYGxXQCAl1U31EAvHnJCw22KUMZ+O1kjRF7Jyj/JJi2DlZCRXtKpRS0kNMnvAr2xILqmNGr2h1HH0/i33iGIbzWgCm5KdMVVT0YwaIrWBo6ExvujOlaxACIWaUE8bW7oG1SkHXDzp8OeOgbG1ovN6xnAt/o7859Y3XvMELHBrO2xYQzUZat/EznbaWvazTxGLrg7i5uSWeIVrCMiJUNpLQ4lVcEHsTI4d0TJHAlbHy1kAKczqZjFJWy950YoraXugolmMufIjCpBsGAM=",
+       "title": "04/2023 2022 Annual Drinking Water Quality Report Chatham County System",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/106"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2547 days ago",
+       "title": "Chatham Co-North Water Company \ud83d\udca7 3date ALERT Drinking Water",
+       "type": "web_search_result",
+       "url": "https://qualitywatertreatment.com/pages/chatham-co-north-water-company-north-carolina"
+      },
+      {
+       "encrypted_content": "EqIJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDB1+vPGdvsMGLNBAAhoMnlwrnBMsivTSwmiVIjCxj4mZR8PUR6tpj1lIIAFE2rGt8SxueCYnT99SuKugK1VkD88koDRMDcpXL/ViJx4qpQg09WaSLea1R+nw6cPQyFJT2svFLaWJDq6Nc5T/BJL/UxZPExiyw2QMeMnRJn0kRvA2VMPFeNCCzE/ctV/3JDLGlwjjZO+dACAJlIFPbMMLgbFg5usX8vO9Pq2sddplgWretyYWbQvbjVwKDZb2OG18qWiA5hU0GFEV2V4Bk1XPZzkcR8z4cBMrrZgXZtXGKuxRF0T6W8wMKvwevTfpIRoKyJkfBeSgkcdp35C3ILIpmq7dynwlD79fvrb5H/ir5Or7lI2NO4goG16hcxdHEvu7abvsMU7RpeSmR5nVZhLN9AHFXJGSlQLJc1Qgi7CxqQYydgqbWS7Lwyuopv1Ogol1fMoujnPwUnk1O/bPDQOGWvUh0Pfw7bdw4tnJOYlpkxyRxZAJAtmSBHc7S52DYh0XnA/6Z5L7nrSJG0hsLSxSuQyBKwlQwWRKOzItNgp4cvT4WPd2spWNcPR2laJs0XElley8T/JLH3nG4ZlzZTw4OdIbHriVCpnmC+Ajz2pH3j+4m4z8I73TMdk96xxq4t4xx7XaS3gbLIdhFCe920g3WwicvoJRDYwqY+xs1Hn8C2LW3DNgCuQvgWVtwzQMp/EPZ0aVTYJVPWJpKPuHFm+xBxdXFTnPI3cjYKdSJhXqhYgeb8sRZYjLvVXnOKoNxoFxdANc4jqvM4OeNK4NOZaXcM/fKSGJr80bQYx6XTH8fGi901PwAWuRffPZabhqJzrP79c8Qhrl4+9eb8xlS7/H8hvkSmIjtzdOeaYodTJIU2wamD1GqBoFqYlDt2fGy58gRJCocB6nvQXRc4Ekswyow9NQ1ibQm/qiAKG61eWkt7jiM1C8jBJAwQdUUcnljSUshTD/HQKUssmcM/e/UehdC1UECIlmcjBP6uo1o4tuuY/GTJphw9DIT30mIyr8vSQk3NPpOte06EJm5NPQLdcD1edLAigGKK0ByyaKGZJSz5HnWXyGzzLUXEcPYFaBtNpNzmKYgBi17eSnTsCpYAnodtU1Dokgsma7NsUPB65ihFNHj87ymN9sravMAPOfsdU/iBnm1demkdchPY4hQh3zVo2pP640xnZZuUs+FNECEwKJHHYNrlJn1wPQMHWS7ntAjnFdOen2MihECyxlzlW1V2aA5gBbAPTH46JvIwyUC9fqmgvWOK7YOVqZqhZhQ89I2bRluF4JnTnZ1RuMFoija6XhwRK8heeXY/smfdXJaNxkxy2ZnUAYV69GM7Av8OgsaPBgGuSd22VhrF2+283EP36ycl91eLr+sN+W598vDKLdOn3QOWb6X4J/bCiYtQb2S7YHHUZrUque9lqbZZm6h65dRZ+Vz7BC7Fy21NYKmy6DS1oItx1wz2aJJTht5GjhwwPN9jfs7iuur7RbKB1raOm+iP6ShfGr3Brr08/ekqdWjxELchgD",
+       "title": "CHATHAM CO-ASBURY Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/utilities/north-carolina/chatham-co-asbury"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01QoWWGx42JtKva6JNWuG3ED",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_012tAzwZ8kCv1YjgEMWsZYjg",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01UQttwKakBrhsg6t8nXRSGa",
+     "input": {
+      "query": "Chatham County South Chatham Water System 03-19-050 sells water Asbury"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_012tAzwZ8kCv1YjgEMWsZYjg",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "9316 days ago",
+       "title": "Chatham County Round Three Water Allocation Application",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/planning/npu/jordan-lake/olderrounds/jlar3-chatham/download"
+      },
+      {
+       "encrypted_content": "EuwDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGenLJq3kM2uHgDWyhoMqS9mObFmxf3LFtx9IjDBbAc8MPM0C9kTj9g/UH44fUgF+A8oXvgww/hdbq8daAx4NKS/X0i+S+uJKAdQtsAq7wJ70Ad8evgIp9BsmMu0MgKUmMC3pIB4b196K/KcC+HHTzvaIbAx4FbkjEy8+k3FMjXKcOA30voV/eRCzozOd7htLt2NKQXfun8wFCihNqZN3wmT6BcEBXNMCqOY7eTOdyLK2FzMqkZmsj92/eBErDGpIJDXVFXEE/6xAaV7MRfXJ0dQOSCmcBjg5vK4/Kf0nte17F/mFx0SEJWAgsoQoodZ/hOwNrfbTa4K76B3c/UUm5lV6++KwC2YyfeuipIRV7UKQrqc/NWs1BequEWBQsw4dhTWzz6/AeYvCou3TLrxgxWaUr6E6aREAmfRJOWq/tYX3nTeHnH5639XTHTwbthkZmTtBUObKYWIoLqzbv4rHWlE/Ru2LcpKSu9dwasGyI4FihHAG+hgPl9UFDmSU97dssZAK+JjjUl7yNEo/mUnhOQsJK0ZOTHYHRAECQfl91MjfE5r73sCwsqlKzABbyuaMa0zmkXsTNjYbBjHBlsJGAM=",
+       "title": "Appendix Chapter 5 Water Quantity Assessment and Planning Table of Figures",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-resources/planning-section/basin-planning/cpfdraftapril2026appendixvwaterquantityassessmentplanning/open"
+      },
+      {
+       "encrypted_content": "EvMHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIRdle4uAL5mFVjOChoMZThDfA9QvC/QEys5IjB7G0nGf+Gai60JRcfT7KrgzYTcwIEA90LA4jjXBIiLe98Z15TfXU/cxDewxb6sOl0q9gbo2Bz+XjCk+a15UuGblggCWRa5WqKdXkiiCHVA03Z2onzrC95EUOmCpaam9EGcM1XtsAL7DBawMphc7LVGDzk0gHAGqwBuihRXCkQBoATdTtUIyqgMOgrUpV6ZAEnoXgSoWFsBg44asUENPoya6bcinoaltlN7ntxsRnGHDLhELmourTpUSe/jqkF+mLnCeuOz5f5DybKcZDbuZu5IVnDPLn05Ujra3FettMzYqRJkjLWSvHOm5yvwIQditounnc2F5s4WeHXQinkNktNOMEHylqvmH2J8DuEW0XLuScnuQYa6e1IP5/t1STEFASt5REt7BSCQATTc8L0IbOimfbLu9VS4Aqi14uH8jrDvHooIhTLWOeV3ZuDVjO6r6cXiWi6mC48UIHlrAZLcT2ywYItiozsi2A0rU0/Q4J38LbgHekn8FQ/BX5gyUKRhv4sVoFfyqXH5WnI9Txj9a5JCTjm+V0GMVjdSXeo6FglbPEQH7T1RFgsi3wI4vJaT1tW/x9WSgXIniNghd61isO7Y+Vatgo+1wedjYNgK2NdsIXhn9orTtGck+UEiAZeQdJjWwlcaW0G1aMjbmrdfg6L3PXLldf1Lhvleq8Ri24JCp3mfdbqKOCH1X1ti02S62TAWjScVa0JMFKUlXRUbJHGmmQWLL+f84OMAcop3W52rFfeLbkWt4DIuD7oVaI6KgeXoAMnOcA2b95zVeVu0wOFQSWSHQoqF/Z+CKdbmX3rHPys6VHW3YQZ1ewTavaZTEvtbr05GIaWxVgUNWmM5qBf8TbXxgYByA1MRwAJ/puQ6YkcRwI7f1Nbev0n+3qxXlrvlC6P8g0SKtqzaGXtkRw/RfipkWqEJrOPxbouepKzRD2E57EG/lRaRItwiV4xfGD6RrpiSHrTi1hJeVTJAX1rz8CZpyiOr9g7C+RWex33e+47obBumZnkPae/tXwS+RZlXYOTHpTY4KKDLOrKHdD9fUvo8dYknEIgOdT5GoH6QNGBV9nIJKhOeHS3ZcwnIBn0201CFc4nq8BHuxYkcWu4UpvoVs4MibReUYseKax0A5CP+uaG3c7/z2qjm8jdK5elJcAk9w72zMfDAIPi7VCgrIXks3Sp3pIIJUhZx2isQnDlSMT940n1dWdzfZNxtMlGO7hu88VmMUSgxHqGanmT/xPvWq1ktMre3GAM=",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/search.php"
+      },
+      {
+       "encrypted_content": "EtwJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDId1G9LxVQIzGamC9hoMgFAGvpFgXXb428j1IjDL3PvT6qhEIDVHx1Nrrbb7o/lkWP5RHgHgaotyNgHXAQoGZkDVxY96woES5JCoCiAq3whBu5kBDFnhpolIsTj5UJ37IqPl8OdmMG6ZC/mbH1q5or+giZVp8mIecmcGW+WFSyHkYqa7YyGzU2TyzyL4SbiqnvOehEmjlw7G1tRkMERCAq0QcmB2+eau2vzrfigDw48METFculyoAonGN4oNo0YKuGUjZnoCv70KurId/JKOjnVnd+HtlHdi3F9DRhMd+Vsf3DLcx9/DuHJAFXi33hkNmWBxB3fWeFjZ3DBjlJjciX/NNoD5j7xSm8g69dvsyHmSpkE132r44u5zodamcdw1jjcXutR9tbXlibQYnEviY+WqQe3UEUHitdnuxthZE7lESjb0WIQ1MAuHL0OsfShECVQuVZvTjPV65S+fIJIFc+h0jUg7ZASQaO1LfA33Bv0AwWDhCSmTl6KJv/6/RtmihB4MmReybfPE5sJct0DSsHL1jU7n11Jmdbp9AgSLm7yO8bsLFm+RBc9R5kzOj/sCCrfqmWAc0e+Sh3S6tXzDx+Hk2CmPSKFNMpYM052iygQ5ihTwo3jTwu4+RYQloY82i14pU+4NTU2O00P7Y6rP2OrY//FbLOE3eNw6V58+eR6NBiJ/XVU2y7rqf1mMvwUAjoX3Nv7OEaW+aZj8WEV/gyshP4BwKDsjo2Jkx4UZtFm2AMWjCAuHjjsQqUUU3SECDb529yTqpJNilG0MKbFSRNr8t3oQ4lgdXkwsQeEr8wpH/WipGNqrWvwvevucooqIJXEcwWbvbIB6UApqpw4NNPsUZctNAiOlb9V0gc8oMB2p+fLozitAAB2PIVk8tVTCv1Tt+rrp1Pw4SXm3VtkQ6ghRxSJa9zL/ZAifmJMr3/vSUgKagCE1aJpXlVALG+bxBF0t7EkawV5ltz8fxU3YP0wG6rDcx/YNOxkz+RHrNjWifH7I9RECXQMa5SOmMMTGnAgQoKyZ8ZsV+MxPwpPNAqHNQ4M6FT67Kp8VQ1rHWbDTlvrX/fsjd1i7g48ufEyiItgZTMCCOIu1rNDuRmcr4YbbG82/szQjDGlVw+j7ZEDmoHPCs4f/A9AKXoaoDbHnhOD1Ys2tx3nLJ/xm8/ES4CMMi+z7aZ1zJxrxXMT9PkGxcvgsQB9GPpggJn5YyvVTVae9qgX0v1snBRsDKRv3A78Ykhjh+PUXWszD4KE8P31RNIkOeiGSLeDOvQis/+zSxIXBfvYgO18YzIM++l0fZGyfkJ/mEQE+mwxpmTK5Ok6cCEQaAgYUQVFU9OVHp+uRVEQRH8p/bQJ/Y/gxFZbyP6cCS0a9epzyam/zDuZd86aEWMscBb8K1lGi5ygevQVSey59iA6SDEjtFyI6nyRn+Pi7/bI2vU5O0scFWCYITJzBqWRCk+z8yVvYQApMkrkgLtCwuE61nsPp5hxf4HZPq99kMiWn29mN33gVp9jmkhU5qoaD85cukufZ7pDx6X+msCZ5GrseZ4BOH5wvRBZWS/sjfZqilkYYThsqHhWXnKNWKmTLXE5+fr5WXQdNQNoYAw==",
+       "title": "Water System Conservation Status - Water Resources",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/conservation-status"
+      },
+      {
+       "encrypted_content": "Ev4JCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAk3qItFYL3v4b7AshoMw+PmFbkMAWfu+uXzIjDFTlndVsb0B3DR3+IQjAOEzS1a7DdY9ihirX7x29ErJjINRSEnfpZfnL7AJ4LD6UoqgQmaCliYdQjB0igO2oSPrJE8ww8EPII+VIR3B9TZ7rrMi8UawQGjv8iC6exXiGtHh51oYzvlDVtTG+7CYH5jqwgzMn4B5CGD2Fh5t+FdXyh+s5QViM0cvGhnjjYeFef3XP5rHh4C3N4g6ZiG2g/Z8Tyi9FU/dENRflRFxrTNLgl5xnUSV0RglD99lX67Ofpldaoa3n5FN98J58QUNsppLAIS1FzJrNtap40w4JkSPr/wI7W0KxPpWvNy+ZvkyMbtWxpIkkO6qpherpvt7lLV5YEjs1t6bhiR/syqaJh3oxDaVcl0RVlfXBBNWyUX8FCY3WS8tgLgqgEWyOJQcX7mwWBwLXLFrhd1kSVSaXiZdQ6sOgYnaRxA38dsUvy4iCAUkInd+AFdfP56UGkHG5mFxhf89AeJulDKBXk9HbO4eccmvom4Mts6IY2CxPVoZiT3Koq8++3JMsmKQ+a02Q4ac/0AHqSXVx8Om4aS6exwCLcZlerlPDwQwReJFT1klhJKZAjqx4YU0Qpev9FAHY5GcHpVYql8mXddfBPoE0eEOj/R5xsfwNoUHtjuzy5rfNsBdPpIVPFOnnopZfXBpnYC6Dgj3SItngpJtDedO4y4n2WOPlZmrDbdCmr1vbj/IYXqaCqpgLhvqamPj1Zra1lTRbybCLkSsZjBAjSFe4tLtlAlLKLc+xpNvya7m3eYiZE5fvtMpXTGKMJyxIqTKq3UM2cALx8I+Bf+7t1Q1586UhN5gEsXaOr7Oa/idIhaxlomnuDzhR3BJuewsZmNDm9TsxmgdKcGtQv25D6L8kGn/OSKS52tUUIH58GNKk6AO1U5it1rn64v8BXyZdirjO3dYcWmoFT+NuOaIyynB+gq196ipof6r/zcHtmSrOhESpXrrl+c5kdYPb3aYgOMhsmesuDPLm4iDwo+Ed8oni9cq9PAULcvVEtTc340sIYUMJC7iRCAK0tgSxrkNcD9hoEU9NVwr4bQfmdA75vgZ+I/aorxPDPXBwdgfddUOEZ0+6hgmDLEJOqmgAnRNm+kO2/ysZa+BB5RHr156nrq5D995Z1/KT/kYd3+BARia/+ub0oXU7X76KCS5x+Q/UPtUSfocs0+gILLqs9J2cjMCfUfZxwYaNOGh86koJmdWbrLNKtaI7h15w5pI4rN0ysmdmfHJEplnWws1kl9Xm6Rv0RZH9C0Tnq7s3bMeD0Akg2AUFmn2dHyEq8uWn/kE1CW9cWaeIquIHsLcrGozcqKmWQNKwvmeTpVvbFoXVdooFl4mQms4TmztjRoAqL5fK0wq/nkFcHB8k0HgP1h7tpKay3SIYG2/caniYEptwNbse/ZXD3+61EWHxVSv+5pPeLVTL/7Xv/krnuNDJLmyi5yw8gV6nvFxnQSg9R0swJbOykvXE0cbQyJjFx9tiTeKt7ptpP1jm1DtX9XMjeOL/oT/2hw5T1dEQA2J1EZsuynYs2JjLmisPsx//xQu5awccVW9ydJUWoeKJor0PQUw3JGxYZHWrTrRHpuS4SN53RNLlE6rhgBrO4fGAM=",
+       "title": "4-2025 2024 Annual Drinking Water Quality Report Chatham County System North",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/108"
+      },
+      {
+       "encrypted_content": "EuEKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOKVy1shh/TO0/xR8xoMiD1e+jLuiup+z34GIjB5G9p/xQM2+7irAde9UboRpKFDDXC0JwSBG9vp6KSdtx2KsNorRU8eEBR8oNouxDsq5AlS56wSI81XcTTeCxZMfMkdw220FUqCvW9SFtO/fFEj9gKJMxvOdATgidcyWsWxLlXgObjgGONBkCgOTww35tTzftWf3N905tLERGqycJprEwfSe43iP1r6SbjPCfeqi0KSa2H4V/ybXqv2fJ8VCdpv42jKgjdNTEg1MixowPSbkK5GNWjIcY7hiJZa1WaUl4bTkUoLKDD5hiKwiIVMh2G80t82mePVOdpdJASwQm2/kghQHa7YR9M8vIJCP+4UabC1jBtjsTFL2EQRVZImAnthDrLlBimvboBrBqFKNG8m91xJ67a00On9tWUKMud72bJVVqzqz4xZ/ekoadoLYCK0POK0IyR4R2Qo3BtjxJKvuXqcMeKvkba3cdi/ohX3ndkHtJv71ptuJUQzF94s02yjLrQHhwfQU6uhp3syhQNTzA/8ulcslnGdz/4ePsa0m+V32Y/M4bD7Zm64K1g2LjAeedRLFxSja4z+Oyp3c9pq0lFbC8NOi/zeDbSCKJTOv1/JNslG+Qy96TycdwxB5Fm0r/LxN3eURh6N9SUga4NJEjFARJImuMZjC4fJicfDVjAtF+vrIETMjYpeF6NxLEz8+R5TLESr6Yvk5eF+PDfKeTkNNonslyJkGIu4DSy2DkbDwiC0D9GMlfHAfYKxlxzj60ym4C2Q7mCaIK2k+BYOcC6X2yw8WJpVxvkrsjnOE7grz6unsE4hmOrFZKKwXkVFpW5R9taozsY95hxyCQaZqiP4oY2E+Y79VzNG7CTCgnc5bVGdQcACTAJ90WPvBdcBwGnfAlcs7BKGI4hAERM9ExJtPMWiH4uR0RaLHhbco0rxhOPJ03FRm+KPM6afpaGBxA7HEao12ElwZyAJi96Fo9KIILZLqRejMF7dNlKqWa3ysikogv0d+PprsR7ZrUBA4M6oFsHkohgkIZqbudvaszwcY3jC7Q+bZ0DfdsTp151pZl1stxhMMX/1vTqN/hyyPQe1/J2E9t4ITVhFOnM6a55YQQLXp/+hrnG9NFna7C+UPVtNhIzj3CC7CPAas5IsicxEw4gnPhel/449PTivtwMoGNMCr6LV0zj9Rm6auL34dYJlGhpf1LLEAlC7IwVQ01ttbwG9suzNNPRBAF6u7WCP0IFBmwP2PyqCtSdsdGiYsdStLjqmkvJ1iQurQEZKbyigOcu+T15cwe6LeisAzw3c03aPIklweMaHWTc2G/+OtNTgW7ziQbs/b8YaF9OEvD4xX31lTo0z4xCIZmJ9ObM8VDGSjJLkdKNOQ2AKpt3nuI1VooUvAAcCicN4ovLkvSTIjInC9TvrpeJ5Pc3OoQ2F/NTfYSZvzqz7gPP9PtMcd/67vbTjhbt2S4LFfHZUtF9Lv9vXiF0Az4BaI0CzP++hXkUhVAbjqAet9NnDZpfHVJXKxe2gIDk1p+sv2LoVaTcAVPvLeROCv0E7KzmXFJlQnEZw4YqFBt2zw6kFmMjEmVz0PBR2ATkjQEMnhosCo0f2jm5inURV37AUi2NHsZatiDBlvMRHB7vF0TVNqV24a52PeXP/aFy6DvqpYsCdb+xm7rtShNpjeT3+pKe9/dj9TsCIzzfdIjBS13aeh4AHv98Ekt8Cc5grsB3bq1Mb+DwtyJFl98TFW474fMTVBoI6tA0FelXUyNxYvnBuxo7T5ERAGAM=",
+       "title": "4-2024 2023 Annual Drinking Water Quality Report Chatham County System",
+       "type": "web_search_result",
+       "url": "https://tririverwater.com/Archive.aspx?ADID=107"
+      },
+      {
+       "encrypted_content": "ErQJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFonZ+s96AW8K7stAhoMMZtBp2bLda+paQV5IjDFrcA1+nTL2nkCXSUrbpKRj0HDtBKp9CBHrk0sVTyJBfypmCsFZT+LsAjaWrQvk9kqtwgy7iHkNNAmrCci06z8FRUdnWe+ze349KAOdQL3sOpeDu2qt26Db/ayaPY667rmKHDDAQ0KzuymAQFPu054g5jNDgROEiP5ia3is/AeuE6kHoYFpj2Yz3wr4vLIHm4W5kMHXVYZJiOxOuNEE0waBw/0FQPKYntP0IrhXxrI2R156s4rlzPoGL++BKeK0yL/NQUM7z1Mq+t/v5HmkvK2uimcms3CY3tdL4C3SonbRvLWe0AeRF9cci8a6F/3Rj8MmMevA3pxPmANGX4kRhMBnrEGclOrvdrs5/+cViLYslCS6etDusT5Y62fqim4ZCFqFfVqN5pViPD8qE0mca8xbPoP4OgPetw3oOc3JTu7nXjq6iQclCkt+Yt6PleS0CCbfHsIkPI4qVZFEtS6713mtzWJU5MUeHBmSDoFIn3YMopVKgaE6QYed8lvphaDUxswTOou9r6q4+4NFZ2H0xD1mdr8KBXNSW1AQDBFchsdx5G0qwwirMN0AQRxQxWOGkwQOqr44UaF2fD2KoKHAfEJL2VVADU0k9KuiuIefsbkpPZDROaf4ZsPLIdY1oXu1tCReA5DaCvNl150LIt1kvQ4O2HeQ2ltBdiUAviYD5HQhRgSzWSlTtXv8h1VBsVlLuJmhnI/zTsZk2uaOOLcUW55ZqDtocSPj0dtT9ct9Nj72e4a6ZQ5NNckNotdEpL2I0KqKjhP9T7DUZCYzDopWJ17tlNtZf3awvCWdgf0/pmKWPTXypU6H9XD4YH1cqUarURfahZRe/TeE4CAwA8jiQjMbmgzMCuBtbvFQEQKmvlDbdtY02Mb6+jU/TJ43Iwllq5VjNdl2SKcVvNbMqAhdiRz9r2LQa63yHCFA87pThsm8coGUP6y87Emd5dH31KC35ovJUKouaHwEw+DdH1pm4siehP/HLtEmhh1dx8ogArZYvd4ZOKe8MfOyVXWKXCizx6ZWD3o9li/KJ9gNHiN4cjInkRRJVtsXUQ6ztynKZGR9e1cPPBb9zSf3fqQyhwZ2MPJ07BJPv5H5D6FNSJRxTVI33iYn0b9jq+i9V5Y224vO6zSWCXwY1Irs7FebJM/RJE7jyygz3c17wgjPrYg0KD1oP57/zdtUD/shGR9RQbPG8Jzol38uJCZC8mlpRy+yQxegtWjg2XT+xYdXbrNGVbe63W3FEPUiyoMD4rbLukdRAgmfeqSSQQW5DDjOwgYmz+GCDc/UiePvq3qH/1WkStMG1amR8pwoo9lUO2tgigvwQyCO06LniKuVSS3MEuDZMPd8lzqNPnCajdBsPalAD4soq7pGcCPmuQv6VcsyvE5niC4mxJc1dL8LdVGn1A4BTW2IZkIcT2vIBN85nSz0NfRsz1+44IFfRG6GO3z59JADMZmdcV2IvoaFtKI9YGOS0Eu0Um9qJinQcYQv4YIttg12FgWihtAO+AIfRgD",
+       "title": "04/2023 2022 Annual Drinking Water Quality Report Chatham County System",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/Archive.aspx?ADID=106"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "WATER QUALITY Annual REPORT Reporting Year 2021",
+       "type": "web_search_result",
+       "url": "https://www.tririverwater.com/ArchiveCenter/ViewFile/Item/102"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2547 days ago",
+       "title": "Chatham Co-North Water Company \ud83d\udca7 3date ALERT Drinking Water",
+       "type": "web_search_result",
+       "url": "https://qualitywatertreatment.com/pages/chatham-co-north-water-company-north-carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01UQttwKakBrhsg6t8nXRSGa",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_012tAzwZ8kCv1YjgEMWsZYjg",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_012tAzwZ8kCv1YjgEMWsZYjg",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQS4AYKEAgUGAI4AUIIdGhpbmtpbmcSDGETyVaOT9C0UctQTRoMqTB0ZLO2jRSfxqW4IjC7RDEas/cUhbmC0j+z9xvJqi7owjoo+J4BEZkQNdz9XHLGKvAJu328QpnpaUEaXkIq/QX+HxgVpSASf+K9csptOHXvWVQiFxezMIJQlb1ts2MeTUsT0pqs7zgfjGo/0YdTdfTkId+1hCVEY/HpuMDwoqyF7W8LNC4qZL9UhbO+8fTPepZJfaQ71XNsGwz7akTktbC3aj2C0VGFk2a/douXYl3J+KVbZ4u0dMmnkICorUdCES+dBvIp6Rewu35DdiHP8q/dImL4fyPPWhFSgwGyzrriIL8ygZoKatkOtrFuqjheZw0xQV/BTNYoTPbvCy+1mq7R9UZqDlmou+fPjg+ftRYEewbk9/ZQCXWXjeNXUcPM3XP1jxl5XhVJdWGfCfvHp/33w/Bux+qwQyKfh7f3GXXJhV/dcr7k6r+J4Sb4dgCJNcukTb6U+L0nksDPNJhFAsm3de4jW/03RDMy0rmPa3xEKcsK8q6uP0iFftmC3vQ09y5VU0oxcyOvpKNk4xwBCgD1YMic0by/oreblwRN8W/L8lKhPokSSIpfXyMri2uw9VZ3YGFHqYAEbv2NtGim3Lfpp2GBphT43rb4aibQfqvlUOIZplORkbnCR7cDJy3y/0ZiWco42gr7whN8MAvYxJQ/lyPc5eP4+cs8COpXCMPvgj7R8I7TBloUtl4gYi2Cp1iRNftLEiw1UuftBp0HKhengAt3IZaKeDVDKwyme89vQ/xnv5lM5OuPIhr7uYwn3HVTGP1WYQvRsjsNnGtm4/ycBKUQpVLy3qunOoSEsHNv9VUrMvQnnZ+OAxmppo3weJ47OzdJEziS5cPepPhuCHOKpwSTgMCL93cq/D7GVo/+ipJUkYsKdmniWSjmQ7ZNPihsv2V987vxkrtifX8OZVO+QupT60+PvW8nrLSLU10+oA+pAgFwqVR2UiSkCO+6RZ5EsIEBIuYqk9ulfE3yEWXAgThSCPAnpW9+cBEscD7zmA4aWqutBnOfM05nH4R8diNimcuYJJMUNd5Hw9VFp/dC+lniNwEDgE+FFT+MBRhYN8hLWkjl5g+TREb6fxgwVJwFQXlCvGzZTxTPq/EYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "Asbury doesn't appear to buy from the Southwest system through a permanent connection.\n\n- The 2015 water supply plan for 03-19-050 (Chatham County Southwest) lists Asbury (40-19-010) only as an ",
+     "type": "text"
+    },
+    {
+     "text": "Emergency",
+     "type": "text"
+    },
+    {
+     "text": " connection.\n- Tri River Water's quality report says ",
+     "type": "text"
+    },
+    {
+     "text": "Chatham County Asbury System (40-19-010) purchases water supply from Tri River Water Sanford location",
+     "type": "text"
+    },
+    {
+     "text": ". So Asbury's regular supply comes from Sanford.\n- The state's 2020 water supply plan for Sanford (03-53-010) lists Asbury as a ",
+     "type": "text"
+    },
+    {
+     "text": "Regular",
+     "type": "text"
+    },
+    {
+     "text": " purchaser from Sanford.\n\nI did not find a plan listing Asbury as a regular buyer from Southwest. I could only read the 2015 plan for Southwest; the other years' plans were not accessible to me.\n\n```json\n{\"answer\": false}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

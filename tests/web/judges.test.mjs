@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { openDb } from "../../web/db.js";
 import { callListOne, radiusContrast, reachCheck, toFixedEven } from "../../web/calllist.js";
+import { checkAnswer, seedId } from "../../web/eval.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const read = (p) => readFileSync(join(ROOT, p), "utf8");
@@ -31,6 +32,16 @@ const start = (href) => params(href).get("start");
 
 // One function per row: the numbers that row's link gives, in the order the row states them.
 const CHECKS = {
+  anygraph: async (href) => {
+    assert.equal(href, "./anygraph.html");
+    // Bundles with a profile (nc-water reuses data/graph.json), each one the page offers. anygraph.js runs in a
+    // browser, so it is read as text.
+    const page = read("web/anygraph.js");
+    const keys = readdirSync(join(ROOT, "web/data/examples")).filter((k) =>
+      readdirSync(join(ROOT, "web/data/examples", k)).includes("profile.json"));
+    for (const k of keys) assert.ok(page.includes(`"${k}"`), `anygraph.js does not offer ${k}`);
+    return [keys.length];
+  },
   relate: async (href) => { const cl = await callListOne(db, start(href)); return [cl.systems, cl.people]; },
   functionality: async (href) => {
     assert.equal(params(href).get("tour"), "1");
@@ -59,6 +70,12 @@ const CHECKS = {
     return [counts.nodes, counts.relationships];
   },
   creativity: async (href) => { const rc = await radiusContrast(db, start(href)); return [rc.riverSystemsInRadius, rc.riverSystems]; },
+  check: async (href) => {
+    const seed = params(href).get("check"), data = JSON.parse(read("web/data/eval.json"));
+    const r = data.rows.find((x) => seedId(x) === seed), outfall = data.events.find((e) => e.id === r.event).outfall;
+    const c = await checkAnswer(db, outfall, r.words, JSON.parse(read("web/data/aliases.json")).aliases);
+    return [c.path, c.path + c.none];
+  },
   ai: async (href) => {
     assert.equal(await reachCheck(db, start(href), "NC0392010"), null, "Raleigh has a path");
     const oak = await reachCheck(db, start(href), "NC0410020");
@@ -78,9 +95,10 @@ test("judges page: every command appears verbatim in the README or in docs/", ()
   for (const c of commands) assert.ok(docs.includes(c), `not in README or docs/: ${c}`);
 });
 
-test("judges page: every link is the page itself, a deep link into it, or the README", () => {
+test("judges page: every link is the page itself, a deep link into it or the eval page, the README, docs/relate.md's Reported upstream, or the mark's icons", () => {
   for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
-    assert.match(decode(href), /^(data:,|\.\/(\?.*)?|https:\/\/github\.com\/esbuilds\/first-call#readme)$/, href);
+    if (href.startsWith("data:image/svg+xml,")) continue; // the inline favicon (tests/web/logo.test.mjs holds it to web/favicon.svg)
+    assert.match(decode(href), /^(favicon-32\.png|apple-touch-icon\.png|\.\/((anygraph|eval)\.html)?(\?.*)?|https:\/\/github\.com\/esbuilds\/first-call(#readme|\/blob\/main\/docs\/relate\.md#reported-upstream))$/, href);
   }
 });
 

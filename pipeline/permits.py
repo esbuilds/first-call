@@ -1,6 +1,6 @@
 """NC wastewater outfalls tied to NHDPlus V2 comids.
 
-Outfall: {id, npdes_id, name, comid, permit_type, major, facility_uin, stormwater, lat, lon}.
+Outfall: {id, npdes_id, name, comid, permit_type, major, facility_uin, stormwater, status, terminated, lat, lon}.
 
 Source of the comid is the USGS NLDI `npdes` feature set (see docs/decisions/outfalls.md
 for why ECHO's NPDES_CATCHMENTS.csv is not used). load_outfalls reads the GeoJSON that
@@ -16,6 +16,12 @@ general permit coverage, APR, UFT, NGP) or None when the permit is not in ICIS.
 
 Every NLDI feature has a comid, so none are dropped here. Task 6 keeps only outfalls whose
 comid is in the loaded reaches when it links DISCHARGES_TO; the picker needs the same filter.
+
+status is ICIS PERMIT_STATUS_CODE: EFF effective, ADC administratively continued, EXP expired, TRM
+terminated (also NON not needed, PND pending, RET retired), per ECHO's ICIS-NPDES data element dictionary,
+or None when blank or the permit is not in ICIS. terminated is the year of TERMINATION_DATE ("the date the
+permit was terminated") when status is TRM, else None. A terminated permit stays in every count; the page
+only tags it.
 
 major is ICIS MAJOR_MINOR_STATUS_FLAG == "M". facility_uin is ICIS FACILITY_UIN (ICIS has no
 FRS id column; Task 6's Facility node keys on it).
@@ -51,6 +57,8 @@ class Outfall(TypedDict):
     major: bool
     facility_uin: str | None
     stormwater: bool
+    status: str | None
+    terminated: int | None
     lat: float
     lon: float
 
@@ -62,6 +70,11 @@ def is_stormwater(npdes_id: str) -> bool:
 def _date(r: dict) -> tuple:
     m, d, y = (r["EFFECTIVE_DATE"] or "0/0/0").split("/")
     return (int(y), int(m), int(d), int(r["VERSION_NMBR"] or 0))
+
+
+def _terminated(permit: dict) -> int | None:
+    date = permit.get("TERMINATION_DATE") if permit.get("PERMIT_STATUS_CODE") == "TRM" else None
+    return int(date.split("/")[-1]) if date else None
 
 
 def _latest_permits(path: Path) -> dict[str, dict]:
@@ -98,6 +111,8 @@ def load_outfalls(nldi_geojson: Path, permits_csv: Path, facilities_csv: Path) -
             "major": permit.get("MAJOR_MINOR_STATUS_FLAG") == "M",
             "facility_uin": facilities.get(npdes_id, {}).get("FACILITY_UIN") or None,
             "stormwater": is_stormwater(npdes_id),
+            "status": permit.get("PERMIT_STATUS_CODE") or None,
+            "terminated": _terminated(permit),
             "lat": lat,
             "lon": lon,
         })

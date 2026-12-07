@@ -6,17 +6,23 @@
 // served stale and the cache needs no version name; cache-first would need a build step to stamp the commit here.
 const CACHE = "first-call";
 const FILES = [
-  "./", "app.js", "calllist.js", "claims.js", "db.js", "drill.js", "esc.js", "map.js", "nwps.js", "snap.js",
+  "favicon.svg", "favicon-32.png", "apple-touch-icon.png", // the mark (tools/logo.py)
+  "./", "app.js", "calllist.js", "claims.js", "db.js", "drill.js", "edit-worker.js", "esc.js", "map.js", "nwps.js", "snap.js",
   "judges.html", // the judges page (wave 5 D), a page of its own
   "watch.html", "watch.js", "data/reports.json", // the overflow watch (wave 5 D), a page of its own
-  "eval.html", "eval.js", "data/eval.json", "data/eval-open.json", // the eval board (wave 4 V, its open-weights section in wave 5 W), a page of its own
+  "eval.html", "eval.js", "data/eval.json", "data/eval-open.json", "data/hops.json", "data/aliases.json", "data/reruns.json", // the eval board (wave 4 V, open-weights wave 5 W, Hop Decay wave 7 D), a page of its own
+  "holds.js", "holds-worker.js", // what holds up the list (wave 7 B): loaded on press, its own engine in a worker
+  "second.js", "data/second-opinion.json", // Second Opinion (wave 7 A): loaded on press, recorded responses for offline
+  "lab.js", "data/lab-record.json", // Lab record (wave 10 B): loaded on the tab's first open
   "agent/panel.js", "agent/replay.js", "agent/tools.js",
+  "tree.js", // who tells whom (wave 7 E), imported on the first open of #tree
+  "time.js", "time-worker.js", "data/snapshots.json", // as EPA's records stood (wave 7 C), loaded on its press
   "data/claims.json", "data/divide.json", "data/graph.json", "data/intakes.geojson", "data/nc.geojson", "data/prompt.md", "data/queries.json",
   "data/rivers.geojson", "data/runs/index.json", "data/sweep.json", "data/utilities.json", "data/zones.json",
   "vendor/fonts/archivo-latin-wdth-wght.woff2", "vendor/fonts/jetbrains-mono-latin-wght.woff2",
   "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js",
   "vendor/relate-wasm/package.json", "vendor/relate-wasm/relate.js", "vendor/relate-wasm/relate_bg.wasm",
-  "vendor/relate-wasm/snippets/relate-wasm-b80f57cef2af568f/js/opfs.js",
+  "vendor/relate-wasm/snippets/relate-wasm-a53e75858bb6d8c3/js/opfs.js",
 ];
 
 self.addEventListener("install", (e) => {

@@ -1,0 +1,562 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": false,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 4,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search"
+   ],
+   "uncached_input_tokens": 12,
+   "cache_write_tokens": 5407,
+   "cache_read_tokens": 39322,
+   "output_tokens": 852
+  }
+ ],
+ "tool_calls": 8,
+ "web_searches": 4,
+ "usd": 0.066,
+ "wall_s": 18.9,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "East Moore Water District NC5063011 purchases water from Moore County Public Utilities Pinehurst NC0363108 SDWIS"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"East Moore Water District NC5063011 purchases water from Moore County Public Utilities Pinehurst NC0363108 SDWIS\"})\nfor x in r[:6]:print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))"
+   },
+   "tokens": 509
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 650
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "East Moore Water District purchased water source Moore County Public Utilities Pinehurst consecutive system"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"East Moore Water District purchased water source Moore County Public Utilities Pinehurst consecutive system\",\"NC5063011 East Moore Water District water supply purchase\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    c=x['content']\n    i=c.find('East Moore')\n    print(x['url'],c[max(0,i-200):i+500].replace(\"\\n\",\" \"));print()"
+   },
+   "tokens": 537
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "East Moore Water District purchased water source Moore County Public Utilities Pinehurst"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "NC5063011 East Moore Water District water supply purchase"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(type(r),str(r)[:300])\nimport json\nfor q in [\"East Moore Water District purchased water source Moore County Public Utilities Pinehurst\",\"NC5063011 East Moore Water District water supply purchase\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str):r=json.loads(r)\n  for x in r[:6]:\n    if not isinstance(x,dict):print(x);continue\n    c=x['content'];i=c.find('East Moore')\n    print(x['url'],c[max(0,i-200):i+500].replace(\"\\n\",\" \"));print()"
+   },
+   "tokens": 3515
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 127,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": true,
+  "question": "Does EAST MOORE WATER DISTRICT (NC5063011) buy water from MOORE CO PUBLIC UTIL-PINEHURST (NC0363108) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC5063011",
+   "seller": "NC0363108"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 127 (answer with true or false): Does EAST MOORE WATER DISTRICT (NC5063011) buy water from MOORE CO PUBLIC UTIL-PINEHURST (NC0363108) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01Xsrukp18qyixcXXEP6gD8U",
+     "input": {
+      "code": "r=await web_search({\"query\":\"East Moore Water District NC5063011 purchases water from Moore County Public Utilities Pinehurst NC0363108 SDWIS\"})\nfor x in r[:6]:print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01ACaNUQy59WkEvHQXss4U8T",
+     "input": {
+      "query": "East Moore Water District NC5063011 purchases water from Moore County Public Utilities Pinehurst NC0363108 SDWIS"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Xsrukp18qyixcXXEP6gD8U",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "Public Review Version April 2, 2024 Moore County Public Works",
+       "type": "web_search_result",
+       "url": "https://moorecountync.gov/DocumentCenter/View/200/System-Development-Fee-Analysis-SDFA--Update-Public-Review-Version-PDF?bidId="
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1093 days ago",
+       "title": "ADOPTED BUDGET COUNTY OF MOORE, NORTH CAROLINA ADOPTED BUDGET FY2023-2024",
+       "type": "web_search_result",
+       "url": "https://moorecountync.gov/DocumentCenter/View/2384/County-of-Moore-NC-Document-For-GFOA-2023-to-2024-PDF"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Moore County Public Utilities-Vass - Water Resources",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-63-045&year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Water Shortage Response Ordinance Moore County, North Carolina",
+       "type": "web_search_result",
+       "url": "https://moorecountync.gov/DocumentCenter/View/2691/Moore-County-2023-Water-Shortage-Response-Plans-Ordinance-PDF?bidId="
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Complete - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-63-108&year=2024"
+      },
+      {
+       "encrypted_content": "EsAKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMmCXuY7J9m01OqrRhoMBx9d9hgsj9eTbzxIIjA+qkJsd3oe0xDkSedMOQJzmANa/+clG5QSmsLfqDl7jVbH0X3lQdwmz9zXNGLR9M8qwwmcsopkRkN+wQMKZabIfwfcdmOgKcg/ielV7n/yTAjwjEIClEduW9Wj8j2ugsLd3SDRNUVe4Xgv+4gi6tXQRHN84I5ggPdlN7Oz0Xh5xsfp0e8gJYbw4nm2IQoH/cLWUe/C52lNvKKbSWM6+/cvq225XOf4IHeuQsaUWmjp92M+FkFPbTSTAYqmx71sblTe69NCik3QRWwmKlrQUaJZysZchBtufyrz0zA+8phrcd2zO13cASysBxle9Lzjf0u6DixOdbxrXdkvnXkSMiTIEBexR7V4gs1OqeRMVJSaqcnNdRy5VfGvnI3W0JASE6o7kywsbS/GG669CsV+mfCK79U3B83dVwVg5/q34M+4aa1BvcCHy8byYMhgq2OWqU3a6v2F+EAjOZuCEnnL0WzXP4HfMeXwKgffyVlMltk22Lh7STBlWxPvtV5QikmUVRmSzG6p2PfT2+wKjuzGSvDy5xmhPcP4xvZtCLKjVW+qqKf3++5Ur7jjMCpJNwP2qa3MHMCj8HtSEnm5RGXa6eLYv0t0JnWaN/VMAMPJE9u6RJALETv5IC2VlmkPX+flhMURqc0RXm/5LQ6tEsNzwup314xz1z6Z5SkKG694abC6oJRc++5fMkfR8Y7IEwxWrzqUrSgV9sn5TvRo0yd4d5+PXcD9SJ940Y5ZQkoj88WLm+EzkPFz0dgKCGZDQBTKgtuEyeLr1mu070Wrhdmj0z6m08j1Dm16DMFPQPPRtqIr8/3chko7i5HApsTOPLEbCj+xlmcnz3wT5+/WuOKY3cHtoO8gyAt/bmo03aS7HK5LPLrSmjzlEEe08XWy/o70ZM9bxBqykyWz4yKD5airG2GqQIoDeYI2/Hf8jCsbAfZIHUDF7xXEhjRckb62hvrbnYpGb2UVv5TOlAN1/FLmTs0DqtXAM6g2cfi0oVDlnM9GlvfNUGHoRtvarR8BwPAbBjIvMWQOfqzjJrOGAwH8mBGt/W8sB22Z+PaU2agavfp9mLfQzoXT12XjJVXrM1VvoxMg7tboAm1fX6lbD+JmgUkGjOx9eDOKSrRMIcbh5DISCzZxR79FkhmeqquQvsABJDO6xumO/RhNNaSymRqCX4hwX5qc7AswneULfMJ76Hl775AXANxyk3hkgYXrmInRgxuvUnRWvtp180PlfwN3PPwFvCu/S0HKsMQ4+Dw89X95VCdPhY0GsOGLnjF4HbR4C7IZAAr/cblTdp/1pyVaPU5GTW2+ClBF91m42A2U99mpuz9tI3zXV8Q7tqMD7AyBi3oufoitVuJDCkd1gM9KjMWiVIvZSU280+wrfJutm4wiQkkD/+KPmdoYxgXiCb96djjBYDxwDKMKuT4aMbBXOmXSzPriKzE/3zpljWznO055wpbkX5rJKefqQdkDit/1M2r90mq2V55ggxXn6EWfSWBF6vhL/7T0uKcdYSonMysmXH1bU/t46eHNlAKuYlPbnYh/FAe83+dpqNPTKSZRJHB79IfdhGOsBv88P9CbPdwPxB+0EQuB/Qe/G3AoxU/j0Ygu08VPptcqK3rHqTRTZYSeMkJPmElYHjoBMglBVvBro60ixtKRi2hVsw3pB73h6GiSXxGQ/KzeFo8gfs5aSuwIy1w/Jl2MGAM=",
+       "title": "2025 Drinking Water MCPU- Pinehurst __ Quality Report",
+       "type": "web_search_result",
+       "url": "https://www.moorecountync.gov/DocumentCenter/View/223/Pinehurst-Report-PDF"
+      },
+      {
+       "encrypted_content": "EsQLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKxmf6C+jIV6zOXtmhoMxROlMQHFnVgODPU6IjD3+svbmCdF74xwaoT9PW839UE93Vgi1sVRgyy4bVeGFiiPFRhD2sJ4C6dU/o05gW0qxwoFe/hnQv8Qw6emwITpj6EQvZDZWOiF8uIuwGEMJDGTW6aLrAR7Nn7j8bPOvdidKv3cynRgf4+P3sS1GVFUdZfX3oC4/XiBFAL2sCVLCy6Km7Af53chpPMM+agDwlDOkcm1Mz1FEX35L4ytCU6aydWOmU3DYkzF/2B3gsXnc3AfeW3TOfSeaQo+BKVqbEui9gtafmyVaPoIaHoRxyAyDTUDmWzDrZeaLdoRSgDZiB1aoeYt8RYd8jgWK0Szt6uaoi43l+IUGC5XIwl+x8sGtvjrN94iek6Ue+O/9uXKpRMK5y8AUXok3X7s5BsYqaC+HDXWHWvva+prO3npQbMQGlFv0F1nnGP85HmTHAmndYIgvIM9f1RvWICGlLQaHDOCy49BniRhrfBnl0QoFNuuAA3fp/0G9Y16dON8s0EqosW+L1jfHyJiNeWlCDt/THJDeKKxNAha4ZbS8iBgqp6YkhZvD3C55BInP8bc/MK0K+ixKwELRhtk1msZkWNm6sTgRc9ZwFij9hfmNJgV86NQQzbBFq7H22tgvBM9Yr7Qmr3L2Go0jM7Kio+EpHkWrx3rzEVlDMo6E6t7zw9WXPdgq3wPuzAa/q8F2tVbp2wUF/Y5YGDKzK4ctva0Bfgh9kPbhdln0KN53qpRr9D5C5LN94AcfCo5joNQdZNX+Xu/ptvlq4ExrIDBvPer5yo9L02jPixNb/7Kjw+HudI9l6s9ZUMe68L2kQpUb4k86SBw97C5Dz+8qNLgi/axzM8nudku/qubWP94Vc75NxTVgWtqdddETxBFPp+EQOEN/B+pvmQyyHOH0MlI51h9+o6sMVIGuMs47F+SopdeR5n8nUaj3mBpbTDYz5F1GaqjXI88Wk6uh8ODuMlAs3bzZGRsJAjPrjy757vL0jmkvQfU8NDDnNkV7b2leC9QGCMcbMFsVIqH/Z0tICKimF331CqEVVfGcl365HLc06mbs559B2qMbfJpBoTPbWf+PBdVoCCxAcV3llPWajKMZed5tbQ9DeYJQEp2FXfLakcX4KPoS7wAM1/q96JfkfYfuFEp4g1mLDoUR6POJDnFP3303Lcnd6suCP59AJXJPdPD14bsF2YFuwhm/5AJdRTFP19TjXenl8N3tOFFo2PzC8xs6Z1Qws5HDVet8w1+eIeD1uUAZS7A5/B9RmBdKEolA5qdnWyE7xI1lJeqei7xUTGpgqjbhgKh6UMwPc8C5C75cee0fSkYchbAKNP3pCrSXXtOyy5aQRdGTfIC8Vh0b2WinTgmJr2m02vxNnFkr7AXCe4X5EwPbp6CJDh9+ZM6DnxeD6Os0bm2nl6flucKiIa9lvcJS4sxAkJVQdouUqO0xvG9W6JuI5tPZhGUQZqH6+iONCfOQyyQRyuxpxwJs+H1n+jQ4zCCqUt406jvA9j1K3NhcsWh7+5CRMWDQOFqZ9cOAQjSBW59JDaXteG0PCZ+c5z08IVgbt3vYNx8wdeF3J6pwgfo+Ju3U9J7y0NyGjv2LA7hSICs8LZTqjVE+osgwQM1wktmBKGKtuikx4OxOwlDeXbFufsdV+Y8R7BQZHbMLqeAAu+7hlCmxD1oulxKYzFj+KWl5L2S/FveVqee/aAJpzZ2YzWc5I7tg2whDkhWvFmnL+mpZbKmxhnUuksm8uvtSUtfzrGfCuVzQsDbvXyB3H3EbdYibog7ffnY3aquRpWwitZxVRZZYRpIzq2NYjSxngQasBbVuVjEUJD4afVEv5pDeAXp2wa5BiZ46YfB2yXoBuVsbevZB1t3wGvPxdwsEGGXVqNlMKKhq43LGAM=",
+       "page_age": "90 days ago",
+       "title": "Moore County Public Utilities - Pinehurst System",
+       "type": "web_search_result",
+       "url": "https://uswaterbillpay.com/north-carolina/moore-county-public-utilities-pinehurst-system/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Moore County Public Utilities - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/moore-county-public-utilities/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Moore County Public Utilities - East Moore Water District - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/moore-county-public-utilities-east-moore-water-district/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01ACaNUQy59WkEvHQXss4U8T",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Xsrukp18qyixcXXEP6gD8U",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDP3hWO0vzkCdYpsIgRoMP8pXPCksoY1HuTs/IjDjjznYLOhhTysjTGuspXxwP4ATlwGX+a38x1hYyiLT9rHMyiCS67MI2EJOKi2543MqEiulqnqWctfPuR/UemG1NKkOfBgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 712,
+       "sha256": "6b7865a7dd261efa55cb09ffbf00de9a6a0ff5d3ab663d4d33f41941aecca6b5"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01Xsrukp18qyixcXXEP6gD8U",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_0114GRUU7sQLM9j4rkDcUx4G",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"Public Review Version April 2, 2024 Moore County Public Works\", \"url\": \"https://moorecountync.gov/DocumentCenter/View/200/System-Development-Fee-Analysis-SDFA--Update-Public-Review-Version-PDF?bidId=\", \"content\": \"Please note that the **East Moore Water Distr",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "ac9ee5d89750cbe7e1fc41f210b0c61944d5f0d7a13abbaba7e53a32b831b2cf"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_0114GRUU7sQLM9j4rkDcUx4G",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSuAUKEAgUGAI4AUIIdGhpbmtpbmcSDOxvOK8UwLIRWPst1xoMPtzBGbTbLvvwh6kFIjCmIME3YacdV1E83ee/G7YKHDHv+EaGoLzhZezv0M3jIw2DUzh2FQyO++D+SjjfUtkq1QQsAmLmt9bQRcFb9P9eGJBIo0sc/vk3sK6udzEO/keVXrolADLw6zp0ej46YkKdhVGU19bpqEc4RSdpIPWQ9j5kuEGmdMB85pp71VVB5cnWWUENPfTvmdqqc5z+mu2dMMezXVgeIjG75hienUnpI76PHx+lkGTyp6xPMvmaGRfELPHFoGnmC/VfE/XUTgdCNwFuwxIzLAmLsM9kxYX2GWGv46Fep8h0l9ODW2LirXImr3dbj6rgS6Qrg4lBNd9gVmIg861GI6aKnTgrOj3oMlUuAGAepzZ0FY0h4PgS/rfyBqQdFru+fg7qod48U+QmL4gki6rEfrIewAGwd6hovtFBTYT3QAfwbhp0N93RIhdB5C4SRQwTQOhwza7ez7n7tLUrGtsRAjpwUb0p1s/ExScg7/tOlcXGG57qrbf6cqfpdUWQZb2ty5VG4Ep1E5iEeqlN3kXSj64fprDpKgQhFA7a12bklUvAK0ogviz+Ztsu0dXl2PfNvikk0CSNG17GzGIMMuvuFduhdnPgHLi+AhIM7/IlFBdzbVQtz0ysOCPy2O0nP2/eqBwhoeeyF1q2c4jq3KYh9cDU0dYHcDt3iDbDknOyhMWTm7/qlohvXHiH8okYNoAVOCbnIQ5X3edd4SnyCM23BiZt9MTsU9ACvN/ySFAPZO0tMJJ4ryc9R7YENkZ7afmGVsKRBBoNJtQbctjHz6iwWw87RZDPUkUoXCGqnDEPL3OOz3axOFNwZKfFjQcCuBZn2LX6d/R2aJmpvEO7O6E4TvgpZGrZ55RYQ/7jBNxdGd4YAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01Co6aUjXLF1Z7FuqRzPDDjy",
+     "input": {
+      "code": "for q in [\"East Moore Water District purchased water source Moore County Public Utilities Pinehurst consecutive system\",\"NC5063011 East Moore Water District water supply purchase\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    c=x['content']\n    i=c.find('East Moore')\n    print(x['url'],c[max(0,i-200):i+500].replace(\"\\n\",\" \"));print()"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_018zoRUqyys3rBUQLvo4ficu",
+     "input": {
+      "query": "East Moore Water District purchased water source Moore County Public Utilities Pinehurst consecutive system"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Co6aUjXLF1Z7FuqRzPDDjy",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "Eo4GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDDljAhkGX98W0cyh9BoMT5IQ3RM34kLwqL6iIjAtSLWtswwM5z4tNAuDqfbGO+/EPeXehT5laUEPwqKYlauLWlK20DsnwazwUpXQxlkqkQXdDCIGRraqYadGLG0YCMK41Nn+j5uZyxCi0EfaBx3B13+51ZA1ovVGDW3AnXVmj5RtNB55G9JbP3xTv037DEBJjmX5b6Y2FHZdgwj5rhb6b1zpl9GMwPBMhB5QroaJON7LGiW05bnO+kUQ6Q3fQ6MLoJnkidmkWeDnQXl3Kku1tifSO0NJD21I7tqWIJi02JR7EuBwz4HP1dmSGpXWy7SsCDzk2/DNc1p7AYVr2er1YrTJKOmsJ7z6VQIN6x13WAGqJl/s9N/syY93lCXkG+A4O8li5Im6O5L+Dv0vxsMNLxx4RHiiHkB3cQrsZC7ARrC4V5kIG/kIKsJCjk/jwwrQR1qKQJZyqKu7AbWfYLp2lsjpx5MEhKcIjFLNgjHlLNQDo298OLreIVstGEolbsE5vAWvrU5aM5U4B5cbC8rGNmvm3E5BQJwZ8/tvyhXGVMmNwiqsGAnIHBVjfD2geBNBEML7Qxv0jfKITV12EOQMzO+TmSG7D3i0xJ57WTQU3r+4eKW5S4Zd/SQzChiAA3cwrZDojB6nQ9E9Qmuh+2Elw5mF9c/EY0sF5JYusXrCC7xFowQxBW8UKabM09IiEkMl7OD3V8UHErk7q9YH8Il4M7XVgpTHV+NVY77HvOuhPwKFRkKyKuUqTrw3yadAmA4voagLwctNdjxtWShB0DdUC++wjTP6C+IUmFxKvn5A1/Mc5ITlGvnhNJinbitLCtkc7/Xjfb7eAT5zijS7mDOS4xnawBi/fpiPI3SU0/9yLGgMUgDj5TjTv9eMQ2nt71E7RndOTUES4rSpuftCGPf71QT43TJzelHKpBzRjk1kt6pV0odnM1GRUG0vvJ9D7oyCq+fJZOeWAt/FgR5MszPjpgAYAw==",
+       "title": "12/2024 2024 Annual Drinking Water Quality Report \u201cMCPU - Vass\u201d",
+       "type": "web_search_result",
+       "url": "https://www.moorecountync.gov/DocumentCenter/View/227/Vass-Report-REV-PDF"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Water Shortage Response Ordinance Moore County, North Carolina",
+       "type": "web_search_result",
+       "url": "https://moorecountync.gov/DocumentCenter/View/2691/Moore-County-2023-Water-Shortage-Response-Plans-Ordinance-PDF?bidId="
+      },
+      {
+       "encrypted_content": "EqwLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOfpqdgTu3Ed0RqBDBoMUDiRTnmBfi0Lj88uIjCtxlWCxLIgc1x47b1AsuVmmTR+nV67GzSvL5eTMYHrg4HeQLkd4GdKzTm/aNe2DJMqrwoPA0jXYOlXxzYZjRj1xGoK9Og3gnrez4yP4J654zsdS2FUz7SX51T+kwbOqdQh6dfjMqphBdgteF9NziVnas8B6fZLLlHLUX+DobxpCIQmH+YiwUksILfxMTS7TD4H4KqEE41NrxhmZMBkz5qSssyXbmI0HJXy+osQo/fSFne0bcMRZZixnFXCBCLkPLJ6xhkAwmmcnYfeUBCc9Y1gGAEuRy23XAOFG2NDzkANl/ZVRQiYVi3W0Jq0g2BikHC71Gv81r4RVwoUGvtik0ewFEKRIzPzHRyAberx6b5ou7tJ+Oh18nNZOkQyZIUJipa5yKjbAWEq52oQF2pKrCvVSbunKEw5YQcsEIfrbZ9x4ubUSZKxvcFbZEjdM1kwbcLXbGFv9YHK9Kpb/1SmtX1tjjvpPXu5ho17Ubf/NgaSluuFkcWMUjKAURgF0Lb1YBsaB9UmsO+ykV7iOaPS7yII/PfSt6caqPjq5ifD8yV1nxWZiaicpuzs4QcRT3IAf3RMlmVjkA81EBvSl3BK/AOV03FL2OgifGzc7SpqGbhAPJowEXNFSVT3jJeKhvDQpWEdMgOIeRzeSprjHovlqTWk/v+AjLU56sxtC6ZQkDqjYcJo7/WwDCSDv+M/sV+dJvrPXEJ9Gi3Ooc4he/SekrIT7kyCp0RQsOtMYws8yVbHaWJqhxi7QEyv6Q2Df5IwAOWj+w2CIY0wiNJJTs7ABnwQqbLxmHRvyJscrt29J9o59ob33K4F2VmlwvesZtUw2M3zEbwHmBt4mUn89j6XPwVfAZTn9rL7Jj+U6pQU4PksBVZChTzOR4xuT5YNhdhd6H5zTr1VDDIOO5BDekfdgzhnnG7EK4/zqs8cBMY8GsYj4xVDIvPwHXtKyvJwJLFVwn/d2ei0ujsanXInU+A6So0ZKaPTLjTpekH5LTHJQLtzkXyrOBWydMqm0o51WvcvNVhBWCOoetZgmii0IlFIMhtWfEJFGEx2FLH5Z6J6cKvqTLgqPT5vIPj80LZR2k6/apn/QU2KSoElpCVeft7wd0lGZQEblODPb0QYd2tf0/tCP2p+7tJBaXNK2yRQ6xMTEmwVDEKdW+3o+Nr/uFZudcMnnwZuIYFRkFvcMlfCO4ARMhFQBlt8lCz2E8cn/IuUsuhLzAd0tZHXUtl+/VPywfi5kOjJ/N/kKgyvnYXrwCOYIdapPMs/CEOPAk2tmWGmdxVcsmRs8RUE3WGYS3azL0QcunbG1lH6rWLX1Tg7TFCFYZ9XTc53AEgrIYYtqyvc8EXVez4y6tl4AmDYfLx9GpKufdR1j+HFTq+nq+D6zrUSdtgaCpFKBuuJu04oDniTgtchV1/FT7EwRib33Un2vfu20H6ypge97591XjaTPnUSzF42bbkOz2MjJIdyNAdwVPgo8kCH5Nz8S+3Yl9iGpfNSyGKnqrkZ7x7P+cmF23NX/bpE0cnLI+p1znSl/882t5IzbPbCo1XADnf4f3Iax3weX3GJRAzQxng+DuKGyEjhmpDraAT0rgFHE+XVoGaxhF3BFuMldPASicnRc2YTA936xWyGBWg8EkXhscv2sgctxHjEuqg/E3rBmqYKAZq6kvXk05A0AH2a2PRNLaz3hVfde2TNQvrYzsMAPXCU0XXVU3QplCswjlzKreyibqAvPFGjibtUwxiOdqGpNEPhuoRc0qw/Mw3FoiNw7meS0pNWJLLEzvdCeDHX+khpAIeN8Bpw1AxbyZ6xMpqtuRGcHtljDNhUZkGyV5JhY8A7LYwL0O7sGAM=",
+       "title": "Moore County Public Utilities-Vass - Water Resources",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-63-045&year=2023"
+      },
+      {
+       "encrypted_content": "EtENCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCAA3EepKiRj3aPQmxoMgv8wLvZinPVZdIA/IjATD5QEoGFMoehpumExuQHUYSb5SOrDG0FZYNRcgnUwqq896gcI6/wiHl3eACb4J8cq1AwOtbc2X3SO81+e7X9TNJtdMhSAlNf/G4UypGnrxtfxDShuLto505huhJ8zp+F/4tsjhX4BjtTfMyHwupMzu9YWfrjIL5FtCBJCj1PpcZHQ9OoOdBebFDYC3b7b3FAX10I3R7E8EyS41WpD3a3DFGUe0H6HtlQJpSahMUO6c2A8vKglCxJGNnRJZxiGG21Y2YgtqNf8iiBNusXeISryWLQYW6eb52A06EoVJ1Erux8CzN9rTzVBfRhbr8m5kbQAh2J0hbAJn7rGB+GJlDmaKqsr4iVlQcEiKGlpiRYY7yoHTvlj0eM1Rguw8FHZdUYd6Jn3JAlPihFavRJVN9D7CZwMULbIIEhgyDJ9xdKJXgC45WUPRxNDBsXH8zUn0lw7DbJ4WFTw0RBIDoP7kPr3NNW8A1z5XVDv6pGKIyT/2yXzy0YP5IvPMG5eAKPL4OJd4ltt9AdZtnD/jr7WcjqW4NnBg0CMK+eoVEe14OMymKD3oZCxlr8itsnoIX7PA3+9lhfUjdtAuaIok4LjdLUo3P3k1OO0nxLN2UpwGncvjezpwlm9LeUYw0tIp0yuMF8FlPD6YdvO2szJFas+mSAg1vNT+gfWtt571Wnp8K9tXBW2Cz2LpQRm/8UyuT/sWs4l9HHmzfiNhZXVEabeCxULbHBtR7y2LUJjELylyJCdmIS2LYz46i2hMPXRuOELi91dtOCrv9VUzpRaVsjQww5EkVRQpVwPuLVHU3iOLlQWX73NbegGN6oQe+PMW3YaACpL8lRsJXpMuE2wUKKc+HjD8XGgDk4mPe235e/cU1sll8alXIAAAj02zp3cfDQPDcBwsiH2Vo6zBj1D0VYZtE92i53/eT2T/5iDv3o38xrD7PsWoPCxh2PRIzLcdNsufhcdwwz1Wk2m6tPMPi93Fl60BJgFN4mYJ5ZuCRtYMyd1nWdZIF78yFkWMopSv1TBGzFnm8EV0ZRG8Ykw7BjEeCg+5fK3+jXRbB6ucxCTbwVcVKNN05VppRc0DUiBWLI4VtFgdYLoW8eBvG9k+09tI3godPoTPLxiuu3zhLrR4wOV9bFaI1mFTG+38JNhhs6rx/lfB4KQrOfeaAVQKmlAqzRci1JD+rE/4TPoKSMUkLqDtFQKUIymteMY7FThU2aFpVhnmtC3TIhEs+qIQ6KBn6N3NlmWJFDDp5xRe0nDF7RgrJGuxL+gNTxInLxOIB3GeaJg2NDO+o18lEyflIa3pJy99EMlhYs6gtPGAd5lB/mtp5qwiSBKYD1jJm277pO35vDwpzNWohEAdfy3QRGkg+EQoGOB8k+3zWIkvCflV4selaUneg3FsPGz0q8YTiPxzexkOA4WXhsu/ASqlJS/WDvdQzsBiL3G4Cxqwwb2bNE0hNiunlzVA6PkHVk94Ka9gfn48AyLlKy5ra4TwoW4mt6Tio5UWpy+gjT2ghjsjR1hE3oT83tL2U4DKwDT+z6vaTIKZAaj+deozFHeoOGLmxDoYjz+JmfojFZk5pJLwfU7FZqp2EJZbvZjycY5SZf3YbJnm2dZcNMETrcx/oLlee/09RaxTm/sHRQ5yeRUSlt+4agzuL/nEgaE+IWQeoCoGJWPnPBK/idLzfFZi84VRzLo4HgWqoMYm1QmmdKZAuBWEroktI2LEqoHdUDayRYWsfb5+y0QsUbvwnKiP6l8cUHGg53jV6FfWZ0KtOFV3DlNrG+GLVgLLp5ke83r+5fdvpBQ9zuQyU9F3PE1co6dWSrwTdzELn1KZmr8W8mV9zgZkLUdPZXf4rdQC/qLc5uLq83kIECqNYc8yGU9NpoygiR1rhrRfisNmlnpaw1Am/Se5BbamNkct79vpgJkNexZnlagN3JykrlypohGahNTiM9WNW3kipsCvFXTCEFQixMOxmbVajVBkyjgPdF0VE7JO7XVViKAaEP7nU9oBLZXMs3Uq5zrgeYOPlsd1/5Z/QLXc7qNr/39TURNmbOLr9bi6o/AIpqjW70r7mortwO2JsY2/N8iQh3ARzSAWO5tc/aTHay+1487ZaUKQtZQU8sx69auayuZ4wFK/PcWZv+svIaK2q4dB26S7SNovf5utWigniK5noOtBodPefIuJvcZWuLnMmr9eaSoKLnwBKCIQOslEMoMebEa0j47M6GpIsxvBJcvLdG02NEYAw==",
+       "page_age": "987 days ago",
+       "title": "Planning for Moore County\u2019s future water needs - Sandhills Sentinel",
+       "type": "web_search_result",
+       "url": "https://sandhillssentinel.com/planning-for-moore-countys-future-water-needs/"
+      },
+      {
+       "encrypted_content": "EoAJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHwECJsVTZX1S4uqCRoMJef8IZOrqJFI5fwbIjCe6YFgF8kOUHlLvn8Ft3GlcuhYXK96aOED8qqCGLv4fu+aEnebQHigtYUTOruCwyYqgwh+uv2fgRC9R40GquXU9zr+cBGkPhqSfST4gtkf5mTwm/XMAFnQQyNEfEK/HH4tiW1rGg8hfuNFRnSiuMpW7CITIy5p4eWAlpr8ZegjGYy9DEV0jmpkDZB1FsXKNWpNHuffrj1OpPorXufX/PXY3mAKu3i5hhu3Ji4NHI3ucwwIS8bGsT0gd5nbwLNgtIGQlw13e9AOX8Su4OzA910nAFZJlP6R2rK4fWmKZxx9ynjjSB6fxgcZRaTLHc52mO/X+hn2Hkqbn66iDRtJlFpvIGoNYEIr3d0gk+zIye+SgV1t4gtn0+NCFu8VxIBTsiWiHgpsZ7ty2iNwyH6OJpBxXQb09A2O52F/OqDJqzozJOgcn+LqqCdpA8IVZ7O+20oNgb1YB7rrkfYe6Q95lmvpU7s2k2amnxsmz84U8yFef5688L4lLXGFODuWXaytxzaQcpIhnzeLGIM5tCY7X/CzkM7CkPNAaHOMdhQC5udVTQW2UcMtHNsXEVWCZ4WcfnAmg+8QLzORzONLeF9Bkk1tVRi1e7gv45o8GYYyMqh0zNdl6uYVkKKb1QvniDMPEfMH6BctQXBI/N++4/lxSKonzRS5qMyWas5TdcJozmj8rq6EjLRsp2Y/lNeJRWR+oWxRSr/iMXuuCa+WIqsnfS9OSeUWs3b5TNo+TFszRHUZgN3MY4diA5YuMVn9Y+s6FIdNk0Jb+al2IPqbSRYA/myXo5G520QhF8DnMGI5rn9YctRQZzGIA2UFA039fs249gsg0mSnW1TgkFUQ29YDPhzpUQ2E690f5IVV3foby8C9T+xyO+mFpaFzfuc7UJKy10hlbbS/5+g71QQ3jv/JD9LPQus9XyvKJhk8sl5d7MZzSTgu1gsMv/1wdQkVUWg6HX7JQ0G3FBTocMv0J45DbQq/PoblcXbyxNwUJwjRO+odTXEuRMbpwNYWwlt6mhxL8lLDz2jPYB9Sjb33rcaPSTfLjws2KKBhzhDmaaZidIBbi3yMuLBOQhAM+DqR11pE+jh0x9MeOs9sgpI7LmbB57QGfyG8B0QEBHQkA7vYGyv7RJcVX6m5DuzSE8Tcm+MDNTkrVqN+tO87BUidgFC2+GRYpqEf/AvlfANkskD8GoOZajFhASwaRNTDkHxn9d/gWH8WHwWSyh4d52HisfPUtVd7MGSDUuGPLp6W23djxx4U+ETzKPwRVOHfXfvahLkOuOP4kWui2iC24AHugAAgdc2D3E4ID8Vd2ZBHxBOAF/BVbLOuEKLgrKwEJ5YecnHul6a4Z7k6rUK82s4IgS8o1mWuhmTD5cl+jt+plZJqnFdqr0ULfKMRPf65fdnKlk4nSSJYbrmsVwQhHdEqfSmFr9AVbOCZHxEpGAM=",
+       "title": "2025 Drinking Water MCPU- Pinehurst __ Quality Report",
+       "type": "web_search_result",
+       "url": "https://www.moorecountync.gov/DocumentCenter/View/223/Pinehurst-Report-PDF"
+      },
+      {
+       "encrypted_content": "EoAICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKMJKuCShro++150zhoMbGeAqkHpPLBED36vIjCNgX24bRl313glnZz0M6GDAtyuJUnqxLdTqyh+6EAupOoaxNXcOmBTVU42RZIDTZgqgwd8O0zPK6V763FGPadlA403CSyWcFSBiAkOd2nnDMWHVlyTlP6qCSxFOaPJ2wx77CyUft3DfdO7vK4mNMcLloI0v8W+AQ8pwMFQblZp4mPUlF4OkFwbCG1qLGpSWOda4QdGhzFwnEWaBVp9n6j5i2mTl6Yp7/0vg8OTLHXpgZ/y3kbt+0Xv+MUqOl0hpsNhk3bfoqNMAzNTFvIoFAvlCGcfTQx5iXKxNW2+VpO2F/dvamzs9/mbAP5uFK3P+pnjUCu2b/QOWFhrxpgVpGimWKpyiXGxtPn/DAomWVxGc3JO/vlXaYtVne6RqPzfCKuAp2YghflU56DtC+YXkZrzUbShVkJJRMApkH52a3Gxeat1NS+8hasLkBPvZNNyizvqrG6Fn6K9G0qMDwXGR8RAOueyb97HniJuMSPYU2HfiZitkL7Ptk4SjKz1QbKK4smrHwabSRLxNID6EwEO7AV3KiYwkXFbrI4PJa71lw6gVWxQR11z7pbvNWMFavAyATDeB0Xfj2d6P/uiX8wBfirqdkIlLrRF/tDXg9u1a2s+ydgQ2FP/MM9Dtbo38Ye/I0einyUS+Cn/IjFGwO0wH/hrdUe8zozrYehA+4yBqZzoPgtBExI3bIPv3qpmEBFofjkKHrzY4svrKnnsMvAHn5woXWooa9N0utWdbu0Ypdrwr0lVImEOD440u+vVfHI3FRb9VlKT1hhhcGdDfV9F7KAAnK44Iv7mKBjMGD7c/r+Q1cikK8pqt1CiUHX6Dr67+qVqUudeJME/nxju2iOQ7wR1po9/pKNiRGyiMNpWCm98IteeDxVTNLrzbdSD7iNNYRkGwaA6ignYbi91ULopFPr3GBvt2ziIbw0/UyOIBQwCw2E5/4wDbd58wt8YzrAhvYgkxKvcdMMkUvNPFcb59okgan444FCzsKzBYGEvkJR2RVIpOKOLfzgx4CbMMKg9U7SkgASL/k4c3ZIMYIr+BKY1qJ2gdqX0aXG2LdjIeaIBVE4DfSocsBHemuh3ljgm/d04Y3KxKRfr6muxJaJ15LyeNEb+G2n0iJp/rNP2yvGZfcto+YNlCn7ZtfxbNhCoyp4dRrU5frtty/FHKKIR1vBWfm3sHETrvwinlHkB9GsB9w80knwdQuBB3Sio/dO8jNh9saWLxiIgNTMuE0LRRHWZaSEj0Belym69aFBexkxRo0kZ7tiy7RgD",
+       "title": "Moore County Public Utilities - East Moore Water District - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/moore-county-public-utilities-east-moore-water-district/"
+      },
+      {
+       "encrypted_content": "Ep0ICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDALGUjHuSdtifwnaHBoM/DZb//ADEByKdsj7IjDNMDKFaU0SFQs2sdp0vjRrwEeM2klwM4lq/pTkUKytvPsk18qa8Wk1qGOKswmWYswqoAdTeqDdcm1NvcIT6Rf5fzHeJhTLABg2Tm+RdKCCl2fIP4Pr8yIEg2SP1Bfy11WzqBCaHqRG/FqRrtVN4GIbyxnfP5VFlO88IeCKHGqstDUf/BNs6R1DT6l2MyRNZmoGYzgtF24VLSrBXJknK9ZTFTs6EN2VGkZ5SvkxcgBHb48Qu2JqrTWFmYb5CbHaEW5rXYR5QfJns/BnfkmXgPzEa+nRz3K2eO/ouNDRKVyOIH6jCta04vbtJn14iaIinaEGHbV5VoJPB1tXtfakiAtSjmVz5d+RNnBqcRyo0Lj9OsaCq0oQL8+VIQN1ZR6u4oxSuOb7D//6XxakoMeaFdSoT7Euv5Zg+IVqGL2SM70Q0a9EpTTYjS0tmdI0Ra9m0Cf1nJ68B5VerSDJnGTEz8T2jbYeHVRBb3ZBFQg3qdEnOncuTDb43uLaoEsLiTU25rmLe1dVDNOvWexxPaoU68vrrzxVC7D3cyDl94Jb0nfBCN9Na4RJfG/qPOJhh6Iy0gg+G3yHoWPSJa1SXqjxDXd3TaPD7FC8wPFGLK58gkKvCIf0yc84HPRiMyJOcv4+HiBpxbNzTbQ6Yozf0lf6u74mJddQGnJt2A8w4c9QQEVLlkEbSzlMZ//9ZDG2TitGq6pZXQAvzDcRux11riQ4KsxDvFrjj0of4SY+JxGlVZbGfl9gO4bbX2H3xbX4FJEWEjZhYhW6rdj+3QT2SWcLzBtCX6e2194ZNmU0SkpkeB3nM6DLuQG1UwX9Y1R1+ETYoCboh28J/fY+/3AaZrDvreOX7qWdM8hYRkOoSE3XY6g04UcnScyPCWhsHC8muhTPnICj7B4T5+xIFsgYTH2TAOJgKXt6me+xzYeNnUBlN8p4ogJwrFtAsx4qHesOCjZ3FQpAQYuXOQfk8vXOZCPoZXAEEPAiKLNGvB+WUk6RRU8/a3yxoBVQAaM+z7I0rr+dKJmU2Woni6TvWWneY6EggCsjkbR1hfY+pmuYbrGlUqfSwkrH9E5z2UG1a8ZQAHSoCl2/I5SMPEpvr7VpkRsHeC8DaqJmsnYlGmhjQkAJCe8JdQ79XpjCC06REO2ZJJ34kSdZ2honpU1FV2d3RMHECLRg2lDIQC2ysvdRCXkZ7rM+q1MLdfYdDhTYyDsWferjUzgpXIPnDc6Tw9oOhGKKhNqqMz1qjbRx72BGmqaIoVvXKhwiC+5BnjOG6PKtDqBHBTvJDU5KQI29au+egGLaMCRCYOJIGAM=",
+       "title": "Moore County Public Utilities - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/moore-county-public-utilities/"
+      },
+      {
+       "encrypted_content": "ErwJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDB9/L+PnxhQSotfeIhoMI/wduDvAQw5ja7w2IjD71Hu/pSnh6h9LFq4ruQLW8R5IypDB43mnIcNCi60QFFJ9KeEcLREp/l/kTNIffjsqvwjFoJKxfChrcoGaZ4IC/g+EQZD223QK8PPlB61iQFKqqOOilXNZ+bRQzmH+kO1oKQrdsn21ZwKg4m0j91E3OKjqBS0zsmxQEpiDJ0RQLDUPLvIZkg+XRxfjDZDXbRGhNOVs/ahCPUaK+Z3VkaTEM5W6BSrUkdxvcClD+PauWHP8/GqFL/vs2XISB+Bm8917trCq5pNA6DxYTwiEp5a8PE5zxrTzqSHNAwh/za8XvBmvfXZijK1E+TxKvSy3I6zdHLP15RBT91Bzd35bXWs5wEBbQD9wS9zue025Vs8C4PI0xqg1CKpLKvMht3kFlsd9TGtbLKkh8pnzdCBRh+Sm6ufHShhm82xURFldPVl4woaFJi5cI5fhaGKbPtiPqmmozGn5KvuZephAuhtxCSNdJhyoCX4zgn+3pZHPpXH0A4eV/Ebvt0t1wUJd3rMTuVVUor7Yq4OWZP0T0c4B/AFrg2la1ew2YJOcST2/tV8UxoaceKznmxBa6FVSnkHcPplgVouc+bwIaZmCgfS8q7AqTRLejKtY61tyQ06fWpddltDFv1SpheZRikDoro4TjFlGHaP+YiuAYgbLC4tTuWhbD6Olpkfo9LwwxfGM/VjBCc1KlswgT/wcGtfYcy1Bq+k4iECmSnLvtCSynPjboj2YtA0aXLugROVx9EFnMx29ZR/D5PKAK04xosYjyzgD2GY0t5p5O3o1KnvABmqgbtTBXsRmaXolp9fyvoXTVCO53lUnNNMhXLYG2bggCGNAYU/eIj6AT1qwW4OBXaYVsIzPEE/k60JKIvlrqa9q6VfzbjReyThLnv40VfxB8LMPUmUGoyhoPYonkO5BcY6l+fkUYPApt/8zkJLfLvRylBkDH86uMgpmcj/fNmO2Zz1Jq1A+8FsrTyzZyoHUVpGU6f63gkwKV600AlrMxbr1/Mnqo1JleAppjL2HkEbk+RXs1oPeMbv14cO99aARQ6d9gIeFBcFfPIy7Zqy71oCj9BMn8UORwlg5/CmD8hxxZVOLB48RCFLJK818T8DUX7lfW0LfpmMlyj6Z+if6cdWzGq9aSKRrMTOUJ2+UwS8Zn1vE69AHCNAXBo+7Vp1FaeOCQbXQOW/a43TCh4cQMgK1ReL+C4865SM+aFYhfyqykbURg/XQ9tRtvaOHcXkHim7JFlsZ+o9FvumRhMbrbYq8wBl5N9atxkT5gx7LhdOzH21qktjU/Jh6qD79DP1O6XeKl5ibHCdWfJBEUqcnHGzv6owKIdDg7qaKjvKrOqSuSVKu/glgit11p8GjMszjenuHgbTP3d8AXL4KCd9lhhxP7r0/o57fSCrWGyw3/5uourmWIPl73UQXsv+wIXhi3VvypOjCKTpz7l+a9e0LevUzy6lfM3hFsYFBj32U7hdxT7XgG/LpvL8E7MMHAIoCIxwTdJLFmqAxNg559mqx0em1YaXYrftMGAM=",
+       "title": "Moore County Public Utilities - Seven Lakes - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/moore-county-public-utilities-seven-lakes/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2547 days ago",
+       "title": "Moore County Public Util. - Pinehurst Water Company \ud83d\udca7 3date ALERT Drinking Water",
+       "type": "web_search_result",
+       "url": "https://qualitywatertreatment.com/pages/moore-county-public-util-pinehurst-water-company-north-carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_018zoRUqyys3rBUQLvo4ficu",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Co6aUjXLF1Z7FuqRzPDDjy",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKQImkC+LySiGJxRAxoMne7h+rNkQGrrhPzeIjAGEM0j4K7hQAGZQ3siWwOaPxmZgXB8AMr6LHCBKxoaIp3guMsdF4Vrh8SUtKS5BKwqElMDHiW3rCScbm19GgMjiwxWbBgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "bc031551b6adae0a7779bcb36926047a1adf834c6845c2965cec39c253a94a9f"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01Co6aUjXLF1Z7FuqRzPDDjy",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Result is odd; handle it.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01MpwtjqEReWQH6tGm5kpboa",
+     "input": {
+      "code": "print(type(r),str(r)[:300])\nimport json\nfor q in [\"East Moore Water District purchased water source Moore County Public Utilities Pinehurst\",\"NC5063011 East Moore Water District water supply purchase\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str):r=json.loads(r)\n  for x in r[:6]:\n    if not isinstance(x,dict):print(x);continue\n    c=x['content'];i=c.find('East Moore')\n    print(x['url'],c[max(0,i-200):i+500].replace(\"\\n\",\" \"));print()"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_012aeK62Me4uNJyjnygXG5mE",
+     "input": {
+      "query": "East Moore Water District purchased water source Moore County Public Utilities Pinehurst"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01MpwtjqEReWQH6tGm5kpboa",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "1093 days ago",
+       "title": "ADOPTED BUDGET COUNTY OF MOORE, NORTH CAROLINA ADOPTED BUDGET FY2023-2024",
+       "type": "web_search_result",
+       "url": "https://moorecountync.gov/DocumentCenter/View/2384/County-of-Moore-NC-Document-For-GFOA-2023-to-2024-PDF"
+      },
+      {
+       "encrypted_content": "EqoGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKywf623CHmdYbzjwxoMgsyva/tok4SKtetbIjAGxRXIfIKtIMYzOjhVsq4q/8xOJaR1Z8blnvRQqIcgxllDmWT/cOkjMKksjYSyX6cqrQViqXbcpeWNWr6YCG48wvccIn/c1l7sTEuCXb+wvI+uO51sdvczygV3Vedaljv211zJ8pFI2FvqwJVQJbLjEvOzXfK3GMZJE2naaIyRAYOJfWQRwr4027luU2NzbHkh5CYYucarGGddBjuQWE/2PUJrNFYcf8ArDShiV0wPawN0eGcr0JoZNWxYnIH1XVOFmncsIF18J7hDHuc+d+baalxDDSVODOvh/gksNQovVG6XRrvcsLioPGMuPBtjOCA+pnR9qW10Cl5DyJjyzb+dI/2sUg5DYLhy/jqtL4un+WL5bHoDRNm0bXAxZA+u77/pklupiJPt/ytG/yltBODFWE/94sqjFSd0kabwprNb0B3VYY+8koqoEHoNY+IYnyvgtnmdXZdDHXfj4yVVpB4imsScGtAnQPfn7OSSDJfHKvxRY5F/EKECAnQV5JO1Q0nTxYm+Si3ui1sMPNvfmIGfRjxwdFe5oZsHmpMHJoC2lwyBo5bFAz2v+dbBGG5I0dIJUpXSnz57fRKPGwyQKNdq2eM3FPIdvuDqecs/Wo2eCD5LlxP8sLeBbWIOD/eXPE4skEdGQA20oGJuxknuB5RN8EFJWu76MYKECI5uVthJYkGcCw5dYp0lScly3qWY/gct/5yUoj+ytQgcpJPRzbwCbYWML9W/GRAgpuG/yNu3Ya5MHx70zkfM8M6KtyUZx9xeR4j9tfh+i23ZiIWK4tt5FmYZvi44LVrHrgcdcrovicEmWArUK3F3vWLKmezqk+maglt1QXpGicv+l9ZdlPHqi9/IP6+ZkNv9g7PMnVvBaK1hwsx24QZXRolDTA+q0CsnPC3ehmqLu2O6cYp0aDc6BlvD+VhMsGlWhhmM/0GB4bkSzehEAA8P9Vkt/txtkJ66nRvJzVVZOkXlUDtT4drhGAM=",
+       "title": "12/2024 2024 Annual Drinking Water Quality Report \u201cMCPU - Vass\u201d",
+       "type": "web_search_result",
+       "url": "https://www.moorecountync.gov/DocumentCenter/View/227/Vass-Report-REV-PDF"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "449 days ago",
+       "title": "Public Notice monthyear: Pinehurst Water Company Municipal Water Company",
+       "type": "web_search_result",
+       "url": "https://www.softprowatersystems.com/pages/moore-county-public-util-pinehurst-water-company-north-carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "987 days ago",
+       "title": "Planning for Moore County\u2019s future water needs - Sandhills Sentinel",
+       "type": "web_search_result",
+       "url": "https://sandhillssentinel.com/planning-for-moore-countys-future-water-needs/"
+      },
+      {
+       "encrypted_content": "EpILCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOa/G48qZkArq48tHRoMKzTCEl9JSul/XGClIjALIstr7EygF+aL66HZNKbX6wrovM/OhAypz5Gur2QNpJqD+gY3M5PWFQwpM4e5gqQqlQrxvBDzOZkmhsQMsbeniBRForLd+4TMYC3nBdwpgnQkPk/288nACcIXkiOWIBjVOAjhFJB0nL6PyaZCjEntaM6oUAEOfYbXQn7SGDWQViSfFDO4kWqutmmqU9T7zZjgFNeaNk81aHblUV3bzK6EkXXXRJMz8mcMnn54V0OLqloVgJUIKrwmcin5llc+vlXlYb1Pxk59Tj1GVAh0LviVMAoKPx04K1jkez6J3fGyRGOa55RVy9169TF2rD8yrlKuXi8vnHWEl+RyWieXuszJ99DyX3xqXSXEkRdBFIw4x6VugVZQOyLCjpuJM7ggj3gCs2mZAgDsVW9zNSCt5ml31vYMkmovsxZGygN8hUE3K3soqZl4njY3/HzvGZeuKBXgJul11TSVlPJd+dPP42ngQwDZPrCB4ltdyKp3oyhheRMNUNXF/3XJAwO3Jl8yNNhYS35Q5J6ckXmt2Y3IRBIi9JTvjVvN+7M0N5P0PpxlWQDnuM/kvH11c6GgscRpMWXCCWx+16/MJEW8aNRIWBW67gf3Q+UsB5VW3N1F8veJAn1CBUsr8RNyHsrMMZlA3sdd2J4E1Wqd6ZfYodjgfIFlqvSIXgR+G4HSFD+ZmAe5twppiaLvJlLRRqv4uJ9X1FTmPzDRzyNpcTGIKQo7Cf0K9BmoSmWZrdWwmtTJBcYTLYn+zljeNEvA0JUkBiT3H9WKMKTdfEN7gEzDGuGGHAVeJ02I8UC8O4E/Oy8F2hx0e/R5VoBVFBUXFs8b10N8ldSAN0NBPtLuGvokKUALFOleUfDF2TjLe1tbIlCVmH7XXQ+BXnEDHjb3tN7T4Cg8lmwTc+WantFVRi4CYArohojGECx/xXZKv2m8jfRRknxMwLaEhYsxQE3gS94thZqd5fg9HOBrB5LnyqsFpGOCmV5xKkA0IKomUJtd1tzUvwa5JkmIPHnD1lCsIS791Wh+94g+wqQIe0ebwNEsdi0j4Et0cIFP7e2sKP3rQgX8YJMkYH/kwmA1xHHzbQK02ko8++JUlr4c3vyVAP8QzTLjFd8ZXooIK+8Kb8sObsnpyS96KpuJWB9eZI7iOmrMU7Ipj1i8+hjeLicit7IFPcHDK7YNg7SoOOFCnNpok1nYufjnBg29QWkLaIPbqg6od5CfZFU/kEjNRMWRUvbbunznArGkrxTu9U/gT8t414Vm+hbrQkuL32JOf5dGMoU//cDOsvHpyIcVSNK9RmmrpaAgkfLuicAA/5ZmSSt2wgm4DG2Y3rYzyS3a3A80zdDuN8PdykofQGEs+OMn9YgffDxsy35gwHN/JchVw87tv+8ynI2dSmz7lZxPvGcpDvMu3s42t/rtymEdhIy6Oh3qWVl/5A0z0g17fuBChTOYnPa5G1Z35JvJ5dsisVuzzE86RvPF97Pb2howAmjfwIAfAMJYuq9jzvzkovxLxCSXI/d3iAtj1djBE3i/rD7TZEs4xgnuVagC0Wyux2Z9ppZGnU6pPwceXAy2jbCDFphTCk9iP5KXqiPsOsTEsfG6UrXCn9JvqxVMHl97qyTJx8hzr8w4xvp4OlQDnESauMME7ftHtwsQRUhOpHIs1HW/74C36QlpYB9gqga3Hqqd3Q0P46U1YeAtAO/CcCoPminXycdzBsjRswaFkXsvBVpwLmHDqpugeolGbW/aLd311TnXU8U6L9rRAiRoz4oth4diNjqICUpFzblMfAUi4Irypce1VRW6G0QbFqkT2qIOoBgD",
+       "title": "2025 Drinking Water MCPU- Pinehurst __ Quality Report",
+       "type": "web_search_result",
+       "url": "https://www.moorecountync.gov/DocumentCenter/View/223/Pinehurst-Report-PDF"
+      },
+      {
+       "encrypted_content": "Er0ICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLv5G9skOzxwhLvkiBoMVpTKPyVIFbq9ETtaIjAh39Woew98xEETPorupV/UqITJUlUFWTA1Ccy6kpI1h2uGKR0XuULMobnnPB9TK0wqwAdRop6cG1U6r59zb0CYYJN8NpgW84J+yJ1iE6MA1rymrR5dEqg/j75auTuFQ9s3IgSUHWG3l5QK+KE5t1s47lVJE6r5t+IFIkAaGzCWq16Af5WruPo6YYzhdr1+u+bd63X0L1QyvnRUFWSwJH1bP7i2cxtDDgDGC0NJpQc5AkycdlQzXSJDVN9YUNInMx3zki91UcgMn3K7cxaGblNpzDUBMoX6Uq4TjgBZvwZfIG+ENFJIzILvAMnbfU7h7Xs+FbfOKcsFZFUMadps45mIKzPJdQ+glKBla76qJWZu83VNiF1oYSilK+xLaF0OPCGMyZEJNIe5aszYrk2Pkh+mJyDoXZ0JWauj3MNtvmBjK9NxGF/lLJFOLihnxPBgDNsuOunHa1d0lJjd6jzVduKCTb246+ZLRVhxbP6iEEs5YPwzqJdmMp6arxv5gUlmVZsqhnpv2+Xg1+v/URhYoDCwdehtfeYPBGGydHVMbjFPF42YBWkJX+xXKEtW62ruWYgRzgRp78r9aGkLMm4V11N7bBfbRCgs9mwOwo/2EKUXdvu57uaPDghTptaoc4d35rxUVDgqgkqkpuNwjL5Q9LNleqbAYplXJzJyEZspe/1Fn2t3shjSxoaoS6pETS+MGIgf6ikL6du1bV5QWb/tA1tPoZUqYH+8aqfeiMEQCAe6AV3qifyikDt9za2ir6lzRzCx6f8wj39+3ITjNu5Qr2eNs+L8flJZmLvPfD2OBa9YzpstYvwu1vswWTMIOu1saZzyMJhZZYSklseD56p8oTQh+KECcm1PXyn2Rqgd4R/9XiT+RxheWO/Zs1ZGiCnMQIYiEHFuSZ0NioMjPCmU2luvgkDqgyjdwOB6kdXbsQF6SLDXZ9w2Whq2zfox2q9qMu1PKYEDigZWdvmWBUalIoP3s99BIBqQ0YOrRTiI7NXCpfBAcFjEK5lPVjM1mSukfgeGeqgHIbTaQzi5a0Vukglvju2O/GFAUrWORmv/jg9kxDA34lMCF88la6hzR+kYTF6Y6lmIJbrsuwpSIjcs+/mrWdW+ugWxgXGFdh/1u/e9oGPp8QpdkrmMzB03f6FAYlmmxMNlsNSsH9EgkFM0JudjYTdoSRDOabzM9OQxsnmWOTpWKvFV/7t1nExLSNAyyYfpyVbfSWGJ7gQ5Tu4IfNOQxhUGtOcoisJAn+PnG6Lym0pDJ4RBKczJETj4kU4hstdM3w/NSj2NaiIa/gmyApSfG2msTaJf4CQyVOljZMrDT+YVN0KoRezvUNOb3VeKXEx+Wn0YAw==",
+       "title": "2022 Moore County Community Health Assessment",
+       "type": "web_search_result",
+       "url": "https://schs.dph.ncdhhs.gov/units/ldas/cha2022/2022-Moore-CHA.pdf"
+      },
+      {
+       "encrypted_content": "Ep0ICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMBeDSBbWSYJ0kisUBoMDO/PvR9z9h++yP0oIjA0CunzU9NBcLQtWKx9W+oiJZM3HNacfvLjgK8uJmp7jETZ9hfRUdW1HRZvJnscVzYqoAfdJ9srRE4FTI5nTxiKn7CBs8ZC8l3sRTMR/bIfRwFBiX8xYRQx4bWLVTGvh7QqtH8kimQDvGpBCEN0bNn0zauEgKVH6ey4MyWrT86IbngMJqxTb02cCYuJ3NjmzaD7XGZuz8nHab039GgDp88zvz2qPN55tbjRaNFxRVqk04abp8oH1vuiElm1XipJ1r5qvMsNgcZDWTqzBlaQ93N7Q/WJBRn92GIa/Vx2rKIdsyUC7FFnTvS68RaQp9/KX6F65h2a85RRWRRL3WLkKh+MgXWdwvoD/n4niBTB+Q7ZwByDU/4UnLzIwmJs4lUs6gn8896xCXByvM/Cz1YLsAWrpO/quizUf7eH9jOQ2FWuZLO89ETgb7UHN2fTLYC280RO/SkFWDoLfmbwebIo+wUVk9Yy18ERn8c2nzfPDSMquf+OuGB/5tvR1M+pY63IbDnyJn3EMxrOFV4nmiY//35YTAn66ANPhfiHeRIDSzSWg7ymg+aA3arrHdqBgrDr4gSBFZtm8eo+ahq3QXdaT03OAc5sbfX8GbPZiEGthBgMgf6B8yhs7FMsikVJ33C0Jje/G6loLC0+jFDy7pgMjen+mMBHItZ3N8e2O8NaRrg6o3PuPrtN4pQtYiNNurdY5kfbt6J4cTPXLoqGb95eZ+cpQn1f1sdPeV5pJjaOKTP9byzmIZJVwzwb3YWa64hFLSrb14Xfk7P1X4k3w2TSpk0H9kOd/lLOvh+R5/Zzj+L9kiU7gcIEq/53KfwVKp1r06OBhQFssJksnt2bEUmcuCE+wLKE6bt/mCbe1ovwiJDbXRGK7aLa5HaaI0Zbxd9JKHjpBSa08Vkk4pewJnX+rJQ26zg+y4EGx/E/ouQAeIV8lv3Tx3jr52VQu+2UOolKjDlKDKNfVxXAhB8ECtX6OIwky7ZW+Y4hcFgJ2pGUmF25tG9z2EE67qKraV5WxyTuFSiMVJ1BQ8JpSVoRIrY+d7PvmT7yFs/Bx9Q65ZDz1OlrvpwSs0GBLzj3AqCYBQKoTwycDp1l9FYpEymThjRsXQQFC+nLT8A2LBUz97h+d4z6onDIdXXNDT+NV+9SUlcQmF/UY0bidPqHMkT79YLBPi083qRA2dlX6WJKt/9fk46SXymVsIiV/+I8UvlZlAadjklhHH1yCopuA0DLE0LOEnI2OvyNpv17ox5F0Fu9p6a03suUyoxcQa43Ku8nx8M/oCC5xCvRbPRt/8VcZWv5PRCXwnbNGAM=",
+       "title": "Moore County Public Utilities - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/moore-county-public-utilities/"
+      },
+      {
+       "encrypted_content": "EvEJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBB6wcHwqFQDykKUeRoM+29Y//h7z+3MqlZQIjDVqqpyGb4bfwddXVHH/scqPVOpUGAIj/WJ0l/VV3Q0RB3xZWHbq+6G3SfWQvdTyKUq9AjT2gUhKSOqncCFxvZgbOloxIr1FwtfZAUnK+qpbKiaigoUMyw5Vbjivz6M/yfOC7WAYhT96NA265GqjmiqKKbr9O3Ne2aZoOTcW+FmT1UObxdUl7WpB4BDV/fi6pubcGnxhKqnUNhuZb2Vz00mzgC4v2esVxI3efHRSY89mGDR9I+o3SCUeY33h4i3lhQE28NcWPvx+HLay1zmTfUO0sp7sKWVJ81CPrkU8iMwz5mQImlbU8t6XR0vyQEppJy7NI8/3r6LNGsKF2EGfXSh7TGJDkVSA/AC6AXJqPnbbxbteTHf5Tn+HWt3kbKcFkh2iZVm7iPQjHeaWp/cu2X5MGhu0LejxrBlc4xskiGC8Vx9HfabtgTRq1RUHqVEsXqdxkO+njJ5MCFNhiJiGoS8n3SjrFrAGS+9HQVuSmX/yjy1bl0GLrDuoZnrQYEC0nz9ZN1Y2hugSsv1v2W0pEqUd0Njf+/RGKTiOzHgZ6hvZKDnbMrcGHhg7TNSSD+EB+LX4HPjTdVTN2ezEops0V45/Mo/GIdwQDV426rc4rV6kJUq+vF5ANGRJZ4GX/8+5jl/ijSswkiKa2a4kC9aTqk4je/AXzAEpkQe6rFt/9dx+fMRACFrmKxZedOdPGZ4dRjwoAJKQ6gWEGHbA7jwlhWddoElES1k0KgQJViZIJ2cVhL3nLDltbbVW7SyifTu3S4+DpZDx8QmkakA8KlkPy+ERrdxMElulErDb9aeUzCN4yRgIerUj51Xc9/aq9B+TYHT5klmI8k1ufffLE7uKTsfLGEn9W/F6NO5Ci+OKkSQck77qJK9eW4nGm3HoCmjvJwE+Fmhlrsne4j1gHYMcCkT+M34qf4bs7OvzYEyH9LDAWEldnLBi66/FG5jA/Xnx+KOql3iq2gfD0Ltdg3K9tbmCnV7nY863/svV+tP5PuQYwX35x6agoUzpU60g+g0enlsQ3GakyL8gpmNjJHFfXT+e1TGrUeKattooeWRAA37a2EAJ0C910Hz+yXYmksnqglXCn6ai7V7+nlt2sd/lK9cz3BmJU2Olss9aYq7tuDBBy9+llBAx0J8+2amIa8x/SwhNkInYla6jJa70FTwAz+LgC4DWo2JU0YL5F8rOoNLx+Ar+7ni7HqxVFMBCr0vtoKcvQLZ9cRcGOWJP8jkaYnx2OiFkAkj3Gz3sIzJWDrB/pXrHkYr9d0c0YEt7Cm/XY4cWwS8sODRQBGMVOwnObO4u+XRmV6M57WUDXWTAKu4vX3dqT+/ESovhgUqSHb0HI1G6g9cZjeJ4zeD5yG4RzO/Hpv2ZJ9Qe6578beF8KGVTBn3ru8LpuzdfYRpibeq4ezsS0D40q5m+dY509GNFuZcLg/5K2q+wIzgOn1bHOfiSRXy7f8aOgX92sj3PTBWsYSRCiT/adxY78i8Kk8bf4Zl254y1QRxKe1TvcHHy5P9f7YhQ5q4ESdeK7CcdZNNPullN1+1J6hKIRa8a0AgPQ8wDTTR3lfHuehR24zQG9qfGN6ecLAOFyUYAw==",
+       "title": "Moore County Public Utilities - East Moore Water District - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/moore-county-public-utilities-east-moore-water-district/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2547 days ago",
+       "title": "Moore County Public Util. - Pinehurst Water Company \ud83d\udca7 3date ALERT Drinking Water",
+       "type": "web_search_result",
+       "url": "https://qualitywatertreatment.com/pages/moore-county-public-util-pinehurst-water-company-north-carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_012aeK62Me4uNJyjnygXG5mE",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01MpwtjqEReWQH6tGm5kpboa",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_014qZt9i1Ku12LUytQ9kgz2c",
+     "input": {
+      "query": "NC5063011 East Moore Water District water supply purchase"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01MpwtjqEReWQH6tGm5kpboa",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "ErcLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDN9KZBUNkF7xEcXi8hoMK0wvl4SiSK864+XvIjBFMU58Gwz+l31X1582uUl3z2Zo3obqmk2NJOxOabBLje2KqkZquUqpk7l42Qsu2h8qugrWb+BtwlBBW5y1EsI57JzBAUletn4LW8QXmEq1ge4BERwyIH3Iv5fbyVSI3jdAFxi1p0RADF/0xYHmmqYha+SQ+NMSyDj76S3iL5qrS/SPPIPgPYxbzNhFTKCWEixk/sz3gSp2uMk9v1ygHJA5SKQ5feOLRYdRn83bcOHBQToqS++6zK2bbKRZbxsGzXcRu8r6kjn1AlvvM8yu+Xo4zkQzbxUjictbmaQqt2lafjreO+z1nq2HX8ZfXTlXdZ6anJOYVf4YD6CFz+Q1qxDibSObv3Qn/HYP0+Oe5kQ2D+w0Az/dW5Lmig3Afk29OYgna4Y3vqwqG/+nuXFFpef060pODCCcUOYLVyNvj8EqHi3eBpDQ1TLvcSkhUDd5KjUOdVxpo48s3OQipf9O9CL6sepPwKOHbSlrDlytJ8b8TdD6UMRFDpP5coDl2jxd9UoWK0lTN3uWbMPVwW8T+6WviPH7ByV8ovIs0Nmi/zR83oC1sRv/Jtok4WEF947HfJBBuV+7q9dPNg7McDlkCSei9+OHxIOnTec9xCwL2Nx9gnKvWTskTEw9mfCiJ1Vxi2vuniSFg8xOnbQGw0gEyQee8+dvpg5I60YPKcBkZQhORQWOojFHGThpct6sOzTvGrPJHxM1hjNdwehxpFWrf5n58yYBb6UcLcba+xZKejtlfz1qrPglAjbxmPyLro6242zmubetW7LNzpwiiuCMHiMKzFzSf6jp84B9P/t/xp+w800gpoZLOsCsHxCO1nwCGYPTV2PvnYT17SEzeKdhzniXzhuJFrFu6zLXMpJCeB85kZ27H2zVijtgDKzO6sPNKXrFVnJ5DMo4Wn4GjP602FV6C3u4j5QVOdrWL9cifTP+OHg3ohOQI19W7+VBcjNN2uXPZlZqEazIw7oA5z5RGDnsXdredb8aCJvoF+xg+tuYpxSDE45Tgj3fr81XGOI+A+QlN/9P0xmJLVxxKaG0IwLMNviRrvWxcgO2YV3gIdcTCgA3X3LMp2cbOuqQ4wC1sH+/6PIE7yJeW8ilLFhH37l7jt+jTpFogiCDbmEk6z+zCOpgAWJH0qGYrVFCXB260tsJ4nR2XScSHC/Je63N4sboUrSFCXZed73qUxz1IfxgfOrov7IJHx39scpJQbV3OA++in475rX+VJqRBahH9jdvGOWphrMBaMPJT1x8vKjYln0xg/GT3wuJE6vw9BIkaRfLWpVgvCP6DiCJRcDCrT0YiA4EvC1hp0QJPF1Sg5q4WW3EVqhkEpaLudJfur213BrnO2n0hxcizI6W1LUgE5WM2bZaJ54PnQDkiGTOYTiRbDt73Ti6cS/Of+U4Mk3diHs+/apb2sEsxosuCGgUrADNXpncYh4SF97WQighjrbyAYkfMwPN4xE4W9H3Te6VcadePdJ7Hw6JscUtG8Sr+sbFfSrr/EGptwFGwUBzzMydo0JvNUbN+b4Y1q3iAVoxRQw0fZ5Nb2xZWb3waKML4NfAr/BEZADGUHOjqObpEsKbGs49o8CYcLJKO4one4AwGFCg+Bg8YbUJASCuQMjAfJK3rEhmO3o0f8STFFxGIYsqKLNGnQKSKw2vrUbbBXGH4Y+fuPdMNhtvcLr84WbOVagw+osdlURbOKFMaj77OB9rs3wat4DcbGrELZBqy0SCAYFiUKUsYJmpBlCAQ4w4vacBnkFXsXos6NNKftVyGxz9Ds7fE79Jt86vPLBopeD2lBKxCHvK0OiNYuCSi73o+z9o6FKntPfo8EfJmonayAbTzy/KHlRrg96YkrFifikYAw==",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC5063011"
+      },
+      {
+       "encrypted_content": "EtUKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDDzpfkyouoxe0EklFhoMo/SVzvkXDR5NteR0IjBau16QwJtZ+STKwqSsgo5KJCD+DX/3xfugil3IjVnVroIihurVg6+u5Vx0qDurcWYq2Ak53P5XSPPYdsoIUBG7u/L4cU+uSBoxLYTowPsum9MbmIW0XJeZ1obRQJP7/wmL5wSQokrBhjXN3sR1LPAt60PUT7TF/Z4L9wPd7NpVnUagkhkUIpWqRe7UJv2HpXB1pbZCwgwTVKVGl+rxGBKIbOymiIBm8Ir8NwmsNt5GeP81T2A7QZ1aLHZ75YuPIfzP8C2lEGJccffVFgxxSooHyawPCMOfVAiXX7HK6MRp0FOouj/o6kJaWiExENhcMyrp72FfNS3EHUTop54Oj8j9qDV25vYqQY40zAw9yCOdLs3CLHkPNOV31xtO41AjF/ev/u1JvifGWuq+G+d0deKinEnXTVr9Ksiex0UFaMp28Nw3edih9VyKtO04cAZSsVS0tIyCmnQlH+MOYnNK27eqLX89IEqAgF72TQz+6CJyyO3gw4Re6FQ7ylsjiSDxPlKBX9gmUBYQ0fLUyIie+W69FF/UkUlK0FHTU/Etmn9R3/ET73VkE2JgzHkgPkQRKwjggJxOwU6m/UEtbz6kpojx5xIXP/bDlNkWDG0wvniNuL5VOFnr1eMpJbo3wlqKgI41ERQeyZKqi8U4Km8yolWN47zsWG7sWCjD0iaHhUM35swXJh8QcLDEMQAPnKi4uQ6/wJaY9vgXpvVf091LbWNIZ5+ZfUVAZcn3SRu2b54UgEldsRc3dOgv2ltKSa++7ifSnLBEOTDKC4Md+fh4GW+Z45ULcDa1kMlquTzTmPHn8MMGmAkWHNDCYWsJrfV/RpL8K4M2WI+7Lo4CxZnU9d2L+O3Hv8B4hxVRzvHn+aLslUJ2A4f3jIHMJzrJGedgYyYHlTzEwtbDJHI1FQ9/zMoCBv6UxjJt9ReyF32M/2Bddr/iZjZWJHb3NaDo1Tr2mEO3FwyXSOZtnVVTuddjjzTqoh/KqFnBkWVhGPzhMtyr09nufVwsHH2Jw8QbRKywWRC+Px+uFxL1IRvBb1dLZtuOb/3fe7OnoVKax4YdFvczrXcWFE8ZD66PtR8MOJw6i6DQui9qFX1LwC39zbpetLGDL0sNq0VBNQXjHImh63F3vcJw9Wp09v1Br2YprTqka40xpjIlOPFK2C6rhHCAqS5NbfgdmDlkN/Ey2SdBEEzXfpF4hVhTANHkiVVzHXLaPYI74awAz5u44/5msmG3JGzqE3x1tfhbkFvoqulzl4ObRj59uEoKCYNre6nTLoZecDEDzet+xjaTtsEjoUI+jZIwhYtU5hTMU/+pMqPKM6AuE0q3hvSywh0WCoAh27vp7I7UiVDpeSo1p4Z2v7EZABGT4gXQsQy/yKzfWCnXi3bIIPiYGCB6pEug9yi9UZXSP3WTs3cNDXDBr9ndmfg+CFiKhwj0av1it9daf+Ob4HyPhinmDYhv+5tQooNch40xJYLZtpFyzaebSckfR0mkhmZD5AKBzcFC/OEzdMBlckCCJWduRZyypUg2NtqQ0xDQtVizdUWWdpZs4YMkZjjsQKwcXwwLXEFcKXbuZcj0+rk9SroVgJqPF4wN/ulwengXe+0cZt6yQXbqzsy0hm5fncdbwQEQ83AWmFQoWnt4KtcA9IC1QP9hPmayQl3CwwagrQgPXOJ2dv4weSZXT5KWSYEQ0f2r6CtBMxSk4m+S12MXFe0mMOwOdChHx3HBGAM=",
+       "page_age": "2274 days ago",
+       "title": "2025 Drinking Water East Moore Water District __ Quality Report",
+       "type": "web_search_result",
+       "url": "https://www.moorecountync.gov/DocumentCenter/View/230/East-Moore-Water-District-PDF"
+      },
+      {
+       "encrypted_content": "EsENCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDH78hu1HGfHIJ4t80RoMJyHEYPe04pigFP6DIjBN0Lk+yhHpKzvzokFvqYA+1zeyIDu0bf5jPGcNFdrlVXYjDyKmyxfb9wtDWUh/+vgqxAwnz+sjF2RUuafHZtnsWYd1yaCqaCMB2lH4ZsV19tvPfWPsGXL1eifba4QVYR5xi1yc6fT34bUCfvHGbw2HvkcZ2UpXQixzfuxogSRiCoOej4VRnW6ozbN6YP8MzDe7fiX+9V15qSeK7ewFUePuadkPi5ixm72g11JcJ0U7RskG6D1HCyaEpZp3xGH92wBBEqaIX2Zur8qHrgkfA3HGwHrJfSTOTqRUCkqVS8bqa/bxHv2Q2bpZbalqADpIyKUchWIQ4GiOsaz2JGf+nFESChE62as8vgjJ35/hHxMwYra8tH2TLkk+Dr4OmmoUYcrU8tH3V/PgJ11TkUca7SsjhrFOTuuOoQrmVP0NVw8ZyEzfi3FPtgW6KyTkj31Q5+nM24DSvg8QTsOkhP+VdUWN/hduzZ5j6QwphoL6K1qvo3hhqmAYFB6iTpQO8j2+ZssJR2YGSOJ4hmGiAwdRMBLYyBC+kZhoRRUbWvK7du/oVGZs4mr+J6gPRs12gFvsLdJpAzBJ1mDMgjjl2T50r+oFB31W2iGS/cmZldKBAYJJaahPn5q9gzzwPO2/yzi9rTvRoeeGKoUehMtQcPbqcK3jZMkcP/H0sFnd2fc6ICTO2q3lriPOUI56ICTe/JuJMpTr+PLm7UIQLz827FhP1SHLmjtbmfiebRZpFQtu39Ygnfnfuefr/KYhsCbOEZNDMK9OmTksArEPdCLVGFljZiBpxRT1+3OFHy2HZ5fehZ4m8LBL+MmugGaTU3h8PXgjwzmOfQO8ZRfNVNhWTJFi3WaYr5c64yYudVfkfrhN2ETYHxdeEbaVyjCN4738JXr0RqMIFy9xRy7oyuFpIh+p0xH+pMP0hdfnE2YjJkyoN/51VHrbLJyOPxNOZgdg/BgpMEbdAQ0AIIBieXjxGuhj/JXwRUO5xWvvFltq+FeuP/oylypENtUFIRJybqVE7boivuV3A98VQPLweX4tSAZMdHx4AKqf1sZOMKPdzo2D4M9ak4xpFd2/8A8Q1tS1T/nGi4V24eP0kl5iNL/WCBq9k4/nmrereM3CrFQrAYq4I43xpKnOr8C/FA3yZfowjNzqbTrm0Vn/q/cV1FGVkwA9iFM5l0eLGetSZ4InJruVcoJfEY+ZKrX5ZWPzPmgwEuYu2i5Muqy7kbFuOkHJMxOnaEPuGYXrCX/vPnfOHFsSzbJsi48txfWPfjdss/2Qbtu/7HsFvnT6y1f+/6hrKyc3cUjBpb4Y8sH6mAYQRrWn+GaXEnKMNCkyZ+JAAvSSn67dfTXATv4nno+kwQfMFhT45RLl7OmjxegcYj8aWAyb5ApmkBuOqMSBSe3O5qiEa64RBkwB4jBb4OUPbGhqz+FgBY4LI7FSx4eNb63RUJyF5CxKlESjSjYWKBQ2Ab7vlukRDm8TOPAq/nEPEh3MQowmWxRMhZksF2ODmZy/XZM26z8/2n4sIBVaCmo0rZz5+rX0pQUqqIhaWetBkaXjBTo4IqfoJQznTraN0fAFGkvdnoBIde/p7fYpma0Rjosc83WpS7lz6r40Jm9z5vGO5XE0+gNJXyGXk0/BzYvbk1RpwYouBICQvcKnVLV44I9NhhU//xYjoIDDGSVTRMyblbQ8MaP9UZtquv65ErqBpJ9b8WjT0/4/ePuQ/1uPvkJt6f0WfIzFpv5b+Fr6X0pmD0nmfEpej+Ad+aU+4gK5t9KPtrbvO1w98g3Q5nnozPqt9KoQx+L6HROcHVPXCZVIYnBv4M+pVMYST1Ki2tWz/LSE+oVvdrpsTrBoIaSkbr10Np5IEtv1vY8zVuiaxv3CcHO2Nhssh/m4USqHQha/azSXqXIYZDI0h6yrzhK/t1TLye+WMOJoPqqVsYZ4mLUyRCsEmFEGASkVYh6R5YNOQ1xlTrTE8rnD6wtVpLkSbJ3wd2XEcS/NpKm3xGrtRUNhyR3dcHTcB3Mbh1y+P+7WruA9gbbEYY2yr46t7iemn4rd1N1PFgQjQ3gwFezdRMQwMliy5CJSdAjZxa2eYKEQWLR7+LHsDlycULeLff5+RT3X7aRRSvd5k0anukbtERjsPvwZia7uS60n4+nIJMovPEcNtbtCO24yBPUbA10UOh7RizcX+78hmwesvpg6WnYM536+367b7Y/iGMe/iBgD",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=50-63-011&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Complete - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-63-108&year=2024"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Water Shortage Response Ordinance East Moore Water District",
+       "type": "web_search_result",
+       "url": "https://www.moorecountync.gov/DocumentCenter/View/2692/EMWD-2023-Water-Shortage-Response-Plans-Ordinance-PDF"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Water Shortage Response Ordinance Moore County, North Carolina",
+       "type": "web_search_result",
+       "url": "https://www.moorecountync.gov/DocumentCenter/View/2691/Moore-County-2023-Water-Shortage-Response-Plans-Ordinance-PDF"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Moore County Public Utilities-Vass - Water Resources",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-63-045&year=2023"
+      },
+      {
+       "encrypted_content": "EqQICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDD5Jyc/Mnc1EkJ4liRoMB6qn+lg8B1rTjPbMIjAyIhB7cJcRYRifTjjkNZUOaOON9m9R+AAIeDk4cZJ9hj0qFtFpPck6dGqsnEhQ8RIqpwd7pZYOuGRNsZo2o9BbfPJF7y8zs+MpD/0vo2H2VR8BpjfBPJTOMaQz8gdczCpGg1N0IcHZKdWMhXVOSZRQ4z5oZMn6jk8005YhdhRnzSRvVWXMhd7aiS5yx8SNc6APy2X1t2I6aqK9XiOuGstNcudfW2WjHokCOdfW07DR2He4iTIJOJPGizEgJKLz5w3C8o4zKGhSw3HVHdukZP7vePajjiyBllzEXxSMTCg1s2AAwAJG+xPKD9pAxgHCEFE3G2lUrb4BcDBViTCYGPbZOOWusc1r3LedsmqK5rhAD1Mbg/9B0iQWXz4Y/WuNLP30frgtK6Osi/egsUkXkwVDJ8P1cI5Ao0crDMfbfC8RT9Y9PI0Naj4+1LKiefDkycHh0rB+jOOjPJUiwbCmXOArnqTrRzQhyhTgA0Ovnmd/ospnLoHKo0Ph0zRQobILC+ExNqtNrdHwEZcCmndadjxbQbX+aFu12Jfln7fBBJ2e5O3cxQQ8sN5EQsgiMi16xR46YYC7GXDeTxfPzODxGlW4T8VljZ9Bh7C9J0JT5SmNV8/+uWVD7i1D8/TKREmBfFldH696ajRc91D60jIcE11uxarnLDndJ9QU2Mx2DNKjFqvyXsiVmkNb1HLv3AVrCid2GDpcWEE9US0BRhCAtS3qPDg+TRKj7B+HXubeBkr4FNfwKkzO+vD+EBJKgukrS0S7TxeUx7YfY85v3imSE2jU5IR6gEaxXLln8dWzeiIlle7gLzxsk3tSOD89q7Wa+/BaW7idqqVxqRlG+LRLyzuSmp3OJ+WW0HG0c+cK4rlstmXbF/GoLwADn833uVVpsBUBwOUO6Ncoq1dbFP+AAATa2XX4yKudtQQw4v9UEXgUzSeoksL1vyBbggDa2g7gQgUj2jUNq+IHVFnccrNl2VjYzX+juec3OfFywP+r0dM17CL7EhzfigGg5aL7NiEwIWk6AWc64fHyvi5yPS733A7idvDNXrvkMcFKICWbQe7olxahtnXhR780dMHELIITx9N7oz+TeDD52wBTbSUQz5PYnLjQ0N87PRAdO0cUC/qhjpSnQf59QolDKjW5O4mmcKDY+n1Z7b5UD6jiX2TN3TdQ/JbLRyAX0Un1+ETNVkbJVXFtq3GVOk4YidQC7Tfv5vSdw5h/FYpKjbflOjiLBbdhseVsHMfkHx2FpPMc/0a2gfTEjSSvdc3ksyPGaGLJYx/CQv+FvBuyEi7RnRws65bU7E/wv0X9cScuLRgD",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://ncwater.org/Water_Supply_Planning/Local_Water_Supply_Plan/search.php"
+      },
+      {
+       "encrypted_content": "EtgNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDDcb5bhsElLr8EN2mRoM5JS+UGhkczeWpSz6IjDtyKqjrhKWnP5+yrbuNrsmgWZWYzKF5Re4nSqsW1WD7vWiwgpe0w95Mz7dZArKKTAq2ww1RMrDWTvTTDxTxKBUOV7p4dSAbSUi/I+JmLYf4v2aUatLuwOAAbuZgyVPdS7KNb7GAFY9mDVSyvZ+FeI0a2oSm5Yn2vn+CEbMFlKz+Ie8rtiXpD4Nw9Md5d3eFtqAGIYupaY/ldaqGPJg5FZU/9SBRXtpEhJs6zS2CthhA7DPznnpOMBXiciBM6saDIaM+JjBe4ZK7twzPPAtO375AYNJcPb347KJK056Hjgzc0gtN79+UHOsZEP/qvFPaXDHQeaJjp4Xf7e6+pbJ/PAdRQd8URcWmbf47POi3c/AZNAzRbjdH4pYx3qNgPD0AexzbQqcGi1sLQEIQ17GoBN6KIkr4g4HIjmm/gdTG0q63p+lPoN2Ffp2bGls26siiSVuKuk6kORDB6+Z5mM4FOUm/FKLYGpH7yDQ06FaWstWeG3X9Jnx/WDYXw1qJlPYBu6carC2h2dUnRYFpLRD8oL2tg8kNX1L7lfvQfCyERL4wCRdEtjQadFXvqi0DnewvB2WFQbqINx9FwgYGqPLA6Ij/ffIWb+YwKXHuh67mlCeC8weWqnfm/8LC9N7PoXon+7jREqi3yhpuBdL5Fstj8MMbzfTtIhgaQNZ69cda/PjcB1u1gBd+etcS1XLnbwbERONKdCT+w+zrDXgNwmh6OWo2AdzjFJ/x9fGqKa4UEAYdT8vD/R34y6XslxbmhO0YUdqNBr7duokrE9MNjwh78TIy3EcSJ38TqimO6kU1yEAd5pHN7rZLR8wdPnbrb+lRXVBWwUXxks6gq00VMLLfyfceTcjWds5X9nvLCU41B36eJo8dcJQGOHJ8oimko1C/tHhmcYpKKfERKE4aU2rXcYTMY23cMCG9eLN5biogLwfGPKyAZjGgGTs0VBh5r8fmK73PhVBdwGcokQ4M7t0zaZgw12PItm1bJN+02cqPbcAhXI8M2mAYE1x8W72EmRR5BOsQpgUPtSvbIQ0lXgEtLugUgWvw7FHsKfHfA329uzfExfqVl/Pcel6LuTf+EOXsViK/lv+HAixgJ3lLecw2/+sbu//ysVs18yOTldtM/EM9/bgpuRjKJtdciPAybn01aCjPTJpNVg8sQ1vpjhvxe7gV608QyDPM9lpUK2GSSSMf4KREyn3KINkUk9/3pSPVdxcM7nRLCXolPC4t1fADz2W8an7Y5b7ybhtwsi2iMRPAGyT5dFqGBQdkIhTLxUVZEFOUbPI4B2q/0ZLiOxhIOvy6i13tN3myJmuEaabKQg3RDjPw4+NIW9OAnHBHgR0S4liT0NTyKcpVzlBqi1dfwplXGT1LIXqEOp4sJUst9G9rt+GZqIwT0axMEXtJqsLwuIA5JaZ7+VjohDduH9gnre4wJIAZaZ7BvtyySWzufmsGie4eey1r1QlZ8gXLOphgVIoJkGOz6JqVdeOL5E17xsY2EL5JuH87KVCEhOfCb9uLGw2JtKDKZoiPKIxwBWtosdPDSgfTfH5fG1fc/a5XwussrkuKQ1aSazzgH88BhOTOwDvqqjZ0R6TbCpnJ/471GSoZilT66KxNSvx2wkjW77XzGfchJwtBZXT0CkVYg4N2eVVkf/907tRg+C71ShBvrHN9t3Mjg40IiqmwMIj/te+6F+4fE4k130gd0kp2WAZKUUiZxgLIY141lwQFaGCGx3SSlAg1jCaF6f+3oS52BdeiV7UNqZMXypVLP5NHHGKoupqZaWH+yXvb2bvo8Kb4E/7ybF5lJldXzdeYqdINfuRIS9RHKEtVHVvnHLq6R7sChjlvMYr8+qK/fMn95gS/5LjswO+vfQBwhEKvhIh6J3oKDA+SwNPeIlMsrmA9YV5jwNa2EAUQpHheGHx/Yft9Nt5rwltq2HZQZZ209Fft2a3Xo9GFuOMiIoaDH9d4nKbBQpOG+oTIhP0mFJ43hydToD5FtJD+BMru45J8aLfiwfifaUDV9WrAww+soM/EsZlcP5z4Wx204t/mJP0Og06ld7vhpOi0LIgjj7gL8SNC33BvMRoiINk3c66k+ZGXGx576pqy7NWYRCIosCEQrxPEPqpFda82Hh21PQM3dvUTyJr7aD+Z4EjL4BCL4mgTmh3VJ+DNSJs6jTVZrcxGc3hNP1D0whQs/2o4jgyrkJpbpgDA7DN6qx0N7ZGNsqSn08kF3mqVRbbBjukwyr1Fy8PGAM=",
+       "title": "Moore County Public Utilities - East Moore Water District - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/moore-county-public-utilities-east-moore-water-district/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_014qZt9i1Ku12LUytQ9kgz2c",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01MpwtjqEReWQH6tGm5kpboa",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01MpwtjqEReWQH6tGm5kpboa",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "East Moore Water District sells water to Moore County Public Utilities-Pinehurst, not the other way round. That makes the claim backwards.\n\nMoore County's 2024 water supply plan says ",
+     "type": "text"
+    },
+    {
+     "text": "\"Regular Purchase of 0.7819 mgd from the East Moore WD was checked and confirmed\"",
+     "type": "text"
+    },
+    {
+     "text": " for Pinehurst. East Moore Water District itself buys only from Harnett County, according to its water shortage ordinance. I did not find any record of East Moore buying from Pinehurst.\n\n```json\n{\"answer\": false}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

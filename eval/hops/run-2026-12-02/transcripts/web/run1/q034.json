@@ -1,0 +1,237 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": false,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 1,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution"
+   ],
+   "uncached_input_tokens": 8,
+   "cache_write_tokens": 1879,
+   "cache_read_tokens": 22516,
+   "output_tokens": 1044
+  }
+ ],
+ "tool_calls": 3,
+ "web_searches": 1,
+ "usd": 0.0274,
+ "wall_s": 13.5,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "High Point NC water supply intakes Oak Hollow Lake Randleman Lake Deep River; T.Z. Osborne WWTP discharge Buffalo Creek"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"High Point NC water supply intakes Oak Hollow Lake Randleman Lake Deep River; T.Z. Osborne WWTP discharge Buffalo Creek\"})\nfor x in r[:5]:print(x['url'],x['content'][:400].replace(\"\\n\",\" \"))"
+   },
+   "tokens": 520
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 700
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 34,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "downstream",
+  "control": true,
+  "question": "Does HIGH POINT, CITY OF (NC0241020) have a drinking-water intake downstream of outfall 001 of T.Z. OSBORNE WWTP (NPDES permit NC0047384)?",
+  "cypher": "MATCH (:Outfall {id: $outfall})-[:DISCHARGES_TO]->(s0:Seg)\nMATCH (s:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(u:Utility)\nMATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)\nWITH collect(DISTINCT u.pwsid) AS river\nRETURN $system IN river AS answer",
+  "params": {
+   "outfall": "NC0047384001",
+   "system": "NC0241020"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 34 (answer with true or false): Does HIGH POINT, CITY OF (NC0241020) have a drinking-water intake downstream of outfall 001 of T.Z. OSBORNE WWTP (NPDES permit NC0047384)?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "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",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_015hmKLUTBDXQyfQBPReyePm",
+     "input": {
+      "code": "r=await web_search({\"query\":\"High Point NC water supply intakes Oak Hollow Lake Randleman Lake Deep River; T.Z. Osborne WWTP discharge Buffalo Creek\"})\nfor x in r[:5]:print(x['url'],x['content'][:400].replace(\"\\n\",\" \"))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01DyjY37yziidsUs8J1744Ek",
+     "input": {
+      "query": "High Point NC water supply intakes Oak Hollow Lake Randleman Lake Deep River; T.Z. Osborne WWTP discharge Buffalo Creek"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_015hmKLUTBDXQyfQBPReyePm",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "Environmental Sciences Branch BASINWIDE ASSESSMENT REPORT CAPE FEAR RIVER BASIN",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/bims/reports/cpf1999/download"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Section B: Chapter 8",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/planning/bpu/cape-fear/cape-fear-plans/2000-plan/cpf-chapter-b-8/download"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Chapter 8 - Cape Fear River Subbasin 03-06-08",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/planning/bpu/cape-fear/cape-fear-plans/2006-plan/chapter-8-subbasin-08/download"
+      },
+      {
+       "encrypted_content": "EskKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCSdK8nBtvTIzUi7ZhoMWYGQo+DKqf8ydRFQIjA+80qFZIVMjeVgNos1I8VKENUdVw9BEYXTDsj08jFuZjtrUJbSKPNN4bU5cLe3t0kqzAnCTWodXdsYU+6bscNPNyoMlPQ/wWWNc4i2QIHCtRNM7sXUUWD9thauiTmWEnxXrXJsjctWglekZFgCW4YnlWuFUWL1ZjV0VaIX6dsEZio3Rn9Vt1yXwGkBlx0ErcJMIzgf7p4sQp6bXA71dp0uLR8tTvd42VMBkMsLJgJejfIsRrEGynRhPvbBzvxnc2at07bwAaGNDvHBOtuEIHv1vOwhnL4gVCY8UbVozN3qSa97I+irCiDy6dyWN/jPauidWysrMEATczPD2U6FwX4ofSaStrEzQagtvTCZOpfPfNmqX9j+Q9MtqO0OH6BgGnHEiEL7+2C20MseGGKdtRvXPlMqgytPoJTgfdkQRAIY9lppfp4kcR6QP8hvxYaVnf5Oxi1HaLHoiOY4hNoaF3L55RCMn69Da5kx6ZLLt56LoQINna78onIraeytrOaWC9+RPYjj/qKhI5G7tX+IU3/VZ/6ULf1gOZTlo+MitsL2Sg6TYUyevgtpK4qNjw9kYbYgjypkpKFeF3Iu8gmaat2t01AysdDGF+V3mwzJyAGiSG42YcJZ1bViG3O7pgbGWyjt9HPTcVPRmnpj++rP45QXv9/elYoqB7hpCC1gV8zBYGCodRRzntakAOWMoZtTI3UR/iiLgjM+9iJbukkKOOYmtQw/nGco8kDEVDLViKdge/6Vy0R2vSbjfjTDKJrmiaZB/8xSejKmOs5I2QhPIBzP3/C+rzI3adG3ttdyo74n+/Z+RWxmyFLgm48j9H0Qsd15HlAK51xwt6OZjRy0+wuznrGwKCAXJT22mCxtjwTk+r/Td382r7e9/ALbNuvnocPoFJAgFH/J0r1DfyVuIY6tc3z6YVUyjWxMU7sENoOo55/mWsUlpyBf/GlniVsXow504u2gxa07ttjKZ9U1pzHUSZF9cCsgG2cbMdVDSNiSMzfolF+l1KUiSeGH4PFHF3O6FwOfEur3uBYVHyajacHUH7Bi5Fc43TrUZvMxTwi8StCsRfnEyarbnvsA8XFBQy9U9XAq1SWdZoWj8aIHmH9fZcBBPaC/sNeOiv4Vy4xBd/92UAfKwBfxg/xWBQB+Ifn6r5HytMB7qlVzmmxm7ba4lY/IlLytet+NGJ79c1n4TksoI4qAYS+vTgfsGwx/FbeozfHwD7JWUB4xyJMm4wnq3r+ItwuoByWf7tzHMWoMUrBavZjEb1so6OPPdahx1XDi+tjj4mj4kT5uC1CsW/jMQFupyjbJUUf4iJ2/Cq8+b9DgGZ+LoJ4sYfvRBGH9cE/lu4yFUt3Q72rj4YgQRt3e9Fc7Q3mM44QYKi2kXseMWbL7usAFb/abnfAxpU6B1zGdKpJjhPZznbsuk/QZy/a8dZYeJet0m2CXNU0bBbWpXDhr9FMTfyE7Us3Nz0kV/Vy75AeG5h039HesEuDeg4xOVGYmc3CRQFjpg5Um7mITLf5HwJWIp5b1x9pXq5OOFqvqW6XQfyLnHgbHlGJ1L/GEyoFZg9L6yLwla5R/JvelDivl6xFrW+u2yzr98DGNkbtH8AsnJ5Ie46g5BJrXcCq7vcilJbhxS8s/16vGwI8dZ2bn3PsJOyHBKqq/S20C6rRdDF9m/09hBe8He4vl3ymD/54b7mpcCv/Q2VO2/+PIGAM=",
+       "title": "Piedmont Triad Climate Resiliency Tool Kit 29 Water Supply & Wastewater",
+       "type": "web_search_result",
+       "url": "https://www.ptrc.org/Home/ShowDocument?id=8514"
+      },
+      {
+       "encrypted_content": "EtsNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDE/SD6q6WXmCl4xbFRoMG9cG0Uaz4n4WKB88IjCZDKYCCXwTD04ggY3ICMhsVZwIkVF5jBR5cNVj1g1o8JM/w55WhnxlZHpno5pzE38q3gwepB1zdExibrTc8mczpSmv5FYMGOUfkapi0QQ08rtFz5kl9opdsT8AplSP/cemkN2b4W8u3ILFwPiAJqQUBNIMDXcofsuug3XNx+bmAOCIHYW5Lz8g4mihYiLGOVCg7efQ3/U2jheKK/0MYIBBkQpdohQpZUnNQWt1+t9TBgP3htGWLi7K/y89miVBokCkxOVtNk0EozoqQcmx0ID9tr1JayEYPZy1qefKw1PbeBtDccyoPVdCVyLkNoENXqfcCzTyR8JCr3ZgYE75kMMVO4aPNijZ7e3Shhg43OULtVh5Y48FNBlE4Lf92ZTzStjKeVTwoX6z597+/vwDWmMnUycNov7YLRvFI5FP84q/DaR8B1c+xF8JLfzBNzaw4mz/k4kpQGXsKxVXadOLzeKNttA96yAc3qsTXI4UizbEZavpMEg3JpnAvvTzECS46ZVpYstJErMxCiHYpUGEriR5am5NG7NgRxxykPhnQBLboYRFsCbvWwmeslppBu9JeC2WtInUNMl89+4NzTTRn9QW3lifJCmHamTg9hjlqDWgCSojP0j7rgAhW5OoKqr2fV28dPVStI+EPoTvujl/u/7zofcphgMVJDfJX5yQu4roRQ5ZcQh6ktxNaXjDSmESg/ruyu6I29IFPBtYBOJlaC/eYpszl0gs0fgsZ3Mr+emV6zvyeLmSO+DSLLLxh9Mg0RysBEut9fG2Uy4pAqVrkxE0tvfy+PbKmSbwiYoUnPrbyt8iiuFVttjgkM1kh3PdwVTckxzuReLFkKIkhsm6EKbEKsyvz/zerPsq7tob4M/B5R3LNRQnUWW9zV49hz5gm4nYgFL/NI+Xm0Y55diNZgNral5dokfpAd0c57+6vdRhjIKiPpBhDQO2PSB7Iy/kddrr+Z9sOwIj2nWLuuIDQwZJqsmK1iJDSYNj8C9AOPMRgz6uzEkB3aPDASK+ju49GTe+lCz/kXuxm2YJRKxfje8fGkTUX7EW82VVlYwJvA5hnRm5vKZPVNt9RJvkzBa3Gob/dvIloK52Ybb+yAWamNn1qO1WBtLj5sDyeu8ZrpOrsgEmDiRnqtJYvwlfoMQhtnvSDeUTa/S1l7E7G2EQMG7CIWcfjQYKNlNXJomAzi4TrC+yRBRidoZhVTR7FCUTfSBsX4s39k7g3sKb9tXVPDO4TYV2XXuUIudYQEvC/12MiCbbwcmTeEoRIBacsuKmcw+k7TYZrx/iOF2YKmXuY3LuShfhEK5UbmLLtUWHV42dkSwyar5V+5PSNnzmzMM7WrMHYHsSFhTzHC6a4Z7n3yLN7R857FW3p9Zc69CNvq/g/H7sshCvBb01MwUV6lZzBM9vjZJe/rQ/97S2LWiF296HFXwTggKvVb9Ls9Qnr3ppaEDW+ipQiOVRVbDbgO9W1rIOr23xnHYbbhkMEJF2cO986HTdwOKVSCVK+Zz5UEWZ0Hvvy8s80h8XOeg/tTqiwROkmEu+p4UqLyr4wsaTe1iwxkMv/mFrWBB2lQUfd7SgmOtMfkxWSpKQEnApAWxDwkgtUu2BOWCZaQ6TGClmkh6jHTjZvZCrKBllblSBnNCqDbvl5O0o3wQRETLGkbSZQ7h51ge9DbfXlN4WhffJhn9+l1YY5eqrsInyuvZGRfIhQNlx5Lvhr9D3rcH+hMB+NlqNbFPxN1Ue9icciz8sxlBVRcdTWvO9G3fA6jnGAUTH8v1krxm+UxjQVE0C088sQGDolSJty4mRqd7bSNCjKfIgw0saUyiQJ0zKj+THxiUD0Bt2IqfL1LwJ8JsGmM7lX/R0okq2NoK40ZMrfVOCIfqM2j4lGiGzHZI9CCze4+Yu3kFYuKrLIMlcqx9Q3SmwOnt3tIlSvuG+ugWxq/5KIzNm8cgOpwVLBunO0zvXGpKZ0TzNUyE5erLxKfygudqtsiVHjAiRw9SAJ/NQzulRNqeC/fKDqQ+xqgY6uLLTLyChpK7P2LhaFhzdIOa7FovCHmYJE7q/6iIqVB5W0xALHTdISiVGkcJq6Dileoj6NT4PgpeszW/+jcPpZVVvtCRb54F7DQskzb51MBEonAYtxqnSbw+JW3GfSMmtBZ+C2AZsxA+D7Npb/a+Ldp46MVrqh6PIYJgknuRX1S54oTUOHKAkY/9cnpqjJ3981lQ+7GWorOhuoYojgmx2VIqt3r1mzFMgGAM=",
+       "title": "DRAFT Cape Fear River Basin Water Supply Plan NC Department of Environment",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Resources/Planning_Section/Basin_Planning/Cape_Fear/Cape-Fear-Water-Resources-Plan-Draft-4-30-09.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "6327 days ago",
+       "title": "LAKE & RESERVOIR ASSESSMENTS CAPE FEAR RIVER BASIN University Lake",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Quality/Environmental%20Sciences/Reports/CAPE%20FEAR%20RIVER%20BASIN%202008.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "4503 days ago",
+       "title": "LAKE & RESERVOIR ASSESSMENTS CAPE FEAR RIVER BASIN Carthage City Lake",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Quality/Environmental%20Sciences/Reports/CapeFearRLakesAssess2013.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "1 North Carolina Division of Water Resources Ambient",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/water-sciences/2023almpcapefear/open"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Deep River (North Carolina)",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Deep_River_(North_Carolina)"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Randleman Lake",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Randleman_Lake"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01DyjY37yziidsUs8J1744Ek",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_015hmKLUTBDXQyfQBPReyePm",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAfUN2wQ4pC2z83LjRoMMSrv2+RTzfP56BhcIjAIoKt4s1nsj6Y134n2/wLW0sj94rtZAAGvEQCLHT7bAfTGWtpxByqrTu3KOtaf6bEqEgJE8lycCrOmy10jbB/prz5+fRgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 712,
+       "sha256": "b3833261ded3b1ab4544263a23929987ede01c1c7d0e79aa862c42119599beb9"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_015hmKLUTBDXQyfQBPReyePm",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_013U89jLvvPtVyGdHB2g4WmK",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"Environmental Sciences Branch BASINWIDE ASSESSMENT REPORT CAPE FEAR RIVER BASIN\", \"url\": \"https://www.deq.nc.gov/water-quality/bims/reports/cpf1999/download\", \"content\": \"Urban areas in the Deep River watershed include **High Point, Randleman**, Ramseur, Ashe",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "ef84d62b1d544462b3f7b365b8fb608f92e1f2a129ede96e360f2eee53d53a2b"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_013U89jLvvPtVyGdHB2g4WmK",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Outfall 001 of the T.Z. Osborne WWTP (NC0047384) is on the Haw River side of the basin, and High Point's intakes are on the Deep River side. That points to false, though I did not confirm High Point's intake locations in this session.\n\n- **Outfall side:** A DEQ basinwide assessment report for the Cape Fear basin places the Osborne plant on South Buffalo Creek. South Buffalo Creek flows into Reedy Fork and then the Haw River.\n- **Intake side:** The same report puts High Point in the Deep River watershed. From memory, not checked here, its supplies are Oak Hollow Lake and Randleman Lake, both on the upper Deep River.\n- **Why that gives false:** The Haw and Deep Rivers only join near Moncure, to form the Cape Fear. High Point's intakes sit on the Deep River branch upstream of that confluence, so they are not along the river network downstream of a Haw River outfall.\n\n```json\n{\"answer\": false}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

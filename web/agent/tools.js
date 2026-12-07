@@ -306,17 +306,26 @@ const impl = {
 // start, and the panel shows the graph's verdict beside the text. The text is never changed and no
 // model is called. PWSIDs first. Then capitalized names, checked only when exactly one system's name
 // holds every word: several matches, or a system-sounding name that matches none, is "not checked".
+// J6: a stop word or a river's name makes no chip. One word several systems share is checked as the one
+// of them on the answer's own call list; of several there, the one named by that word alone; else no chip.
 const PWSID_RE = /\b[A-Z]{2}\d{7}\b/g;
 const NAMED_PWSID = /[^\n(]*\(\s*[A-Z]{2}\d{7}\s*\)/g; // "Oak Island (NC0410020)": the PWSID covers the name before it
 const NAME_RE = /[A-Z][\w'&.-]*(?:(?:[ \t]+|[ \t]*&[ \t]*)(?:(?:of|the)[ \t]+)?[A-Z][\w'&.-]*)*(?:,[ \t]*(?:TOWN|CITY|VILLAGE|COUNTY|Town|City|Village|County)[ \t]+(?:OF|of)\b)?/g;
 const LEAD = new Set(["the", "a", "an", "yes", "no", "and", "or", "but", "if", "it", "this", "that", "these", "those", "does", "do",
   "will", "is", "are", "both", "neither", "only", "call", "from", "to", "via", "then", "not", "none", "all", "each", "scripted",
-  "sdwis", "epa", "deq", "usgs", "nhdplus", "nc", "hours", "people", "systems"]);
+  "sdwis", "epa", "deq", "usgs", "nhdplus", "nc", "hours", "people", "systems",
+  // J6: stop words that open a sentence ("I", "We") are no system's name.
+  "i", "we", "you", "they", "he", "she", "my", "our", "your", "their", "here", "there", "what", "when", "where", "how", "why", "so"]);
 // Words that say what kind of system a name is, not which one.
 const GENERIC = new Set(["city", "town", "village", "county", "water", "system", "systems", "utilities", "utility", "authority",
   "district", "department", "works", "public", "commission", "pwc", "wwtp", "plant", "outfall"]);
 const SYSTEM_WORD = /\b(city|town|village|county|water|utilities|utility|authority|district|department|commission|pwc)\b/i;
+// J6: river words. A name made only of these is a river, not a system ("Neuse", "Cape Fear", "Haw").
+const RIVER = new Set(["neuse", "cape", "fear", "haw", "deep", "rocky", "river", "creek", "lake"]);
 const WATER_BODY = /\b(river|creek|lake|branch|basin|reservoir|sound|swamp|run|fork|canal)$/i;
+const WATER_BEFORE = /\b(lake|river|creek)[ \t]+$/i, WATER_AFTER = /^[ \t]+(river|creek|lake|branch|reservoir|swamp|run|fork|canal)\b/i;
+const TABLE_ROW_PWSID = /^[ \t]*\|.*\b[A-Z]{2}\d{7}\b.*$/gm;
+const aliasesBySize = (aliases) => Object.entries(aliases ?? {}).filter(([, ids]) => ids.length === 1).sort((a, b) => b[0].length - a[0].length);
 const wordsOf = (s) => s.toLowerCase().replace(/'s\b/g, "").split(/[^a-z0-9]+/).filter((w) => w && w !== "of" && w !== "the" && w !== "and");
 
 // The systems whose names hold every word of phrase (find_start's utility full-text, then a word check).
@@ -354,9 +363,13 @@ export function claimStart(calls) {
  * {said, pwsid, name, status: "no path", run} | {said, status: "not checked", why}.
  * run is the reach_check_row call that decided it ({name, params, ms, rows}), for the Cypher drawer.
  */
-export async function checkClaims(db, startId, text, { includeEmergency = false } = {}) {
+export async function checkClaims(db, startId, text, { includeEmergency = false, list: given = null, aliases = null } = {}) {
   const chips = [], checked = new Map(); // pwsid -> name
-  let last = null;
+  let last = null, list = null; // list: the answer's own call list, run once and only if a shared one-word name needs it
+  const onList = async () => (list ??= new Set((given ?? await callListOne(db, startId, { includeEmergency })).rows.map((r) => r.pwsid)));
+  // given: that call list (callListOne from startId), already run. Then it decides every chip, one statement for the
+  // whole text instead of one reach_check_row per name (A1, the Check an answer box on eval.html).
+  const byPwsid = given && new Map(given.rows.map((r) => [r.pwsid, r]));
   const traced = { queries: db.queries, async query(cypher, params) {
     const r = await db.query(cypher, params);
     if (cypher === db.queries.reach_check_row) last = { name: "reach_check_row", params, ms: r.ms, rows: r.rows.length };
@@ -364,6 +377,12 @@ export async function checkClaims(db, startId, text, { includeEmergency = false 
   } };
   const check = async (pwsid, name, said) => {
     checked.set(pwsid, name);
+    if (byPwsid) {
+      const row = byPwsid.get(pwsid);
+      if (!row) return chips.push({ said, pwsid, name, status: "no path" });
+      const riverPwsid = row.path.at(-(row.salesDeep + 1));
+      return chips.push({ said, pwsid, name, status: "path", riverKm: row.riverKm, riverPwsid, riverName: byPwsid.get(riverPwsid)?.name, salesDeep: row.salesDeep });
+    }
     const row = await reachCheck(traced, startId, pwsid, includeEmergency);
     if (!row) return chips.push({ said, pwsid, name, status: "no path", run: last });
     const riverPwsid = row.path.at(-(row.salesDeep + 1));
@@ -379,13 +398,30 @@ export async function checkClaims(db, startId, text, { includeEmergency = false 
 
   const own = (await rows(db, "find_start", { text: startId })).find((m) => m.kind === "outfall" && m.id === startId);
   const startWords = new Set(wordsOf(own?.name ?? ""));
+  // A PWSID covers the name just before it, and every name in its table row ("| Fayetteville PWC | NC0326010 |").
+  let rest = text.replace(NAMED_PWSID, "\n").replace(TABLE_ROW_PWSID, "");
+  // aliases: common name -> [pwsid] (eval/web/aliases.json). One that fits one system is checked as that system,
+  // longest first, and its span is blanked so the name rules below don't read it again. Others go to those rules.
+  const fromAlias = new Map(); // pwsid -> what the text said
+  for (const [alias, ids] of aliasesBySize(aliases)) {
+    rest = rest.replace(new RegExp(`(?<![\\w-])${alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`, "gi"), (said, at, all) => {
+      // "Lake Benson" is Raleigh's reservoir, not the Town of Benson: a name inside a water body's name is no claim.
+      if (WATER_BEFORE.test(all.slice(0, at)) || WATER_AFTER.test(all.slice(at + said.length))) return said;
+      if (!checked.has(ids[0]) && !fromAlias.has(ids[0])) fromAlias.set(ids[0], said);
+      return " ".repeat(said.length);
+    });
+  }
+  for (const [pwsid, said] of fromAlias) {
+    const [u] = await rows(db, "utility_by_pwsid", { pwsid });
+    if (u) await check(pwsid, u.name, said);
+  }
   const seen = new Set();
-  for (const [m] of text.replace(NAMED_PWSID, "\n").matchAll(NAME_RE)) {
+  for (const [m] of rest.matchAll(NAME_RE)) {
     const tokens = m.replace(/[.'&-]+$/, "").split(/[ \t]+/);
     while (tokens.length && LEAD.has(tokens[0].toLowerCase().replace(/[^a-z]/g, ""))) tokens.shift();
     const said = tokens.join(" ");
     const core = wordsOf(said).filter((w) => !GENERIC.has(w));
-    if (!said || seen.has(said.toLowerCase()) || WATER_BODY.test(said)) continue;
+    if (!said || seen.has(said.toLowerCase()) || WATER_BODY.test(said) || wordsOf(said).every((w) => RIVER.has(w))) continue;
     seen.add(said.toLowerCase());
     if (core.length && core.every((w) => startWords.has(w))) continue; // the start's own facility, not a claim
     if ([...checked.values()].some((n) => { const have = new Set(wordsOf(n)); return wordsOf(said).every((w) => have.has(w)); })) continue;
@@ -393,7 +429,14 @@ export async function checkClaims(db, startId, text, { includeEmergency = false 
     if (found.length === 1) {
       if (!checked.has(found[0].pwsid)) await check(found[0].pwsid, found[0].name, said);
     } else if (found.length > 1) {
-      chips.push({ said, status: "not checked", why: "more than one system matches" });
+      if (wordsOf(said).length > 1) chips.push({ said, status: "not checked", why: "more than one system matches" });
+      else { // J6: the one of them on this call list, if exactly one is; of several there, the one whose name
+        // is the word itself once kind words go ("CLAYTON, TOWN OF" for "Clayton", not "TOWN OF CLAYTON - NORTH")
+        const onIt = await onList(), word = wordsOf(said)[0];
+        let mine = found.filter((f) => onIt.has(f.pwsid));
+        if (mine.length > 1) mine = mine.filter((f) => { const w = wordsOf(f.name).filter((x) => !GENERIC.has(x)); return w.length === 1 && w[0] === word; });
+        if (mine.length === 1 && !checked.has(mine[0].pwsid)) await check(mine[0].pwsid, mine[0].name, said);
+      }
     } else if (SYSTEM_WORD.test(said)) {
       chips.push({ said, status: "not checked", why: "no system by that name in this graph" });
     }

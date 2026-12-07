@@ -452,8 +452,12 @@ test("checkClaims: names without a PWSID resolve when exactly one system matches
 test("checkClaims: an unknown name and a name several systems share are 'not checked'; the start's own name is no claim", async () => {
   const unknown = await checkClaims(db, ASHEBORO, "Call the Springfield Water Department first.");
   assert.deepEqual(unknown.map((c) => [c.said, c.status, c.why]), [["Springfield Water Department", "not checked", "no system by that name in this graph"]]);
-  const several = await checkClaims(db, ASHEBORO, "Fayetteville is on it.");
-  assert.deepEqual(several.map((c) => [c.said, c.status, c.why]), [["Fayetteville", "not checked", "more than one system matches"]]);
+  // Wave 6 A, J6: one word several systems share is the one of them on this call list, if exactly one is
+  // (Broadway); with several there (four Fayetteville systems) it makes no chip. A longer shared name says so.
+  assert.deepEqual(await checkClaims(db, ASHEBORO, "Fayetteville is on it."), []);
+  assert.deepEqual((await checkClaims(db, ASHEBORO, "Broadway is on it.")).map((c) => [c.pwsid, c.status]), [["NC0353015", "path"]]);
+  const several = await checkClaims(db, ASHEBORO, "Fayetteville PWC is on it.");
+  assert.deepEqual(several.map((c) => [c.said, c.status, c.why]), [["Fayetteville PWC", "not checked", "more than one system matches"]]);
   const own = await checkClaims(db, ASHEBORO, "The City of Asheboro's plant at the Asheboro WWTP discharges; Sanford is first.");
   assert.deepEqual(own.map((c) => [c.pwsid, c.status]), [["NC0353010", "path"]]);
   assert.deepEqual(await checkClaims(db, ASHEBORO, "No system is named here."), []);

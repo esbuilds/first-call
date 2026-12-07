@@ -42,9 +42,25 @@ def test_pill_counts_are_the_runs_that_named_every_system():
     graph = sum(1 for r in runs if r["arm"] == "relate" and r["missed"] == 0)
     flat = sum(1 for r in runs if r["arm"] == "flat" and r["missed"] == 0)
     page = (ROOT / "web" / "index.html").read_text()
-    assert f"every system named in {graph} of 9 runs with the graph, {flat} of 9 with flat files." in page
-    assert f"{graph} of 9 graph runs complete, {flat} of 9 flat." in page
-    assert 'href="eval.html"' in page
+    assert f'<a href="eval.html#spill">The eval: the same spill question with and without the graph, {graph} of 9 runs complete with it, {flat} of 9 with flat files</a>' in page
+
+
+def test_page_board_line_matches_the_scores():
+    """The board strip above the cards (wave 9 A1) is the list and count questions each agent got right, over three runs."""
+    import json, re
+    kinds = {q["n"]: q["type"] for q in json.loads((ROOT / "eval/web/questions.json").read_text())["questions"]}
+    scores = (ROOT / "eval/web/SCORES.md").read_text()
+    exact = {(a, int(r)): int(n) for a, r, n in re.findall(r"^\| (graph|web) \| (\d) \| (\d+) of 25 \|", scores, re.M)}
+    misses = re.findall(r"^- (graph|web) run (\d), question (\d+):", scores, re.M)
+    for (agent, run), n in exact.items():  # the miss list is complete: every run's misses add up to 25 minus its exact count
+        assert 25 - n == sum(1 for a, r, _ in misses if (a, int(r)) == (agent, run)), (agent, run)
+    lists = [n for n, t in kinds.items() if t in ("list", "count")]
+    total = 3 * len(lists)
+    right = {a: total - sum(1 for m, _, q in misses if m == a and int(q) in lists) for a in ("graph", "web")}
+    page = (ROOT / "web" / "index.html").read_text()
+    assert right["graph"] == total
+    assert (f'<span class="n">{right["graph"]} <small>of {total}</small></span><span class="o">list and count answers right when Claude asked the graph. '
+            f'<b>With web search, {right["web"]} of {total}.</b> Same model, same 25 questions, three runs each.</span>') in page
 
 
 def test_readme_eval_lines_match_the_report():

@@ -103,7 +103,7 @@ test("reachCheck: no path to Raleigh, path to a reached utility; radiusContrast 
   assert.deepEqual(hit.path, rows[buyer.pwsid].path);
   const rc = await radiusContrast(db, ASHEBORO);
   assert.deepEqual(rc, { radiusMiles: 50, intakesInRadius: 51, downstreamInRadius: rc.downstreamInRadius,
-    riverSystems: 10, riverSystemsInRadius: rc.riverSystemsInRadius });
+    riverSystems: 10, riverSystemsInRadius: 2 });
 });
 
 test("reachCheck looks the buyer up with the utility_by_pwsid template, not retyped Cypher", async () => {
@@ -491,13 +491,13 @@ test("storm mode over every major outfall: 63 sources, Sanford first at 7.8 km, 
   await assert.rejects(callListMany(db, Array.from({ length: STORM_MAX + 1 }, (_, i) => `X${i}`)), /1 to/);
 });
 
-test("the README's storm link, ?start=box:35.5,-80.3,36.4,-78.8: 29 sources, 86 systems, 1,793,911 people, Sanford first, reached by 23", async () => {
+test("the README's storm link, ?start=box:35.5,-80.3,36.4,-78.8: 29 sources, 94 systems, 2,129,292 people, Sanford first, reached by 23", async () => {
   const [[s, w], [n, e]] = [[35.5, -80.3], [36.4, -78.8]];
   const ids = (await db.query(db.queries.outfall_picker)).rows
     .filter((o) => o.major && o.lat >= s && o.lat <= n && o.lon >= w && o.lon <= e).map((o) => o.id).sort(); // as startStorm picks them
   assert.equal(ids.length, 29);
   const cl = await callListMany(db, ids);
-  assert.deepEqual([cl.systems, cl.people], [86, 1_793_911]);
+  assert.deepEqual([cl.systems, cl.people], [94, 2_129_292]);
   assert.deepEqual([cl.rows[0].pwsid, toFixedEven(cl.rows[0].riverKm, 1), cl.rows[0].sources, cl.rows[0].source], ["NC0353010", "7.8", 23, "NC0003433008"]);
 });
 

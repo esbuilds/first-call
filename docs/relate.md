@@ -1,14 +1,12 @@
 # Relate in First Call
 
-Moved out of the README on 2026-11-28 so its first screens stay short. The words are unchanged.
-
 ## How Relate is used
 
 ![First Call's graph model: 9 labels and 11 relationship types, each with its count in the store](img/schema.svg)
 
 *In navy, the walk every call list takes: outfall to river (`DISCHARGES_TO`, `FLOWS_TO`) to intake (`DRAWS_FROM`) to utility (`OPERATES`) to buyers (`BUYS_FROM`). Drawn from the store by `tools/schema_figure.py`.*
 
-- **The committed store.** `store/first-call.rl` (0.94 MB) is the whole graph: 12,874 nodes and 19,042 relationships, under 9 labels and 11 relationship types. Open it with the `relate` CLI or the Python package to inspect it.
+- **The committed store.** `store/first-call.rl` (0.93 MB) is the whole graph: 12,874 nodes and 19,046 relationships, under 9 labels and 11 relationship types. Open it with the `relate` CLI or the Python package to inspect it.
 
   ```
   (:Facility {uin, name})-[:HOLDS]->(:Permit {npdes_id, name, type, major, stormwater})
@@ -23,19 +21,46 @@ Moved out of the README on 2026-11-28 so its first screens stay short. The words
   (:Gauge)-[:READ]->(:Reading {id, date, cfs, ratio, factor, filled})   // one per gauge per stored day
   ```
 
-  Counts in the store (`tools/schema_figure.py --counts`): Facility 1,365, Permit 1,522, Outfall 1,557, Seg 6,521, Intake 185, Utility 700, Notice 1, Gauge 11, Reading 1,012; HOLDS 1,510, HAS_OUTFALL 1,557, DISCHARGES_TO 1,557, FLOWS_TO 7,272, DRAWS_FROM 27, OPERATES 185, BUYS_FROM 879, NAMED 10, ABOUT 1, GAUGED_BY 5,032, READ 1,012.
+  Counts in the store (`tools/schema_figure.py --counts`): Facility 1,365, Permit 1,522, Outfall 1,557, Seg 6,521, Intake 185, Utility 700, Notice 1, Gauge 11, Reading 1,012; HOLDS 1,510, HAS_OUTFALL 1,557, DISCHARGES_TO 1,557, FLOWS_TO 7,272, DRAWS_FROM 31, OPERATES 185, BUYS_FROM 879, NAMED 10, ABOUT 1, GAUGED_BY 5,032, READ 1,012.
 
   `Seg` is a chain of NHDPlus reaches merged so paths stay short (docs/decisions/segments.md); the edge properties carry the reasons a clock is refused or flagged, so those answers come from data.
 - **Quantified path patterns with `ALL SHORTEST`.** The river walk is one anchored pattern, `MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)`, with km, hours, tidal and pool folded over the path's relationships in Cypher. The sales chain is `(u)<-[:BUYS_FROM]-{0,3}(b:Utility)` from each river utility. `call_list_one` puts both in one statement: the whole call list, river and sales, in arrival order, and that is what the page runs. `reach_check_row` (a row's path, and the "will it reach Raleigh?" answer) does the same for one utility. Every template is in `pipeline/queries.py` and is written verbatim to `agent/queries.json` and `web/data/queries.json`, so the page, the agent and the tests run the same Cypher.
 - **Full-text indexes.** `outfall_name_ft`, `facility_name_ft` and `utility_name_ft` back the search box and the agent's `find_start` tool.
-- **relate-wasm in the tab.** The page runs `@relate/relate-wasm` 1.1.0 (vendored in `web/vendor/relate-wasm/`). relate-wasm has no way to open `.rl` bytes (tried in docs/decisions/wasm.md), so the page rebuilds the same graph in memory from `web/data/graph.json`, which `make store` writes from the same build as the `.rl` file. In headless Chrome the load took 0.7 to 0.8 s on 2026-11-13; the Asheboro river query took about 20 ms when it was last timed, on the larger graph before the basin filter. The Python pipeline and tests run `relate-db` 1.1.0, the same engine version as the page's relate-wasm. The store built on 1.0.1 opens read-only on 1.1.0 with every pinned number unchanged.
-- **The engine's own plan, in the tab.** The Cypher drawer's "Plan" button reruns the shown statement as `PROFILE` in relate-wasm and draws the operator tree it returns (`relate.plan/v1`), with each operator's rows, db hits and ms, names unchanged. For `call_list_one` from Asheboro that is 14 operators, from `ProduceResults` down to a `NodeIndexSeek` on `Outfall(id)`. It runs only on that click, and never for `set_intake_closed`, because `PROFILE` executes the statement and that one writes (test "PROFILE call_list_one for Asheboro...", tests/web/wasm_smoke.test.mjs).
+- **relate-wasm in the tab.** The page runs `@relate/relate-wasm` 1.5.0 (vendored in `web/vendor/relate-wasm/`). relate-wasm has no way to open `.rl` bytes (tried in docs/decisions/wasm.md), so the page rebuilds the same graph in memory from `web/data/graph.json`, which `make store` writes from the same build as the `.rl` file. In headless Chrome the load took 0.7 to 0.8 s on 2026-11-13; the Asheboro river query took about 20 ms when it was last timed, on the larger graph before the basin filter. The pipeline and its tests run `relate-db` 1.1.0. The store built on 1.0.1 opens read-only on 1.1.0 with every pinned number unchanged.
+- **The engine's own plan, in the tab.** The Cypher drawer's "Plan" button reruns the shown statement as `PROFILE` in relate-wasm and draws the operator tree it returns (`relate.plan/v1`), with each operator's rows, db hits and ms, names unchanged. For `call_list_one` from Asheboro that is 16 operators, from `ProduceResults` down to a `NodeIndexSeek` on `Outfall(id)`. On 1.5.0 that seek is fused with its first expand, so two lines in the tree, the fused seek's steps, have no counts and read "counted in the operator above". It runs only on that click, and never for `set_intake_closed`, because `PROFILE` executes the statement and that one writes (test "PROFILE call_list_one for Asheboro...", tests/web/wasm_smoke.test.mjs).
 - **Statements shaped by the engine's plan.** Reading `PROFILE` showed that binding the path (`p = ALL SHORTEST`) costs far more than the walk itself. So where no path is shown, the statement binds none: `upstream_count` gives the upstream headline in about 25 ms against about 1.1 s for `upstream_of`, and `sweep_all` runs the basin sweep as one statement in about 0.6 s, where 759 separate `call_list_one` runs took about 23 s. Both are tested equal to the statements they stand in for.
-- **Your own Cypher, read-only, in the tab.** The Cypher drawer's Edit tab opens the shown statement and its params in editable fields; Run executes the edit against the in-tab graph and Plan profiles it. Edits never write: each is checked with `EXPLAIN` first and refused if its plan holds a write operator (Create, Merge, SetProperty, Delete, LoadCSV, ProcedureCall and the rest), and refused again if CREATE, SET, DELETE or a similar word appears outside a string literal, because `EXPLAIN` shows only the wrapper for writes inside `CALL {...}` and `FOREACH` (tests/web/cypher_edit.test.mjs).
+- **Your own Cypher, read-only, in the tab.** The Cypher drawer's Edit tab opens the shown statement and its params in editable fields; Run executes the edit against the in-tab graph and Plan profiles it. Edits never write: each is checked with `EXPLAIN` first and refused if its plan holds a write operator (Create, Merge, SetProperty, Delete, LoadCSV, ProcedureCall and the rest), and refused again if CREATE, SET, DELETE or a similar word appears outside a string literal, because `EXPLAIN` showed only the wrapper for writes inside `CALL {...}` on 1.1.0 and still does for `FOREACH` on 1.5.0 (tests/web/cypher_edit.test.mjs). A query typed in the Edit tab runs in a Web Worker with its own copy of the graph, so after 5 s, on Stop, or if the engine traps, the page ends that worker and says what happened, and the map, Rerun and the call list keep answering.
+- **Check every number.** "Check every number" (the last link in "Relate ran this") reruns ten headline numbers from the README and [the numbers](numbers.md) in the tab against values `tools/claims.py` read from the store at build time, each line saying what it ran, "matches" or "differs", and its ms; the last is a plain JavaScript walk of `graph.json`, with no Relate, that agrees with `sweep_all` on all 759 swept outfalls. It takes about a second and works offline.
+- **Each sale record, taken away in turn.** "Take each sale record away in turn" reruns `call_list_cut` in the tab once for every sale record on the list; 63 of them change the list, and each count matches `rests_on`, a separate statement. A runaway query in the Edit tab stops at 5 s with a hint (`ALL SHORTEST`), and three examples run in one click.
+- **Trace it back from a tap.** Under "What's upstream of this tap?", "Narrow it down" lets the graph choose where to look: `trace_next` keeps the permitted outfalls still consistent with the river samples so far and names the reach whose next sample would split them most evenly. From Oak Island's 609, the answers DEQ's July 2026 notice implies end on 2 permitted outfalls on one reach in 9 samples. A permit is not a finding.
+- **Reported upstream.** [The watch page](https://esbuilds.github.io/first-call/watch.html?watch=NC0353010) lists DEQ's public overflow reports upstream of one system's sources with one statement, `watch_starts` ([watch.md](watch.md)).
 - **The MCP server.** `relate serve -d store/first-call.work.rl --mcp stdio` gives a Claude client `read_cypher`, `write_cypher` and `get_schema` on a copy of the store (see [agent.md](agent.md)).
 
 The earlier two-query walk (river rows, then buyers, joined in code) stays in `pipeline/queries.py` and `web/calllist.js` as the tested reference: the tests check that `call_list_one` returns the same rows, row for row, in Python and in relate-wasm, for outfalls, pins and tidal starts (test "parity with Python call_list...").
 
+
+### What holds up the list
+
+"What holds up this list" runs rollback deletion, the method Witness uses, in relate-wasm on its own copy of the store in a Web Worker (`web/holds.js`, `web/holds-worker.js`, loaded on the press). It takes each `FLOWS_TO`, `DRAWS_FROM` and `BUYS_FROM` away in `graph.json` order and reruns the page's own statement (`call_list_one`, `call_list_one_seg` or `call_list_many`). While the river systems and the systems sales reach stay the same, the relationship stays out; when they change, it goes back, recreated with the store's own load statement. A relationship no row's path uses is taken away without a rerun, because every row keeps its path and taking a relationship away never adds a system. That keeps Asheboro to 153 list runs over 8,182 candidates.
+
+- **Asheboro.** 143 of the store's 19,046 relationships are enough to give the same 77 systems: 66 river links, 10 intakes and 67 sale records. With only those 143 left, taking any one away changes the list, 143 of 143. From the whole store, 106 of the 143 change it on their own; the other 37 have a second route.
+- **One minimal set, not the only one.** Taken away in reverse order, the store gives 142. The page says which order it used.
+- **Not counted.** The outfall's own reach (`DISCHARGES_TO`) and which system runs each intake (`OPERATES`) come with the rows.
+- **Why delete and recreate, not a parameter.** On relate-wasm 1.5.0 a `WHERE` after `ALL SHORTEST` filters the paths after they are picked, so a cut on one side of a braid finds no route round it; the filters that check during the search run past 20 s once a target can't be reached. Reported as #1253 and fixed upstream ([below](#reported-upstream)).
+- **Checked.** `node --test tests/web/holds.test.mjs` checks Asheboro against a plain walk of `graph.json` (`HOLDS_SAMPLE=1` adds 20 more outfalls, about two minutes). `/usr/bin/python3 tools/check_holds.py` checks every number on screen against a Node run, for Asheboro, the Coats pin and the tour's storm box.
+
+### Reported upstream
+
+Where Relate got in the way, the repro went to [relatedb/relate](https://github.com/relatedb/relate): 4 issues filed Dec 1 to Dec 3; three of them led to fixes, merged Dec 3 and Dec 4. Status checked on 2026-12-05.
+
+| Issue | What it reports | Status |
+|---|---|---|
+| [#1246](https://github.com/relatedb/relate/issues/1246) | relate-wasm has no transactions: `BEGIN` and `ROLLBACK` are parse errors, and a script commits each statement on its own. | Fix merged 2026-12-03 in [#1251](https://github.com/relatedb/relate/pull/1251): `RelateDb` gains `begin()`, `commit()` and `rollback()`. |
+| [#1253](https://github.com/relatedb/relate/issues/1253) | A relationship predicate inside a quantified `ALL SHORTEST` doesn't finish, and `allShortestPaths` with a `WHERE` takes about a minute when no path is left. | Fix merged 2026-12-04 in [#1270](https://github.com/relatedb/relate/pull/1270): the predicate is checked during the search. Relate's own timing of the reported shape: 43.5 s before, 0.7 ms after. |
+| [#1102](https://github.com/relatedb/relate/issues/1102) | `EXISTS` over a quantified path with both ends bound takes seconds where `ANY SHORTEST` takes milliseconds. | Fix merged 2026-12-04 in [#1308](https://github.com/relatedb/relate/pull/1308/files), which adds `issue_1102_braided_river_exists_varlen` to Relate's tests, a regression test built from the repro's braided river; Relate's timing after the fix: 0.05 to 0.26 ms. Before that, another developer posted a fix branch on the thread; built and timed here: 7.1 s to 0.020 s, 13.0 s to 0.013 s, and over 300 s to 0.059 s on the 6,521-segment river network. |
+| [#1156](https://github.com/relatedb/relate/issues/1156) | relate-wasm's traversal-depth limit can't be raised in the browser, though the CLI has a flag for it. | Open; already addressed on main by [#1107](https://github.com/relatedb/relate/pull/1107) (merged 2026-12-02, before this report), not yet released. |
+
+Two of the three fixes are exactly what Supporting records works around: it deletes and recreates relationships because the page had neither a rollback nor a filter that runs during the search. The third, #1308, makes `EXISTS` over a quantified path as fast as `ANY SHORTEST`. None of the three is in a release yet; the page runs `@relate/relate-wasm` 1.5.0.
 
 ### Why a graph and not SQL
 
@@ -141,7 +166,7 @@ relate -d store/first-call.rl --read-only --mode jsonl -c "$(python3 -c 'import 
 ```
 
 ```text
-      19
+      21
 ```
 
 ```sh
@@ -244,7 +269,7 @@ Requirements: Python 3.10 or later, Node 22 or later (tested with 23), network a
 ```sh
 python3 -m venv .venv                       # Python 3.10 or later; see the note below
 .venv/bin/pip install -r requirements.txt   # pytest, relate-db 1.1.0
-npm ci                                      # @relate/relate-wasm 1.1.0, for the Node tests
+npm ci                                      # @relate/relate-wasm 1.5.0, for the Node tests
 curl -sSfL https://relatedb.ai/install.sh | bash   # relate CLI into ~/.local/bin (1.1.0 or later; tested with 1.3.0)
 ```
 

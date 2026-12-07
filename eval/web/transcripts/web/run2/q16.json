@@ -1,0 +1,252 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": [
+  "SANFORD, CITY OF",
+  "HARNETT COUNTY",
+  "FAYETTEVILLE PWC",
+  "CAPE FEAR PUBLIC UTILITY AUTHORITY"
+ ],
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 1,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution"
+   ],
+   "uncached_input_tokens": 8,
+   "cache_write_tokens": 1852,
+   "cache_read_tokens": 22358,
+   "output_tokens": 1524
+  }
+ ],
+ "tool_calls": 3,
+ "web_searches": 1,
+ "usd": 0.0321,
+ "wall_s": 18.6,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Cape Fear River drinking water intakes downstream of Haw River Deep River confluence Lillington Fayetteville PWC CFPUA Bladen Kings Bluff"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"Cape Fear River drinking water intakes downstream of Haw River Deep River confluence Lillington Fayetteville PWC CFPUA Bladen Kings Bluff\"})\nfor x in r[:5]:print(x['url'],x['content'][:600].replace('\\n',' '))"
+   },
+   "tokens": 521
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 797
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 16,
+  "tier": "H",
+  "type": "list",
+  "area": "downstream",
+  "question": "Which systems have an intake downstream of both the Asheboro plant and the T.Z. Osborne plant?",
+  "cypher": "MATCH (:Outfall {id: $asheboro})-[:DISCHARGES_TO]->(s0:Seg)\nMATCH (s:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(u:Utility)\nMATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)\nWITH collect(DISTINCT u.pwsid) AS a\nMATCH (:Outfall {id: $osborne})-[:DISCHARGES_TO]->(s0:Seg)\nMATCH (s:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(u:Utility)\nMATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)\nWITH a, collect(DISTINCT u.pwsid) AS b\nUNWIND [x IN a WHERE x IN b] AS pwsid\nRETURN pwsid ORDER BY pwsid"
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 16 (answer with a list of systems): Which systems have an intake downstream of both the Asheboro plant and the T.Z. Osborne plant?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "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",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_013P3G6X3d44SYTyUUgd843Q",
+     "input": {
+      "code": "r=await web_search({\"query\":\"Cape Fear River drinking water intakes downstream of Haw River Deep River confluence Lillington Fayetteville PWC CFPUA Bladen Kings Bluff\"})\nfor x in r[:5]:print(x['url'],x['content'][:600].replace('\\n',' '))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01PUzRKtXzgWjfDE13nmArFn",
+     "input": {
+      "query": "Cape Fear River drinking water intakes downstream of Haw River Deep River confluence Lillington Fayetteville PWC CFPUA Bladen Kings Bluff"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_013P3G6X3d44SYTyUUgd843Q",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "DRAFT Cape Fear River Water Supply Evaluation Prepared by: North Carolina",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/planning/npu/jordan-lake/draft-cape-fear-river-water-supply-evaluation-dec2015/download"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2996 days ago",
+       "title": "ASSESSMENT OF THE CHEMICAL AND SPATIAL DISTRIBUTION OF",
+       "type": "web_search_result",
+       "url": "https://cfpua.org/DocumentCenter/View/11698/2018-0917-cape-fear-river-pfas-report?bidId="
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Cape Fear River",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Cape_Fear_River"
+      },
+      {
+       "encrypted_content": "EvkJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFc4haZLy32YVFHzUxoMdYGuC/mYulf2px5TIjDNsBlMm/b6ugGFJLpEF0ZhEaqoXQ73OaXWESZqbFQ8BNjGyeqLWd4hDJKSGqS8adEq/AjyFMBl1U1kSy3IAYCd7elD3IY5bPE07nvT0QwhrJ6tiQKs5I1h4p7WZj9hNjmRPQHue8AInN6FJotVzdn9IxG9Q7fUUQfpt6r8jh7RP5ubxpZEDgrmj+Yd/uKfLCyWhNUgHwpOlBJDMau9a30m5UyeR0oYRnPclLXXCvUfrzqPpC1laW2ONL7LN8K9MOGWy7l9GzYVK4fhnbojZzq3bUDztLGAqUS3sUokw1nBffrnFQ7jj4o3eC/KCFpSrd5ae+DWS+hoWSbLkYUBeKZebWtS05Ta8dawM6ABvLHUHj9y0baP1+Uu+77Vc+5xaVARb8FhwiQBjqEFyyM7PLyiDy4co7jZVoPa9Up0qjw3muzL617oPnT4r7mxt52I6fF12XfRWt7jSdh6dVZpPwex6ALssJaUUSnv/J3vsZl8jC5JvzWlrJAHjl9cmWB5vgA/w3b8mEOwE7oHr3C9LZIymT60fbbDgoBRWAbWduVewVMFRNoOsnhIRdMJmYheQ8gKdt6iUs6weZ/c2/RGk0FwxX2+rI0X0S8GPBoc2oRlprKmS+4s6vQaQ04XYCSyCe2G3eTeNkxq2w2b5UxmolXmMmOH/qYdtx4ApKudY9x4MVrBohEjtD0+4YpTeNSQe86ABsgVuw1CYY429Z2/lq4tUY83mRQ7OORGteEp9j43eg5H9sG5+nA8uRKbpL1e0od11H0Br3H+MvxJJV7zqSF6LQ5po8XCZ4UFu56CSHuDGKbhaTrBFJ62vDLWXjkhcLU5Ls6DGiP/ckoTSlx9LINd7YMTJTGIrCXxIQt74Ax8rvzMY8eyMJvQaF5HM0ceGs4tYlbGMQntx0/OTS/okfb1RvEjBllj//60dxVoXW7wMVV6pCa1d2ENqZ9X3cdWeSnNUF/lNfW1XMBcSKS9ncQR2asNog1tbyab59usQRqMqdx6yEaMSqf5pDM/ua79jiz+6ySuDD9PfRTJHWq6Fb+D7Dbmp4gVQiO0AxkkXURzHMVj85uU6P7o9C5PUb7hSKVi6PnvpNWKPqGVpws2kXGaAsXvBQU5Uk3GuWLNkIwDnvK4CAXETDD0xl52xorq0fzrEfR923Wuuc+4RMiYaNy5f598NacSZzli60/Bndp+rcYj0A1aS99xl6UlVRAH2AWEJiyXA/BglF3DTqUxW+lZG0nQlNmQwOsqpUP+GAVpbQmZLaG9wHK+QqhlVHK21+GnWaujH/o++XxpWIcvJTw6iqiA2RoV6vm+fEr4ILyKkMdEUF5eGcfWlzjApdRiWAPOCkclV4QA2SXHpewBLfdpZ7a/dhBkUTyeQykz2fLQWBJ0JZO5uuwsWIwTf3yVRoIOvnQWJPRwQUYJk69aLG0zbGT/f7QCZ+I/Ay6mzRLYVpH8h73snLQBkbucDUGXDTyo+jw7cdbbTABbEOfxnH1jQaDp0OLTjguDG7+3lArUlFfFCFXZt3r+geMmC6aBdAkd7Iw+q9XJyhP7/wSGUpNqITUdLilsernb+N2wPV/sU/BpyzD1ALmd9V6pwT9JsRgD",
+       "page_age": "494 days ago",
+       "title": "Cape Fear River Pollution: PFAS in North Carolina",
+       "type": "web_search_result",
+       "url": "https://www.rti.org/insights/piedmont-eastern-nc-why-pfas-my-water"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1305 days ago",
+       "title": "Cape Fear Public Utility Authority May 2023 2023",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/swppcape-fear-public-utility-authority/open"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "US Army Corps of Engineers Wilmington District CAPE FEAR RIVER LOCKS AND DAMS",
+       "type": "web_search_result",
+       "url": "https://eft.usace.army.mil/saw-nav/FILES/Public_Notice/PUBLIC_CFRLD_Sec_216_Disposition_Study_Draft_Integrated_Report_and_EA_(clean,_with_appendices)_-_8Jan2020.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "DRAFT Cape Fear River Basin Water Supply Plan NC Department of Environment",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Resources/Planning_Section/Basin_Planning/Cape_Fear/Cape-Fear-Water-Resources-Plan-Draft-4-30-09.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "238 days ago",
+       "title": "Cape Fear River",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Fear,_Cape_(river,_North_Carolina)"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Drinking Water Quality",
+       "type": "web_search_result",
+       "url": "https://www.cfpua.org/692/Drinking-Water-Quality"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Haw River",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Haw_River"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01PUzRKtXzgWjfDE13nmArFn",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_013P3G6X3d44SYTyUUgd843Q",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIqZyg5fajFprW87NRoMJnLGl86Xd3rQhmmqIjBBJGsjYTxbsVkpSl/NIMhb4JytJ67x2xcFgPjWGrXYqtxilw2r34VD8pyvaMoaeWsqEvDGusZxAEu9eWEtQ2xPI52GVhgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 712,
+       "sha256": "1f172a796590cbb2a19071a07837590453e08f169d6cf4ce5c93650f5e7796b0"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_013P3G6X3d44SYTyUUgd843Q",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01MEmCPjV8PHnmdpjs7kps8j",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"DRAFT Cape Fear River Water Supply Evaluation Prepared by: North Carolina\", \"url\": \"https://www.deq.nc.gov/water-quality/planning/npu/jordan-lake/draft-cape-fear-river-water-supply-evaluation-dec2015/download\", \"content\": \"\\u2026 Downstream of Jordan Dam the ",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "c4011c8d937dd445ebb480cf7d3135b944805777b6997698db284aa3b485646c"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01MEmCPjV8PHnmdpjs7kps8j",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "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",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "I couldn't confirm this list from SDWIS or any other data source in this session. The answer below is a best guess from general knowledge of the river network, plus one search result.\n\nThe search result was a DEQ Cape Fear River water supply evaluation. It confirms that ",
+     "type": "text"
+    },
+    {
+     "text": "downstream of Jordan Dam the Haw River and the Deep River converge to form the Cape Fear River",
+     "type": "text"
+    },
+    {
+     "text": ". I'm assuming both outfalls reach the Cape Fear through that confluence. Asheboro's plant discharges to the Deep River basin. The T.Z. Osborne plant, which is Greensboro's, discharges to the Haw River basin through Jordan Lake. Any intake on the Cape Fear mainstem below the confluence would then be downstream of both.\n\nMy candidates are the large mainstem intakes: Sanford, Harnett County, Fayetteville PWC and Cape Fear Public Utility Authority. I haven't checked these against SDWIS. I also haven't confirmed their SDWIS names or PWSIDs, and I haven't checked for other intakes. The search results also list the Lower Cape Fear Water & Sewer Authority's Kings Bluff intake, but I haven't confirmed it is a public water system in SDWIS, so I left it out.\n\n```json\n{\"answer\": [\"SANFORD, CITY OF\", \"HARNETT COUNTY\", \"FAYETTEVILLE PWC\", \"CAPE FEAR PUBLIC UTILITY AUTHORITY\"]}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

@@ -89,3 +89,14 @@ eval-open-dry:
 
 eval-open:
 	python3 tools/record_open.py --full --resume
+
+# The statewide graph for web/nc.html (tools/nc_build.py) from data/raw/; reads the store's own pipeline, writes
+# only web/data/nc/. The first build needs `python tools/nc_build.py --fetch` once for the outfall coordinates.
+nc:
+	$(PY) tools/nc_build.py
+
+# The video's screen track (docs/video-checklist.md): one clip per beat, each beat's on-screen numbers
+# asserted before its clip is kept, then joined (silent, or with voice.m4a). Needs Playwright, Chrome, ffmpeg.
+.PHONY: film
+film:
+	python3 tools/film.py $(if $(FILM_PORT),--port $(FILM_PORT)) $(if $(OUT),--out $(OUT)) $(if $(NOTICE),--notice $(NOTICE)) $(if $(VOICE),--voice $(VOICE))

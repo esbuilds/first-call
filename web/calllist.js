@@ -250,15 +250,47 @@ export async function utilityPhones(db, pwsids) {
   return new Map(rows.map((r) => [r.pwsid, { phone: r.phone, phoneExt: r.phone_ext }]));
 }
 
-/** The utility a free-text name points at (best utility_name_ft hit from find_start), or null. */
+// J5: words that say what kind of system a name is, not which one. The name check's floor ignores them.
+const KIND = new Set(["city", "town", "village", "county", "co", "of", "the", "water", "system", "systems", "utilities", "utility",
+  "authority", "district", "department", "dept", "works", "public", "commission", "pwc", "inc"]);
+const nameWords = (s) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/**
+ * J5's similarity floor: every word of text that says which system (not what kind) is a word of name, or
+ * the start of one (4+ letters). "oak iland" does not cover WHITE OAK PLANTATION; "City of Raleigh" and
+ * "Raleigh water" cover RALEIGH, CITY OF. Text of kind words only covers nothing.
+ */
+export function nameCovers(text, name) {
+  const have = nameWords(name), want = nameWords(text).filter((w) => !KIND.has(w));
+  return want.length > 0 && want.every((w) => have.some((h) => h === w || (w.length >= 4 && h.startsWith(w))));
+}
+
+/**
+ * Text Relate's full-text parser takes as plain words: lower case (so AND, OR and NOT are words, not
+ * operators) and every character but letters, digits and apostrophes made a space. Parentheses, " - ", + ! ^
+ * : / " and brackets each make the parser reject the query, which hid 27 utility names from Check a system.
+ */
+export const ftText = (text) => String(text).toLowerCase().replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * The utility free text points at, or null: a PWSID itself (8 out-of-state systems have no other name), else
+ * the best utility_name_ft hit from find_start that passes nameCovers.
+ */
 export async function findUtility(db, text) {
+  const id = String(text).trim().toUpperCase();
+  if (/^[A-Z]{2}\d{7}$/.test(id)) {
+    const [u] = await fetchRows(db, "utility_by_pwsid", { pwsid: id });
+    return u ? { pwsid: id, name: u.name } : null;
+  }
+  const q = ftText(text);
+  if (!q) return null;
   let hits;
   try {
-    hits = await fetchRows(db, "find_start", { text });
+    hits = await fetchRows(db, "find_start", { text: q });
   } catch {
     return null; // a full-text query can reject odd input; the page then says no system matched
   }
-  const best = hits.filter((h) => h.kind === "utility").sort((a, b) => b.score - a.score || cmp(a.id, b.id))[0];
+  // The full-text index matches any one word ("oak" in WHITE OAK PLANTATION), so a hit counts only past the floor.
+  const best = hits.filter((h) => h.kind === "utility" && nameCovers(text, h.name)).sort((a, b) => b.score - a.score || cmp(a.id, b.id))[0];
   return best ? { pwsid: best.id, name: best.name } : null;
 }
 
@@ -283,7 +315,7 @@ function edits(a, b) {
 export function nearNames(utilities, text) {
   const norm = (s) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
   const t = norm(text);
-  if (t.length < 3) return [];
+  if (t.length < 3 || nameWords(text).every((w) => KIND.has(w))) return []; // "water" alone names no system
   const max = t.length <= 4 ? 1 : 2;
   const scored = utilities.filter((u) => u.name && u.name !== u.pwsid).map((u) => {
     const head = norm(u.name.split(",")[0]);

@@ -1,0 +1,559 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": false,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 4,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search"
+   ],
+   "uncached_input_tokens": 12,
+   "cache_write_tokens": 2720,
+   "cache_read_tokens": 39305,
+   "output_tokens": 887
+  }
+ ],
+ "tool_calls": 8,
+ "web_searches": 4,
+ "usd": 0.0596,
+ "wall_s": 19.4,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "WOODLAND RUN MH S/D NC0326365 SDWIS water system purchases from Town of Linden NC0326045"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"WOODLAND RUN MH S/D NC0326365 SDWIS water system purchases from Town of Linden NC0326045\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+   },
+   "tokens": 488
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 684
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Woodland Run Mobile Home S/d NC0326365 buys water from"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Woodland Run Mobile Home S/d NC0326365 buys water from\",\"Woodland Run mobile home subdivision Linden water purchase Cumberland County\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    i=c.find('Woodland Run')\n    print(x['url'],c[max(0,i-200):i+400].replace('\\n',' '))\n    print('--')"
+   },
+   "tokens": 533
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Woodland Run Mobile Home S/d NC0326365 buys water from"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Woodland Run mobile home Linden water purchase"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json,re\nfor q in [\"Woodland Run Mobile Home S/d NC0326365 buys water from\",\"Woodland Run mobile home Linden water purchase\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str):r=json.loads(r)\n  for x in r:\n    c=x['content']\n    for m in re.finditer('Woodland Run',c):\n      print(x['url'],c[max(0,m.start()-200):m.start()+300].replace('\\n',' '));break"
+   },
+   "tokens": 796
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 68,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does WOODLAND RUN MH S/D (NC0326365) buy water from LINDEN, TOWN OF (NC0326045) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0326365",
+   "seller": "NC0326045"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 68 (answer with true or false): Does WOODLAND RUN MH S/D (NC0326365) buy water from LINDEN, TOWN OF (NC0326045) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_019jRXcXESQoRqj1YJQLHwBW",
+     "input": {
+      "code": "r=await web_search({\"query\":\"WOODLAND RUN MH S/D NC0326365 SDWIS water system purchases from Town of Linden NC0326045\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01Ya2kW2DgBmvdpp9X7ss59b",
+     "input": {
+      "query": "WOODLAND RUN MH S/D NC0326365 SDWIS water system purchases from Town of Linden NC0326045"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_019jRXcXESQoRqj1YJQLHwBW",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EpUHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNT0MSOHXd8NPbB+BhoMrAuOhXf5yN+Ez+hSIjCim+X7PwVFNqmICBc1KPw8BvV8c0S8kFJkGUArIHtwv6gY7BDbXaJ7VRad8tl4R44qmAZip0x72b2+9jIwGmDQIbUBaMfQz/vUzy3YhdcXap9G6x+PYeFycPIt8Ol5D5gnjVdSsEwx5MDSnAC25NTTB4x6tU31ITZ92Wfdr856jiBm2wcq5YIt9j7Qnx4SXm6LdvKWi8fXjcPw83rZt1SWK6MYyPLjgZ6X1tgHHH2Ee3ihjLkawgv5hAogcYBELs2VcuV0aRx8gXalC+eC5SogciLX2Pg0tx7YQQzu95XNYk2kbFpxY8he2VvyvFcSeDeSXl3+YePVw+0HTN/nW8rQGKJN0Mnb/O7nixpELl0BP1M8ELeQaI+6JqQ4G9dJJLfxr6074uqMQQMSdX+p+vym+Ewd+BAXsmwWaeKzT4GkxI/4jq+VaLi48/8vzqoI4Q+amMSG4CQ8lWau5NrlC+s/RVq1AF0szQVb9tkCcjOv9dsobLib2NvYFfoW93MpQbbvnphMn3QNe9AlOz7zllsS8C5FLLTY1crEC/8QaTzS5PbKPbspGMzbRtM1aF8OyTEEnUE0Q3hOsublGXTz5+u0s7OI0vWIQRW+pR09CTuNmzGtpFQLFM+WB0LkeeYcQS/gTsy2Ya/4FoeltTy6CALozT/s/5KtnUTPXGsDzjZ0/O97h35QLj+iqdiEmM9gQRRxBqS5SRm6LIuJxlDR6JeTbpvLKOV463rZdRP9GUYn6L7wVDq3gB9KMlIEU+3ov32876EsVOOoqNHzgVzb7OUmW9C2jz7Qf1YUzwphePn5zqtiBJEI5aySOsyprYGfIR3QEP0EaG2wmRIs7YdlVT3rxuMQvcJThOvDDxwBmFC2xlObNiF0dJx8ASwY/Gw0+7xB3via1eSdOr38NsBJKt/lBIi7wmBYmpFa5ap4l+y4HZCwD0T9VRwcFvCZJVJv/carJNix18zyV4/XlaysyJgmcLuiODRoCF2PKyd4+HkkXQIw6TD4m66PE2rq4v3Jo+JGpzyUJTUOF+rTY6ODTtA0CiLItAD4TD29EDrym2mu6C3Ph6Fi6RMk2orQwJ7L3y+lnhIMp+H900pK20aF/An0lK8+Heud79WOho0YAw==",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326365"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326045"
+      },
+      {
+       "encrypted_content": "Eu4KCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAAW/S8JOoT5TcRR3BoMIXB+a7iv9A/WQgnRIjCOCdJRVUSn1gbgp7bvfpKXHjE4k/bTH8AVQXikIXkz+yZdORiH5yAklJ192ZQJdHMq8QkQELnDWKjAXixE0tehzAgsu6Lv59hhLmk0SFuzHd+Z2NGJE5N+/0AJQIuGzNe9CJj+U769Z5tYIy9CARyGCSK6uxI7g5FG5p5vbF0MfPG9RGuscIpVD0yYSgy9grGLCRoB/CIKg2xDBXuZ4mqhulZBw+aiXB23IuttWAD3KcdIrHs6Lcfv+avqz/t7J7W+ITuQjBvTHoovYU2RWKEL3j8yXAUDbGSerdS2wFE9HzZjn4YnF2GPaxlmWicAMWDI1w2sFFj02fIonqdUS0eg0TXLaF8GTFrPJ3V9kB9lcEHwbaPXOyyLL4CnsuHME0Ps+DgKOLPVoALHZF/jIk269BZm/x0C/GxODv1W/SMEJovJhMmEV1+oZa4IxgGeqi++KVb86BjzABmzSAZeOj+oiBfKu8FIuICGc0dxuooWx48pm21gCtehdYzka3CV0/G6xpE10b+er4KL2K5DlFd0Ski9TwenQiNBdIxix/EorbYEsuh0QcAj6sVLawqXNHWXanDE8wsuPYxUQNr/bR4aUdymT7m1f/uPh5WKuasMRhE8P1eoVGlB1XQGIZWRlDOu6qnm2XG/DC5+L8anRaq6MB4deAmu8/bBhPLipeDmvnN+rhLL0EQL1/3rzGdhPB5urxFiomn1Ls7tN+7wlN3gnu9PArkKFZ7vsZ5rzkTmrbEmkZhOru7KoMsu3tKr8mAs86ey2mTNHMeerSHVWmwsU2jhwDLynX++tbGdx1MUQ13WxkBGPIwS4gyvM6lIza5pFxavn7Rx8h7cy5oc28zt+cELGJeXwxpRQHCUPgpr05f00EtcHKRq30tcA1+1DaKmkYnc5j9K66gr0UbTVLxeO/i9t18gMwlfSkSgre5V1erM/6ZOt+582TxIblxM8QN++ym1UhRm9wZXQFtPNNyLJCrfdE0U0d30ER34R71bVNbYgZThklMtQsEfxhgl5OAf0h7d2jYq09M9Lef+jYX90KzwFyIVKzQ9xMF+IGaQHKEigcMlBLRabKhBAt2CGU05QCqb2vmI6Wrnfyc4hc2fFjcwq0b/7O1uK4yr7J5GUb4C7qhcIMFTJx2Y9d4zP5CHpc4EejXhjChlQc1yq57FvfSwF12x1MIns12qax/x821zLJnnEp/Z6wZco9MKrmISzFOZNWunc1tYyNGw6QtVttGEuv0mbj0Znz3/7728d3OUNBe51pze6E4tR24ZI2wcxIovTBgLQLvOrU0ajFOzXOxT6uCZgVtWDGJFaIGjI6AcOv1/M/38FVVRApP6XdYPpT4/8SxYxbvLX5uPrGWA9VG8oVRPl7Y4L5UmyPETumvJUu+Qq+KDM03IziuQALT/v/cFFo+NWPCvf9CitWeEIekk3Up6o0eFHWavG6c2E4p3p2CUQt2Ko2UvrFC7RkOnp+U6OWn8FJgNZOMGRzA1nTelGFOwsUJaBTV9UIPpwwlu3T1+OXEhNqjzMordwrOGfXN4cdVfWzubBbFWx8BNh1A4Pmcga+rjzJWZR5Bcg34XpcdYC+ycX59o/BcLfAWbiVM61yL1ySgfJliD7CwY+WIIRso+F8z9ihT/T18gZ/6/+RmKn+nz+ztnkP1Khugz0ASgveEJJWeiL1YccOZtnXC6rWSvkh8u+J+XmkBRcAhMRavym7+TzjNZ/bdvupFYWxFsGg/dLdINf72lZfpTH/EPgxgD",
+       "title": "Linden - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-045&year=2023"
+      },
+      {
+       "encrypted_content": "EoAICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDP1Dym0jJcVZ4k7sixoMM7I4+hcN1jNFIovkIjCgHqc+UjKlgQLNCivIgMVoWOaJ1qa3UIwbvPC281HS0AmSmG37L5I+UI4qnOWBOdAqgwcMnZmrwpXPsyJXglmeMDv9SakrlYb0WaRjscvoc62wLBIpyUSOymi2wm5u3J/hrEFZLgZNyLYDpMxo1wC8uy4KHZmOA+27vT4dPQMZyX2hrU3HBWi7tAkzE35VTvUUFxry7Xg44elrgtuIWNoDe4tYHWlE3mxNToCwGt+xSCmzIcBT5p7l2QWWtX4iC4DyX7f7YJPU1InnzbAJ4klYjRCOTCt+91W5qVfmrRUwVAVzADT+J14ZdTjT80jmu0YHk5OGqtizZjp7H1tRgwo/Jt8/MN71hCH+pS1LdI3V36jbB/Z5ZLmua4hWsKONIuaoXjl0wymFgj05TOamYo6PoyzFPGiL0sUQ4HGnIR+bIC2ZfhfCABTHHZc2DxElTAYpM3jjpCWP4qD/xmXNUQ7x0XC1gWXXI5iGXZ1PoPASMUPmOT66Goc7vg68JVEyPDTcB6UffwHHbhj8KfY+Cz9gIs4nIfWCZOLZ2RrcZNMruJu+7MivqMtetmSPRqWG0WAtLF2c6HIWJnOBWI14m5WUNhuE2qA5AlG6sdy/Ew9izivmyA4LznRqbKH2Wac29UlNeyEPxOiRdocHX2ze7oSf97afgE76VTKpme1AKUcKnqsCkLNWXwnXiq4lreKo66Ba0YBRu0kSLQ++hzw5qMUL+3yF4VXjL8sgI0bvztJPPUn8kL1wauU01In+9QOQZdridW5xG4whQUZGDkbTn/QE/n983AAufqZGdi4ihH4fXlfJq0cpI1Q2dsT1ofeEhjc70DEfdPWYBJsUocijq2XzYjC0QDJw3NZI5+SfYup17bD2I9H+4OxKGdRllu7uhx/LALROW6dvFqxTF5dboefeVqreOQMc7XmWS472yjvhMpXJLkilClZky38nvGJRZ+7+f8GXWVgvCF+2D51fWF86HZb9onySK4ZVfEa4eD5+ZcyE+aWTNj+4yF+m5/n3aoXDUC5opHAuTObYqNNokfLCMXSHzYd2u5cdsJGPGkT9oDcKC74UNgDTStJRobBT0ybsirOwqustWsn6oRryFPZvB2dtpGi3SJmHc5u2FOgav6f3wAo4NUPdn4zuTp+lGEZnFgHOhkIDmI9mSgq4gETPyU/gQiKbH+SW3ug+Z5zNGVXgLUHPkI1uXxl05Sp1WW3cKbb/2FH1Ehy0uclR7cWzKGq/tgmGZFRhvRBFpxUYW22QxqOVSBgD",
+       "title": "LINDEN, TOWN OF Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/linden-town-of"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "792 days ago",
+       "title": "Linden to receive grant to help with water issues - WAKA 8",
+       "type": "web_search_result",
+       "url": "https://www.waka.com/2024/09/30/linden-to-receive-grant-to-help-with-water-issues/"
+      },
+      {
+       "encrypted_content": "EpMJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBpaOZybmJ1fdeq0mBoMJnkZ3x/D3IKzE/T5IjCIVnsj/2oaoFI2YyWtApV5fvujRbtcdwO2fQv6ck0ab6AAnr4tVHHcV4wm1tYOEjUqlgjn1UTBMFJ2a6JDfVBRVLQl/VJXaPKOAVwThlv9lwOmi3lJc7hTkoN+2lsrndspP+BIcuS8msw3dK4A3pNwf3cbfzomznYZZaiRde5ypSAdJmzR6Lf0xofPhfGrBVksUzeShwDNQCc4DuYWsoNmS3mfnTmv+QttnSsXJI/xSwS9j9wJ2BGWfrUy2um48OIwseAI0rgV9Tw1rGvukiKyH5PcCyND3f8qoiUFH91kJdAdH9QjYV3sEeIFS7YN7gvhvw8zXnWfTQ/IxCC0XbMPk5C7RQ5dTCTKyX2ilZBqHUTKQkd8oDQNaeTs7JXJVbv6WyDLrW2GZyYx+zyPFLc5FXXOwcaDIMLh08vxsI3vzE6JCxh93QmsUQB+DQ1MNKUUO/DMJH01ris7CTz0DGSmZ1isqcmIAjdDV58Vrfm3m4ubz9cCTCkfezsS4OPC0uNYby0AyG2jo2TNAM77WI/g2/x69TsmbByBb05F0VQY3I7D1Nu2nLTJiTQraSaTvlHZlMFJx7bx/0lOYaVYNgpT50b76K5WW6P2NTyK3rJ17ywqRnKlQXrgwRNROwQWeKUonhOO5TDWPxDBbjfoVlPOsDXB0M9JjeU9aOn0krcgxDIpx4Xoir/tCX5zfsc2n4nBj6pFcRnO9drsSiORaL4BZfDbwCoys35+0mr7x+W7PPRNJzVZnp0HkUrr7lhX4RJRgRBQIfVcujpgXmcHNx+wCo3P3x5RHms2J/6ikIM5ozbxTSK/FHzV6uk2mSGT6hLlA27DOsngMVQwXDRiyfxn5qvfsq0BoK5+877lGlyVCGM/Nl5DWG/YRuvrcc29rN5OnpW6f6sTZW84JfXEQ9QKMHNqFX9zAgfuXj4Ev8v/hEblSpYI2/DnWRZFKhethcgcEFBbvXehZFr9vjvh2GNEsz1xzDZzfhoNLLh6NCrg6BUznLSZR1t8Q69qpONnV4YAFm6/ZrAJO8RHHcO1YfyZJS73QzmNd8mHde4b/TjYlG9G5xBYiihu3Cj8w7W0UGGsyAAy0bnRvTyEk0LYpFzqUNOyV5Ahtuc1atG5kMXzO89NDgsP0qT80T5SexGJj3Wx9BwVJd5fy12LAMPJ+MiaH63mDYxELIxkvXZ0Y1hjV8oEqVARE6rgQI7ccGLdk/6Bvo6aoQcgutjKsnWsdAkauyI1ncldhnqjQ+EPoFfLR89ircwkBvz/xDe/R03hBjjCAKnFHNh/QZG4AH1HPytyCo72n1wvzF43mX+wvPUN3Ql6yIX+bMxxuYJnjPg8RKCduRzj/tb7wLiO5dBUy1TA4sMPz5tyEjigWxEP+/Yq6x84CclBRhQBTwX6lsGhtvECyexyqcxaxcjQTb1YMRzl+FM9TC+Fw/LE6jUw+z4p7wlpS9fTP5uv9hgD",
+       "page_age": "64 days ago",
+       "title": "Linden board approves well testing, surge protection and meter purchases",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/10507215/indiana/montgomery-county/linden/linden-board-approves-well-testing-surge-protection-and-meter-purchases"
+      },
+      {
+       "encrypted_content": "Er0ICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJKQa+aVMaqNlQFqYRoMltXj1oUoMQFrnNkSIjDShnXmXR48LRgsWPTWRnk4aV2+V/wPTGAO5ufnENQjUXHwPVDa3sjpfhdZgFFdbXkqwAduCj5HR/evWgnIHo1OjRera577aIp9C5iHfX5NSexg1G5YE8eH9kg86iE6SSBCNtP7/FBj7CQti5m1hElDP3FY0Ok1xDwG/QDga+F7Y5pDv0C/HMMkqwBrwT1rDO2JMjimYs2/b1jPlnolqcyKqdXqZ/2W0fN6Y1yoJgP1hBSI+FpzTZJYnPP05CJ/3iTxr9dJKLhRIe6tuWO2+C1gVTc3oe4F9hM3RrU5KWWGy9sEthji5sEJgazQCpYLBp01gvZJ0uxwxLCrnm4YDcLG375xL1xgcbz1FQY7ZRam/U3tsos/eAjyu2jWw1TZP5orAPnCH86gZFPm88ZUIKNiIEk2yFPQdIbC6+lIo/VP3lOPAHiES8j9OEiiWHv/FO3I8IsJAUfIrnjRwiG4i91juWqeakIF0QPJB/9kx4ZuoJQqE7rnc7ELbl0UgNOcMgQ19t8A+BX2k6bh7uRYtdQrGHwLDVaAjiZfqHWTWBYK6PV5JgR3x1Xb95EwQ/0VbcWu3W/dx2YMgfUWaQaEP1NZYXp19X/CfB1GQBUyGc8HWnqeg+QpTVTKRiU2mR7OYJptD8MtCr/tskeGM3YT3lR7BktdDYRjaxgP07QM+pJGb59OKQkRt6/YTBbF5dH49yLk+gfsRnKMh7zFW120HDQmC8nXOinGWPoMnJKNuzvLl93BNbe4Sj4qf+VBr9WOyM4WCHq/u3IsWOLXMKPeUki4i/hV7aG7ngIYVRYkVY0B7ik4HFxGG0h1ZeRGkBGD0Tr0OWUUyNfNwIN0i1WKYiXts79xyzZkK+7UUT5vHchxs/Q208rl7ySA8MNeNkjs5ez8iljwu0e+svsQ4fWeedhX9WPkHuWW6Yir06Hqm7qnRtcr5eLJdCSPKwJ7m0KUN6VuRxSwLu0gypXATiMED/oTxRlB8L9QnGsSilECLsDNVgsB06Ug8bsupnz+WHRZMmfhesSE3zAk+k5lxWTTu3+AgpINJcme5vA1Ch1YdviMax22T96xBIU/9VmXqBOWpcMhGtf7Ywaltp3khZRue5zawBM30z+P7gvy5SM7HYURnAMfo2XX6bVqa18q7LlwxR+RPnbE0jysc63VRUD534Ob6KPR78aWAFvGOPYzNcXPEywkKR6EP3G9jAtqfhW9B0BVq8DmiCSut3q9IcqD80Mhtktp4jkf5vsrFlYL5GSGpT37sZjN9MWQ4WXNJaotPB/cJspdJD65TCndJdlzUPga2G4ULonL6l44eKH45AmL9s/jmwgzjoJmrkt4WvsOzEshY0AYAw==",
+       "title": "USDA Water System Grant",
+       "type": "web_search_result",
+       "url": "https://www.lindentx.gov/usda-water-system-grant"
+      },
+      {
+       "encrypted_content": "EvMCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLd/CoX4SrdAN8jkdRoMQSWhyUwhvj9JFM56IjA67ymfeo+kA2rS/s/yuapBzM8ZzroliaozsyPQSAgAlNaL5inr+kdCEAPso0Ssllsq9gHCxhuOyVVbw5q5/q03JTthn9Uy1F3LpGP5r8tFt7/EaYhgBNUL8pKeWh/QxO/fXNyyulRRefQzOS56PQRiXirrex2jYJkArWdthATsLFxmqs40x7+5M/EHNnOV0At3ZBls/XGinmNKWgldWiqNsXL1L9yoTiFVinPAwaKSHUDiOn9qxlw5y2LMjOH+AfhzOLMwt/H5vR25cVm7KLoYfmXduyxK3XmLPFZm4rwKmrJ0Oe716OoLFWiijZUD3zONniyLr1lU1RtMJDar3xXfVAN01Bki6mmnFwr2mnoM1vVFetdNZmnzquPe28V9AeYB7j8nN1oOhcIYAw==",
+       "page_age": "1285 days ago",
+       "title": "City seeks loan to pay for water project - Tri-County Times",
+       "type": "web_search_result",
+       "url": "https://tctimes.com/news/city-seeks-loan-to-pay-for-water-project/article_b869bdac-fc0f-11ed-b042-0b07c7615134.html"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland Davis Clean Water Agency",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Woodland_Davis_Clean_Water_Agency"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01Ya2kW2DgBmvdpp9X7ss59b",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_019jRXcXESQoRqj1YJQLHwBW",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDO3WrqjXVZhi/gXxPRoMG2p+vL1npbz8LO/ZIjC79ssFHG0hrCsJOT+MQvlBL0tmvaiLO4oWCPgOYdQ1dX65NoszCfUXaZdEfsonJTsqEnbBy451MDO9BUeU3IxI3p+arhgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "4b118dbffc87b05b13ef6e8afaea44451f7b1b04d41b0107ab7185ccb421846b"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_019jRXcXESQoRqj1YJQLHwBW",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_014AZZ299ArScxrQ2pHnzjkF",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"EWG Tap Water Database\", \"url\": \"https://www.ewg.org/tapwater/system.php?pws=NC0326365\", \"content\": \"From April 2019 to March 2021, Woodland Run Mobile Home S/d complied with health-based drinking water standards.\\n\\n# Woodland Run Mobile Home S/d\\nFor the la",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "0359b90b41165504d089beae040372c7b23920c54653b3e6d891dc11644be732"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_014AZZ299ArScxrQ2pHnzjkF",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSnwYKEAgUGAI4AUIIdGhpbmtpbmcSDG7w+7ykcNhNHLOoJBoMlM8HLfSctkWPiwYWIjBfGcpAnymsS9VFz6JuvuyGGdCynYHxNlr7s1cOWnNH76V0A0IlbKVeihO61wupQxcqvAWfPR/U02JezPnJDuhc4SqaKLfq849/u+Fd5zGoy+vKxrO2L8RptofIUtCVhCTswzBw/z093NeCaU0kXNZG1UxGllUaSD/Y11BPT3Z6Wrw4GSEtUkODXumkkw9MMKSDZbWIuX2kvAT1LQzA+BdToPRTjahqo7JWCpniXxHeKWO2748pkmU4NMupXhPeWFakRBwowFK9481pYs9NkIQJViqoYOs2hgmfMbOo/KCrnwF787vAL3qxLEINCWX15pOrV0ddaweiOwID4FqXBDv3EnEc6rZLuenL5BVTBqt0ARMhLyAB/U4fkwsynkOKN/X3d+UiZyn2dotGCcdRkVW/CTFtjHSG/dBLXVDQ6GTJ4P6SQuhXVW5nDeE1FXnUAZzIZigOpBssoC1I3/fb7yXjq3A8ml+FXLfOjhRJqInXAK8Mpglyg7zhsDT4Mf+rfEHyCYpMORu2/1QLrru27BHCnSsuNDmuT2ZxPLwZeS6Ess+Edfvs4TTgCmMP1nX/BtIiKRGa330OiW+l5xbgP8szPahaOj9zbjrgsO/q6+G7Hz+BkG6UId0DUCwxzka5ScT1C/zyIvlF3tVrhiaQCFOwHLjJ1NOEUITEtD+GPQEaFZ/iy9ICkPXiZqEaGKZ5olLLORW1Za30Bjnd5Kr+fdfL0gllluEN6ccUh3fznwxeWj5g+3joxrmHDUx1Lveq0Q2JfHP0OuNoTYhbQCHqXunoNlypW9eykNkthQWKsyx5sydzZWWsUPQc7qgE78NMZizfpyqZtbI/iQPknMv2gN5fE6W7Vpo0WVn69kfj/fYV9j+JYqf1tdbFTLULmi9Mb7NKxIyF/wLb1ZFWUGxnRr9z/9zPDy+ZQz62cN5muBr+TQeSCSYCgwJ8Qnx33ngzzid6bIaBe7Eyw9ZXVnJcqxSCS0B+Hrh8uG1Gl8fGgiI7GAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01K6Lvk82H6HkkyZSLKnbNqp",
+     "input": {
+      "code": "for q in [\"Woodland Run Mobile Home S/d NC0326365 buys water from\",\"Woodland Run mobile home subdivision Linden water purchase Cumberland County\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    i=c.find('Woodland Run')\n    print(x['url'],c[max(0,i-200):i+400].replace('\\n',' '))\n    print('--')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01AT9gD7Qm12Gh8x21FA5YSe",
+     "input": {
+      "query": "Woodland Run Mobile Home S/d NC0326365 buys water from"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01K6Lvk82H6HkkyZSLKnbNqp",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326365"
+      },
+      {
+       "encrypted_content": "EoIJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJ9bgLxMV+XXH8hwlhoM3tsL4d2PgAGAGhcnIjAgrOv4WJbS85L7aDUvvgLuz72D0hJHz0/HixfjO/j0GYQ+0g5nUVpWHTzm/th1ex0qhQiZBrz/3TmTuiUehJHgFX5C5EbTTZMLpnimXjftvOzrfDE5ejc3GGTi39v7v+ym0iKu22Didy+HS/ndQEqUMBuwAqqC968T6nfstZdLwJAkyQ7vgjQpNf/YNIICRXvkDZAdpWiE09sEowlDS2apjLbSqzxyBSvs40birFcd59ymSZMi+RgSZQxu0WkOfdbgqLreXtotpVUmpRhlxdvYFjeuNUkLuNrgTcpmTqdVmDGIjFNnnmyJ7BLPyX2SkcO31lrYhmmaEuhS+pzkOJOkZmoziERkyq4VUnl49tRnewz1KHwGMF4t0m/j0Kb5aXX0dJeA1yLM0cIwLHxagR0xlQmPQgPz3wEiFBvUqRoJEgRXpmxI+JZHw72uFA8gs7DolI7lJiUmEnWNKCU6ohE5BxmhOpEzC0eWy+NsCiJ21xvJPbTpvdqqMe09Y/aHD8GNDXcZhBE2++Wn/FtLGkBCAQ6ldD0Bn9kgwglBDckV7fOX3J+zvowpBuk19t2MtlDcjjHkX3pvZW5uZwQ1UHKba7jEjXCi5h9BXGmOW8/eG2fcmvcnIkKugJWximJd0BN4sYv0lXUEucDdXIEZlITSzNodVbn4q7tT8DOCEENzxnKRzQD4ykjPUdyl8QeWOnkAanKAfV1xXelB5Y1UPXbKcxx/JcJzUcgK8RWW+2MFoEnjj4jFfDnebvU6a+6aElZtwIOOVR22UjKsb1n8On/+h8FmbJjl6XISjXAVCLqxTD1HW+fssFzpXE6N4VzYYRa8B6UhXAv611qk9l0SntMVGkR2sjOc58Xbb4TpE0MqOiWfEnsnICTyExDRcRGtuWsEbgLHQJU0W+AfvDXW/aRj0ozlVDTgzq4a+UQNd1kEjkTeH50SjJ/5ln/nD5fA+wffsD1WutsQt1eD+QT8grKKOuV+6AuMjaMZkb0opV+hvcKBRCLUZFr8hMHswhIPkS+6yWYViRZXDYHXFDNAqu169Jk31nVKliYY/7oQOdW/roJrMmkJMoXxQVp8OQ0Q8i17lzMUykyAhODTm3UV8DO3q8885LzgLDLfx/UZMYWuftHBzRPRQeKhV/3NknkxdCtlL0AZAUHrfBjzc3wfD/3DT+lZNtwUSlKnyPe3kE6Q2Gyq3y7SNO8lOdNexzvPgmi72lSJMh/UnrmtFCak1U2HrfQsLYIwwiKq+a6BMW6/rnF2ir5BF7Zna62JeuD2u2WPe2tzIsDazCoqhwG6FmcCaodwPao4lfcI5zd07wAsv94BgDExLfUrCUdIwk+VwjgH1J5WoWJTFCNOmOliNuLsehT0dmEeaBkY2YsW7ptVu5NRtemGK+DuqhLMYJFillNOJb4giMTCdY5dd78rJ001awyo3uGLJ/AYAw==",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system-contaminant.php?pws=NC0326365&contamcode=2453"
+      },
+      {
+       "encrypted_content": "EokICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGt32FA5la/o3mKI+BoMF9t5V2dHaZoUXDIvIjA1pXj7DQS/rghLEv4QU6nqZnHhRXWcnbu/RnuVaqXAPYmj4u/G5Dhogw9IB9hoQ/QqjAfjuDPgMuQcncQ66yv8f+EVShHFUb88BWFOWs0sCaz98NIDHj+tOfpxzs2rGHmUZ7TE8eYZztOdICLG1v0dxoIPIsV5d7NeXwlA3EHS18G94RyMrEiO5H7IbjueQn01gNJ8ssEXqYnNgnuRkAeoX1Gt7Pful1csqctAbASkuFe+kB9Y4v/xy1islXhYt6f6TNcWhF53JAwTF65eGh4HVNQpGg8pvpxlWr3ddQI8k2zHFxIomPWVZK781ZT3siOBGDzhkqSGDhJ6c6ISSSh/29abr27msM/VxczkybdslOeZFb9WRb13mSq3cnP0MaN61NobRU7QTK/ivipGioUMWHHvt2XI2bNpRWStMLpODX7/HYiRjtRfu+PmVxm5UkRvwlteQxPrkcaBkehdIETyts6PZlC6bwcgY4gLkrqNMCcYEFEqzL/8SlGniVmoSRjzgcn3p/cP1r0AiMBD/piqSizN/yyTuU5o0QvwDp1BfSiX7faJdg9TZ4s0x8dJmvqeALnDEAVOh6IwQ+FarVQ0lUIR/0nW2pc3CSAXTn6SjgZZnFkL9R4agab06yvAhlMvE3QO9iGR0ow11bj0LOTmnOfnrWM0bSohVCgrHI/AmS0rh2ri6X7V375I697MIO8LJ84qLddrmnHT8x2YbhXWs85vNNZQqgtOy8nOdJ1279LV6Q4y2m41XqBgPKQXuqYHAXU/utIogkDQu/gi1d0saoXYgm+0/E+mAzXRxFJDYMJu4GFByE65bXADBssZ+hVXWWgJtBA+GM0Cpu8A6fVxhtycMVTKi39DBoaJ3NepiEsYinZEzCE75IR80btqkhbGS6r57ZPlP0oXRxNYSOMr0FENcFOQXdz/uf/TpPcvCFuo7cy+Ibsb3OW8rkxeMZnfweOH8rGUwI89ztkgCUTmuBAUVnigJiESdmMK2v4nPxKk1vJVPiNVS0Nhx0NEPBHflF7vPpdlIndE8UJ1aFEfByYCbjE/hHJ97sZTgeBxWOzOV13Ckmt1lHTw7P1H5Da+mRb0r+1+hTqgEip3dPzEIx9HIoi1Vd49AXk9LIyOKaeE6VdJX7zsBD6zVaWD/lQOBChTWJjmmYpnnQ/XeKmbeSVOGR36ydKVreZvbenOnIWkkBrysxuynxhWv+w0fZlR1XHYDCaLUCzSz4ONFLXi3ZIRjIrUn3evsax0hcev5HfhFqkPOCINk4XQ8v1/kBgD",
+       "page_age": "2711 days ago",
+       "title": "Property owners: Water turnoffs at Woodland Park mobile home park related to individual leaks - Colorado Springs Gazette",
+       "type": "web_search_result",
+       "url": "https://gazette.com/pikespeakcourier/property-owners-water-turnoffs-at-woodland-park-mobile-home-park-related-to-individual-leaks/article_ccf94bfc-99e4-11e9-8ebe-cf35916d8bca.html"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland Mobile Home Park",
+       "type": "web_search_result",
+       "url": "https://www.mhbo.com/mobile-home-park/57793-woodland-mobile-home-park-729-lawrence-road-hillsborough-nc-27278"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "628 days ago",
+       "title": "Woodland Ranch Double Wide Mobile Home Mansion Series - 32 x 60 - Next Modular",
+       "type": "web_search_result",
+       "url": "https://www.nextmodular.com/floorplans/woodland-ranch-double-wide-mobile-home-32-x-60/"
+      },
+      {
+       "encrypted_content": "ErANCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDO2jF9USBHEZ2H2Q6RoMDGIZcL4zA3XdKEoxIjA5ICAewdhyyPugkt8FycyAaHZvC1acpS7wkxuLH5cEdxkImfrimP0E7EgZ5GGOV/wqswwF91u9hyqbr6I33PJ6qWFw1HumBd2quTve4MenXwa08DhbxGA2Pe1R91p2fuPcYnMN7Unqqkwyd/HHwOHP1KtaEFakhXF0uGgtXK+qcon+WGFExvRividVVLz5WC17BkaewnX3/ub+6w9v2Nob/AmJtOz3w6K7SpRqqz51BhpGgKBjoxpp7DNnpZDW5EWD1lOUbntd7/Y4Q2EJajbvCqcm2IV9HoRhtB53tr9zBlySIuAh1hH4soG/3OYotr6RtBpd1LNgWX2LfeM8JVOYiZQApsC8tAkkx2eQ7BeX+1Wu2sSxY2JePYWFlgxSWDo7Q8aPaZecz+HIipXJ5oyFMP1vq+WuO9tEpvtMl5wWqJgQlpeZoWNMEmI2beWFpUtFn4Tua+tk4nM6IbuNh3pfWfwnzDr1+Hrv0GATjEbvBfSr0cV9WfFRiS8CO+BfgjMdRfAfTzXknf5yDv/yjRVkPy4D+DKzLnh5hhMHhT/3fQ0HdKMuo2zK75k41Mxh5K0laWpT/InFd7M9K71BKiXoN4vHm3Ua26Bfrz3CHCWwkq9Ihv2Qb53gqS07Hon86DqyAY3pzBd7fArSRfC3Fv/5u1qtjW1KeNN+drkWYNkvLTP9zrSiGVKwHxLTB7U6vfxSQbXVsFhhDDL3PUTS13mzTGOlq2JfJgssV/pjcWS3lEggdCcXlIyDTDe4iIplDgVqIitWnVwotYhadQhDXLIozM4e+4nrmq/o9hkIUjOW7edva3O4uWYEmxONr6cJwzgr6u7A61mM0oPeZHEsnT3viepi7fj2NFFi1OFYI2Fxjx93/Jqg04vWkwfIVnISsqA3zSM7I8pgFFJttGBPpArjvP3Ofipr7NyPcVygIG8RQdHqRx6XgH98D9IsRsPDnS45KMpw3YknlM4R4MtZIq/lTs6aZp2jNFRMupJpPxiCwUT5MifuTdYOc5bd/fy2H6WaauzifuLvIbqmCEuDkjRCKqSfBXFDSvH+2yiQntkPznqRuWnQ28gu6C7xvxC41lYKXA6EYA9Dhg+ZM3gIgfaIeswWsmKtYs68fdrYCZ8F/wT0aos7d5F0DH2v/M8ZbFRXv3TMWqyyhtVyj22RocsMrJTQKs7wyHW2QI2H9by3sr79aizVqrVgK2ElGy8wwgJyRjDoSioLpF5LQFa2AMIptNUsEXBH9jFoDbPcZTf6Jt2E7Ss40qyzwMb4pGIXiBwc8qKeMe6Cw1P/gBbqU8uQSINJsD6wIZXxUmd9VBrZPj+6luRc6V+8KLUkghYf3dLHgmZqfa5wd62mvbn1e1cU0Cnw9S4oEIEKx5NnB1BowvJrht0H2GuHGgDZpPINtHZ5vGJTogHvyl4764fBvCZDhU4N9y6AH6PSJ0Jct/ou7krKJ7ScFlNc0gifyTdcQKsn5unF+T7xERanxob0WIuTXD4m2hZgTi1clkSZjg9HCArgHxFL+bZ3LOcPDJUo7a76fulUdAm/c+00tAdW++zaukBBT6TREp2DiqXexsEzb1b+bKS1oVMAz9xxzxNnQFraF7fqfnecRwBir3JEOW4iNqqgD0OJW6uDPvFczcz37rngVitcp0JMHF1GTWxgYTEj5L4wmmzwTLsJZTwgDewtLyRpWk9PzoVvAOpxnNiTFrV5HdREqMf/k0nLmw3vfX94d4HzzTQ+98wv+k9QhT2OFqlDltglgcbrtxGquIJ4wOoqZ8w95fijnur+iP4v5KNmbvt1kSNl8bXSIZZU9g5E/UGmyYdRVlgkGDRu/BAWDYhbRkeraSwEkVQRjb9sYyqMZF8NkMY4+lK/etnt/aHgwsHVUQaHwNrxQESD2wfXeq8u2Au+vWT55Lk7oWcqBofdDuwm2eqM2KFwNCIptLnJPdBSEy4bbh/CwGvjVSrV3KcyiNqELXtzpuaCturvtmwHcBH5iBtybJLXtEkPhvTdtmh9gPUcrHy+wX8ARgqdOxxeZ+qxxs/sgNXv8V4Xj2o3K+WdgRCU50UlwVLp7TPOfbEsBsA0gx5A5FZIbUWVgouy//ZtV4Gi1lA75XyRN7BcHD6WVmeQGP0bdgazj2a5bVyQm0EgYlTuKFZaJaKIX381rfsCfOzqFV7tIm4OE5LaBd1EjFcYAw==",
+       "title": "1 Working Towards Water Justice in North Carolina Mobile Home Parks Clean Wat",
+       "type": "web_search_result",
+       "url": "https://cwfnc.org/wp-content/uploads/2020/01/8.14-Water-Justice-Report.pdf?time=1637002479"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "7543 days ago",
+       "title": "Week later, water turned back on at rural mobile-home park",
+       "type": "web_search_result",
+       "url": "https://www.joplinglobe.com/news/local_news/week-later-water-turned-back-on-at-rural-mobile-home/article_071a9ede-4886-54b7-9daf-ea689bd8e54b.html"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland, Alabama",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Woodland,_Alabama"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland Plantation (Carlisle, South Carolina)",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Woodland_Plantation_(Carlisle,_South_Carolina)"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01AT9gD7Qm12Gh8x21FA5YSe",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01K6Lvk82H6HkkyZSLKnbNqp",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIXXxl6zZp2/AlqDDBoMZEZSC28ikU7f6zgbIjCjO09CzrE/HsXDHH4zkR26gb+30XgzfJlBO3OmnyjIG0hAMan4HT4fKqfgQn1tJLUqEr5RcDAGjuSEu+FSyZRzaLQhyhgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "32dbf8906ab3189748efe25783226e84f42d6187db8cff40a6add25215dbfc9f"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01K6Lvk82H6HkkyZSLKnbNqp",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Results seem to be a string; print it.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01DXFR3Zpia5vaYuy7deKG27",
+     "input": {
+      "code": "import json,re\nfor q in [\"Woodland Run Mobile Home S/d NC0326365 buys water from\",\"Woodland Run mobile home Linden water purchase\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str):r=json.loads(r)\n  for x in r:\n    c=x['content']\n    for m in re.finditer('Woodland Run',c):\n      print(x['url'],c[max(0,m.start()-200):m.start()+300].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01RJJPbX8szYQ3uU7uyTj1QX",
+     "input": {
+      "query": "Woodland Run Mobile Home S/d NC0326365 buys water from"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01DXFR3Zpia5vaYuy7deKG27",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326365"
+      },
+      {
+       "encrypted_content": "EoIJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEqfCx2tGVJNNn11PxoMRPgV7Hyt/I8SK6lZIjAgLByJUiRptrn4wEjC8+W8SXiTpn+E9BA44FUTnTLqpc5tHGGnjYG1zxYhY7HB6k8qhQhVIJwO7QzfaIGW/gXzkQN6xU2zuxM008om/6Ycp5r2bs1Fbrrj7Wa05OQk9zayZdhfPTZXstJsZXp+F67q+YvUlVzEM3gGvVHSJiBpzdKAGgP39M2OnLh1pdBIxq7dyTzXJbwd3Qi/BCtgFTyM9lAwjzakf1KRwDHiFBkN7QqXVJ1zf3qrvK41N97/CNJD9YMIAoVUC0mf2ZeoIH14rPRRrBsJ+jU8yr13bXteZOc5jQ1GuqDNisJrFEN5hOFwyc9ujZ9ZIdnQhIBtADJAlbcAt+FITwa7NVkRueHCoqFD4r3CpEhjVYqWkSR7ylbn1H83F38w4bl3I+gleu39OjlxBSKYB3n7Pt0Z3MfjZ+0tTTmkBoNI9PM09jEe7letTDN93yloBIbejmqe9fJZnwdS8sVZD9k1/d8GfOLuKM/J/u2sVPeRj64I64oz/e4ZYtGu1p/ZIRxSnuenn2+hvmnzmjoxlQRxVO/MuXvlhaREw8KDNVTdkjHllNkNSTPGlI18X/qjOhkZOUfhV3KzjnTrktCFxA35ceygpGyxzl2wsnETjEgirvxES7bjJKe0onipBGtenEDDi14XsnGalrpfSVKkchhyUvngmNHZRIacXSls3l5wt+jxXB+D2NpNZisqdVbYkd76N3Ixf1ry9ZzFcnNYswuAQOpVPsU2VgrqEdEHUbAQ1tu3lYd/F7bapXdFPDBzwPeIBvWK87Qxigc9SMUCI8qBSEs9AntMDlVFKDQw7IoA1LUrzJd8peW1kOj6o+FKo+gAjliQxMUaAvaU7x8XMTGs4n3NCRteaIgJfauYbGki6W6ZsfMCTxeoxQ3OfBpSyOC1ippTTYZa7gbU0vZSftr/eEtg5aMPYX/wJ8cJg2kZuQsTrZGsk8Kl3LC20z7gCxs4gDJnCNiSg+1THwc477bTJdecAEMCfIf24uVAN0Xv6mfVDP4qeMiHeUDkKOxUZBZIvGA/1XQBrWG4is+fhAtP24KbFZvFatra7XfGz8LUop5hN19JgkL75BzsW+Um8VNYSAaftCUrdRumCpbJaxwzTNpEoMyKuimDZLWogYJ5I7CTLnWUw983HsMvMMD41U7/9fxQQsAAD67zpJrd75dXNdKW0uBBxCzSJX6PEwK5ZRNRGvC2NBw8/99jQbzqh9Tto7ScG6Yo7/MYvY6H85nPsrblECsEt9cKIvUKSfFunN0ENb91Nt4+hrOWDVB8OPRwp0nfWXu9qIm10I9cDSwML8dAcozzBeIHUAmt4qPQMQ3sNfaEtSRQjLMCAWqAt8iiw5y0xXLvMZxrnSuDAOLXB5KCC0XLnYShd4FfdurhqLGuerXYySY3U5veUjhsIHJxEbnRt4jyJwqaJGIWbg4YAw==",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system-contaminant.php?pws=NC0326365&contamcode=2453"
+      },
+      {
+       "encrypted_content": "EokICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOAZJVi+7PjYSgQmqxoM1HJU269Zy9R6ThHcIjAEKUdu0johWzDviNy9AO+3eqxjBI22e3Jkn1WsrhR23fRK7KhRj0FeybYa7mAXE6wqjAfh0zPMasW6/LsWJPrd9JA9eg/Cj6xI6GXgm+HF61R8y9iAvk/3WPdOVbRof8ItmTLlKseaTxM0DQTNIttUfExVSCSNeBu/JTPvyS7cEK8byYpArm4pqX7IWyDHLgMUOLEXDBOYPo+UWLqaW8EDo5RQpXKHJLfF84XDFNMRbR/QQwO3lC6W7mEYCACsIJzScZltb1rru7UxkqOYbsVIYNrPN3l4W8TD19zqpRJUFu7fucbKlzpAjb/ATAaPgFLXvN8f9yrYTTn8LfHnRieXY/5ZFsYVJzKMrPbGSc+iSJA26uLXELJ3yHb832gS13TxbnNuLPW7d7MtzaGkXCNDo1Qit6IWipo4vd3/qXD78IFaUDhRlJsUhGu7jV41iuN7GJivNPGyWnaNsiN2ggH6xPcVh5y9Mn8+/xrhSvAeQb3Vp0GYlTQO1gAhr9b3SWBmHAbRVYjQiCcSCyzTfcaYD9zkmvPKgF38vILzZB4bIrnuuUbeJnkXcBljP1mahpFCH71A5PIPHR4xADmCbnIoF8YHxXS6bDOLuqC1wtWp/d0NqX1zVdFaDm29yDm3nugLlex/ZZqCmy5MmapLYcNI79AwQnedqn6F2OOwt06UZimQMyu1st+WDFSaYKqg1UiQapnuQ3lcWF6e/D8U7iPM2XMhgl0EKB8IvONlj/+WI0GQoMb3CBAoBzdzA9dBa9zzLe7zznxMGhrzrFt9//M/XADoX4Cicy3hosBIeWi2JczIvcSOf+raCNy/uYWfq6bYMT04f3rM7Sdq8ye+Mi/hmttC47Af7X0A7jTjSlP5q2Qc5R74rifhvyk02LtdZ1oq2afRaYcVsURQ+TaStJUSPDFWl+GAYiQiGBVwunTwlukcheG45x36MwbDprsFqOM0Lkp32vQB1hXJNrM4i/O9P29WTNXZXlyPkzN6FgkRAp7YDJV3tyE8lsMVvWUUSM8ApiNuUCXJ9i5qsvDZcZpZYol+lY8a2imLKPhMI8J+15YnbTLuaUjBvEIT8XunEtg1TTw7UKm3tWNkRnSY67EskJDyDPRZya8abMhv5I9bjgVVG6a+oyjMf7YbRgg6c9omuH6t0PG0Rcs8l2PqY+tEUR7WePU1/DIIjdrToDp2geWkl6MLWhD9I3XX6LVQnJe5lXFy1wjgW7WggzcvjxZPeeZeDXLAkpD9NpbgNPYP4cMuol43XJqsDAp1OxY+UxgD",
+       "page_age": "2711 days ago",
+       "title": "Property owners: Water turnoffs at Woodland Park mobile home park related to individual leaks - Colorado Springs Gazette",
+       "type": "web_search_result",
+       "url": "https://gazette.com/pikespeakcourier/property-owners-water-turnoffs-at-woodland-park-mobile-home-park-related-to-individual-leaks/article_ccf94bfc-99e4-11e9-8ebe-cf35916d8bca.html"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland Mobile Home Park",
+       "type": "web_search_result",
+       "url": "https://www.mhbo.com/mobile-home-park/57793-woodland-mobile-home-park-729-lawrence-road-hillsborough-nc-27278"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "628 days ago",
+       "title": "Woodland Ranch Double Wide Mobile Home Mansion Series - 32 x 60 - Next Modular",
+       "type": "web_search_result",
+       "url": "https://www.nextmodular.com/floorplans/woodland-ranch-double-wide-mobile-home-32-x-60/"
+      },
+      {
+       "encrypted_content": "ErANCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNouj+xdd4g2s6GfHhoMNTG77Zc3//uqd8e4IjAJIKMFdhiVowrR5CaZ81NNTR4L3+OI7U7lt/EjzeDKcWUawOaKMGwK3xqFvIt3RHIqswydduwA48/hg8tQ0lPmiIXYtTr5HgyJ79Mt8zalE/Vo6ADzRJwJ00KkF/eB295JTlOs5qjd1V15zoq/lViBsJ9+KJa/u+/yDOQRI0sty0zVCkCbIaRD+Q4W5pmPzNsF5I0UbbT/dV5p/Z0nCL1SacaoJcCIhQEgQVYzhpFkJRolOc50MRkPoLM8Q8U6ZceMjnMhEttHwCPrKvCgezZpa9vZy/JGqFS6zioGj8gg+jEPO1ROSsc3PV70W/yeCwERiO/FhTcraOiLUHMNm/WgUG7UdUF9HkeriBj+a+jDdnv8YvrPdS1gQmDAvhCfgVrlWTP7JGlxT3UYvhzJ85ewr9KMIO0HjsYl3tOqDRMfp8NPWHxnwXAecLcEFimv/dOdZC6Qi6ZJeIL5BT1Jjg7Q/A6M1pnZxyGRbVDW/lWxetoRg7n3Ib+3PzSLxTRIC0afCxTdtzCqXnsRSI6G+26fUAHmqGUVqkQyvK6jJadQwBlhBUryCJjzl2/Nc5vy1pduV3TP+s6SFpEIndmQjW7S3HlQ74BwEsjWAyr9JZQNR7TxgQ1D5uakuW024TQNuIvh7vv6ZbrDdwhxAhAIO0wq8sFEslMKmW6aPls1/qMLXtIjgprKy8rM7Da1ZWU3Savvv7xly4VVS/1loru/hPb2vhp7Iczlt4jr1n+ZOX+ineXFnOFtPkglWJ3llbWdtptff8iVG+qi74+xQ5YNAaEuDkJxl3c77XGZBLnDW0Lxd90TIhXBTykM7rkXK40kMRXkzeQIJzJJ7xIRDYfRf+VGGp81J44ZqmYiqxlHL5CucbPQ+IFGncaB9gCklffsRUUedb8ZeT9snCIxKn/Qs0NxyW97rPNSekBSFNmgsBZYjOAetT7x6u9JYgd2OOjCrFba3e3K2IYunD7wcrb5YmWodmdtNus/2j/oxMORerN9Vqhkj0Lsw/qDB5T6z6vXZVx/JpfCXIMKPIP7JrLOALV2nUqjnyUFJQbIQ2cZPcI1O+m1P6kgNcxF+VSCi1PE+XlWNbVHqyV2GWEaGgmv2xc9lgAZxdL2xBjOmqglpWnCdv9xznc4L66uqJmPIQqWLCB5/RNLii5oz9TP/hJIeWEKZDp+f2Y0sO9/MsbLkXx9cX+7IpZLsaO6b8aZ4QXuMQ0s2MBDrq9MBA1A7q2xJpUKeO+IrUoQ1euUf/nY5fFyWpDMjpvmJFh1CqouOjZeJyKQC5YblTVzbYN2uE03BuvlelgVXUl/IlZQwlIARopc8+27GsBfyZtSwRTm3TC+AauQeuSMAe6m/Bg8HtYBVKLbbaO5MwepmX/ea3NQTvjKuWiK6Ux6I/rZ9kEjcAzUCoH2/5Qr+3Ijj+mVHt49DmIXl4nJ/C3wGcTg6woC7OJmE8A5jw8HDqsrVtWksVCwz514qc3VHajkn1zeIv7E88bYyTe9nqqvjax5UhBzazVjufMSprvM4CPWFBUvANo2xQ17FzZD65SoI8WT8uEI/2L54xRu/JnTbN+fQLKLlt/9FihiQTrczFyHBZU4ZeeSDl6UB/sWCSp5Wwxi5MA0WE1b/9ykQNjuiZLo+NlOOv9tFK69mKJtXIWFUVaQZZvd1EoW+Ac3OyB2mzYNGjH8Aq9sYEFHFcq78Mds2iMuTzC7304ySrqshvP9e7W3JGYU5h5vIaODDSlwEuwcqQFHOYvPw/5FVX7oU69iy36hKFgRe47avdnOcWlIVu0Hkk9ZEkbJy9HDK7eLaCS9B14NvH97LgcOqS6BGlk99QEqqU/HedvXBd3utRbnkC+h6PGrmT2p/5NgpNbVF15puZvtVRg5noCqKt2flUV/tgObKMhAk43pG+74QGB5pW4rjgYCCQmhyGoPdWKRFSGsTQ86tubzlCzltvDr7L8AS0N3FP+qU4D80s2lNIGzvl7upDUG2ZR3ywhweL1qFqRQ0/S74kn5K1Ve/VzRkGlPmQJOPEQ6f5Sb0sKZUvDMMsdzpjihPLFjAY5S4KXOi3MZ8mWVLcPXkA1LKmBL/X8ARgTdO0P/Y4+53rV2xelI5JT1dUrQAQ0spGCE9BBq5ZGBojAcyiTT6F+i8v4yP688npvtDFxLDCo17QfSjnHrDARel5pUTiv6U5EctAUYAw==",
+       "title": "1 Working Towards Water Justice in North Carolina Mobile Home Parks Clean Wat",
+       "type": "web_search_result",
+       "url": "https://cwfnc.org/wp-content/uploads/2020/01/8.14-Water-Justice-Report.pdf?time=1637002479"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "7543 days ago",
+       "title": "Week later, water turned back on at rural mobile-home park",
+       "type": "web_search_result",
+       "url": "https://www.joplinglobe.com/news/local_news/week-later-water-turned-back-on-at-rural-mobile-home/article_071a9ede-4886-54b7-9daf-ea689bd8e54b.html"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland, Alabama",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Woodland,_Alabama"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland Plantation (Carlisle, South Carolina)",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Woodland_Plantation_(Carlisle,_South_Carolina)"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01RJJPbX8szYQ3uU7uyTj1QX",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01DXFR3Zpia5vaYuy7deKG27",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01U1NkLn5rNLBK6GB68nwDi7",
+     "input": {
+      "query": "Woodland Run mobile home Linden water purchase"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01DXFR3Zpia5vaYuy7deKG27",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EtkJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKsHKIPq54e20x35yxoMa+hSNfnONbvJ0qRwIjDTgkfZWiyunzSkIFwdXNtSg9wltX9EPEDlC44SOKbySLBDH99f2dbpNsDj8+PJw9Uq3AjRpn15OnCD5hyP5PJOJJWikAxlAARZTSBoejG0BOMwKVUJ7ziU2KquG5qgtrqg0HOaRtUOYDBp1Ln2ckCbz87pHsF9GbKor05AHPIXZeu4izgmd7dWk6a0OhIy5T6SJD0X0HixDNwm8ltZiqCBaM6fxksAXzhd7UVdC4jc4Lq7BAfVviJkx1MGOsselbWYl5ZG3pFhiJOWKM8H/U04lQWRUKI+XbXxgK9kOHR6h68rXf9/qKcI1SpBPx10cmo9J65GPKEgfuW2IOs/nZhOSEMtLneAGiYmAavU7wMO4dT4Nz60+y/nd6N4wLhaAbdI1D2t2XYHhtVZnzt9gTt+WsDf1BWy3RIYlW90NCWkzWXC2LlAK5rS/sNv3F1QaJ25x28ATWUYjLQZmauhI85E3iJ0cwPeKbDKOtMQytdm+We0FcBRIgiD+HquhJpZFm9En+0Wr0dG8OJBfDjwVIHgqGm2ts1mUVSkwe9U3o9RCBfOoFSNv8R0yTrcHpl+/uGjb0RxVJxC01kkO1oq8wSu2F6nn8dHrKuplCJYiJto1q7T/0+MSddtadE1aICc8pSmPz36vdRqLpFWKGQQu3htGCAmLvwGoeWO2mn8KB4aKObEEWEHrKQpsymP/xAbIFIm7GvDl/oRN4IKaSCQ+taqfEIu/IhIXJTFuOSawVRLHYbE8Qg2b/607XOarBhntWDfnWSV9Q5yc4CCB2pfZGHU2MH6DUJF/uCCUfTC4LDZzdT6ECxlascAQZo8vH1P+XmQDqNapO2Cr/0TVQn2zJ+qiZO1GvWbCQ36/7bLf40A8qYVwN4eZcP/x2fSshat/9ZtJWYlO7zKLc33NDpJC0Lxrl5kRr3qgaloEXZg5iSXyu1HEHS5FDxTn3pLW8iSmCFu1i7rlPBYtJSXKxDvT0Jx5Br/FC6i6Ck7csKbXGObp6qXqKjF0Fv/YgtwTL4QhwBpcJmORngx2JUJoks8aOXAQfZNhIMd0dYCTfYQJziBK6gyHEzkIc77OBDKdaDbOzr/C71Wu/61yEffv4YMJCjW0Bb/xhORN4vCd4xZrXQ7cUXDx805YOAWkix8kJFp50CgUzIdm9OX2wbkdlbT5zg9sDuF6MMHY4c/AtHpI6Gufo1QYz02UH+kEEJWvQL4gm7dthVSM9lgfP7J//0Q8SEjelwPX0i4kNGJy7gJiENUDjjBBJrXjq3aZej17xTqabNSq44icANEHp5S5SA4U7Fg6tH3Uqif3m23/Re3yL4ZoTds3tRTuDfeJYkk+qVdrDhef+kjurnsd6V1VUVueL3jOxdCeRxxhMLNLkqt6eHnH59G5g1TOk0xJ1adrtYcojVMJDCAt1W3X1JqNLn16DeyvNNaD544n2g8+Aux2RMk/ndt89zTvx+p80uzNvwZ8+/K1pBe4dQGLs4RMn+RWRH4clq2PexVAdjd7E77YEufZdeFf761M0YrBhJg8EtFAGbk5Zu8Yryf+kBwiytfoHEYAw==",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326365"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Linden, TN Mobile Homes for Sale",
+       "type": "web_search_result",
+       "url": "https://www.redfin.com/city/10872/TN/Linden/mobile-homes-for-sale"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Mobile Homes for Sale in Linden, TN - Homes.com",
+       "type": "web_search_result",
+       "url": "https://www.homes.com/linden-tn/mobile-homes-for-sale/"
+      },
+      {
+       "encrypted_content": "ErIKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDK4i+uJwnDFzOe6nDxoM/fOtq5gY4J+t8rQaIjBJo5pk4XhnelO7eRn3IlpLFzygFNFAwP2VYtrmHK5S+UlY9ouOVvwnfqUQgA8S0WEqtQmwwUPoxi/REbefrpzBi4DGkep2gc+kxO7TKTrd68hKzD8ZSYX4J3OhAZyYTrXV71HtDz6/69HdERHRdXqUDFGleDNgXScZsqus4PsSkjSfbQS0TklMUbMXNqWFQh8u0RVfiQoDab2imlrd0bsbfbi6hRWv1hAN1l0w2W5Ud1f7VEOjKkpoe9YtnQMFyLUW4URzj3koIbpDkaTtSoPfbDYp2VkBCcHtQHlogWJT5HYxLwEnHmPDNMwF6kY2Lg9QelOGvRrgoADJ/cPjk4j61ne6GvTYftpRNfuZIN9SYI6mH0wexlbP3V5ivBOwMV+y199gB9n6W6XaoAvG8rrGXiePfwHbukzL4re7GYiT3YL91kC2QdAuZYHdU7LqqBEq2kS/VLmac7XJxX91S7YvfmxR1HWZGAwLwAHuAYIOANOnpn/dR0ZuaPiPhPPk0y0SaQPM7xO2CpUNq97MiubSuhYw6siA2V0hNyot34QNshTAWO+0aIpoYIAQda/Ur/fjlNoFWK6Dnzk6gtmqOiOIs7fG+hVoPdOldPs17BLJqArDF+6q4uhOZxVdTFxD5KiJdUVHlKvykmULoNIlv44KO58AdpF/CoYUIUuE/GLdgtjkR9hc0GwSSo1UPilGxkH191xVIlNVHUyQj/02lZ9RSx6nIeNSbXY7Lx7Jx9eYj6HjIkprqYUSrfALjcZm9BAExZqthphS9uSy2J6V8l0QwLlcne9W2mmtea7gD30ywHi25BU6dtO3OdRZJxqWtBgJZAMBokNi06YdSguPydGqdvsMSq2RXjIy8IukzZqufjxQQJFEzcfg6fXeZEpHOq0HaleiDrhrFUjUrpO8Xmwkr94cS7QtgGVa3hXiEoCWJ5iNo4k0tejtS6RPUL2p2ygD2QJcWI/4GRFpmAXkuLqY2XVNMQWRfCx23JwXC/MtsZWPvP/hmLi7deiz61OqhL20nFC5Q4W3XqDNf6Fr2OKwBjH+AVH27YkV2p6wM9dDw1CYtdViRX2b31bAxUzVPCZtfJyCcedFTDaffKBu8ECg5mo3M9Ua+zIhKpLxQlPvzLEWBPz+86h4OAHiXf/50FpwugzQsRwBIm0xbraUnnloctmgu0sq0b+Q7tuNo/83b3bm4RuPxWj0Bt44a6R3wHf6eEhATUP2NvTGQP3HlVOIOSd3TAL1wXciRnkG24x5Vj8UtQe7n6LyLYL0EBlR1CVewVi1+yahm9vX/WthtTamtA3IUcVQTNjzl90h3TbU8wdFLLyq4aGxr1JRAAYNlZeNDeK6pNjM6NCoMBzauv6DwsVqgTlcgaBL3xBu6NMfwezhhmqX4iwmJsuWR9UhXlazPA1UMHYufaS79qcOWi60Lf9LzdoGFOz0ATKUfXmp6ncHGzPH+1Bf8VE2IyWZFj7s33QZ5L6lnJQWx3F0Bde+cGEptWHhgtQjcbM0Rr3gCaOnNtf2LNZvbITuqJlk5r6a4NL4hDq4trA2om+/gwfMijBDxABK9GRq1XT+B1k+E06/q4IUeOmSq7KqerFd/MYeQjuOrJjIAkZsgLxhBj8OKdmA755sPfKSWIEq4LMTw6lIcyHnTZ4crxu65RWeDOY+TvwSfmfc0RgD",
+       "title": "Linden Mobile Home & RV Park - Kansas City, MO 64118",
+       "type": "web_search_result",
+       "url": "https://www.yellowpages.com/kansas-city-mo/mip/linden-mobile-home-rv-park-474523294"
+      },
+      {
+       "encrypted_content": "EssFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPr9JDC+mNPPxS0K+xoMaggXvPGEMhmsFS8VIjC36MeMURTavy3sGZHyjhOGbPR1nCZ/56kn+N2ouK3UiI1RyqgToKuLT4+zGFZPMTAqzgSYiZnazktOrOVppaKl/RrDYHNkAPi+5AFpt7/Cw5Q6pM6f1gHGkMqhCHHUh7RiChfyNzGlcLjtyOkBhykxaK6dQPRdM3Z1hvRfiQZAO6dsPUm7+QtA/Z+JUEngswzKbFUQq+zakUCvG2ZapeFmQw5JUAvjygRaFubonjHaOzQxEGhwfoZDruqEtGBovczRXxCI16J4vHQh+vmPnz8TtzR2J316hyTa85WPuDNUWf/Lj6XLTOqkhib/RKFn9WUOvzx8JTwXCItTFUaMI1nomHViIO6e9Q1aor9xee93Q8sjWvNNL/HNaSbpu/vyfllmsnf889uxHBe/kPjWJyJ2g7iv4RZUhPSNgFFqLjc6dBvHKBcBLxGBhYfDdy1gxdERs/vz5Y/fBaHTw4+FjqWpsgG/qrSo7EN0Us+tHeRsa0QtPaJLuaU4Dfe8PE32BEFN1tAoyLU1brDX/+B6F3QJrpj/AEC511MqIlFEWvCI/4DOiq1+DIKKPBgc4tajkvcXRea0wjMz6cc0Srt4BHF0khOSGGhMMo5x2pby1s6kyraYUmdMscGrJXG0aJbGNz/lzpjsY+cJpLFG6Bv6jP3sYT8LKdjJpEpgg0d6JmbF7sqlFOFMYs97UUCE88/GLst+CGPxP37EeP5r/xk8/LS0aJxHjTk9D30bo4wPPSQH2pFeIKLu0PEyvwmKlq9e74g9xzcA+frvPjcbEkL9NbzDoM0RebnW1vd0Wt6yyeajyV8cIy7YhzUIgHa9/3ZAmZJQ8oX9nd1K+UaABOmG4mJ1fRgD",
+       "title": "Linden, TX Mobile Homes For Sale or Rent - MHVillage",
+       "type": "web_search_result",
+       "url": "https://www.mhvillage.com/homes/tx/linden"
+      },
+      {
+       "encrypted_content": "ErUGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKsPCHAPcbLvOjcikhoMdib9RUs0OFtdAYwpIjBkKxyxajcnztevnNRPBBljcStdGXvo8rDOFhALzekVWCL+yLH939gq5Z7vp25qL5YquAUEmukx5TrRgY/AN9FXrlCdTTDf8UPcDvqDSGfjJYN1vCJ3IDjmTQrQUEhUmXcXvf9Loy3Xi2FVAvf6kSv3KyZq8I9+XQ9CktmkwvGJuVM6tRPWiLzyH0T/w9BW4vOxpLEeyn4JEPnxN5KUMN9NA1QWyxnz9yJFADzTpe4kmkpkI74QbXK7fctmRBsOPQcEH284s1uA1obSAGp1ABfjdOrxxoyXrq8RUsa1eo/IK/2CTwDB3AV/FDws2wxNzQ037F0XoFvLRcJO+osjxzuBXOKPYNLn3g5S5pwzSPYd/S56SUfQ+rwMJQ3Dr1pl5hRvS47hloeepku9xs3HynqnsaUGfzc+DOEh4mtyj0vcY09K4GyAhCobNP513CEnmHeEvUJWj3oLtWeBSas8FtAMngJ5SkR9o0gaI2Pm64/tDaXWMmufWYroam78hSG2UrUEGVB76OZN//5pNGTnqv6W60JT4yB9XnpJKbWTau5YEHh+si5+4NkYyrgIUpKt9v21LktghIDFuYyLXsHNv0ZMsOxneW5tzx9xRrMT/Riiyrtbw1GB4fGA0gckbYirDZwnzz31YiwIDAbvzEqyZZcmVOsmmY7t5wNFCn9sBk+ytlgGZUspcHifyIcTPcEPATEidbwM/uBJQIjUW7i2r/irRDcAvrDd9bIhRY39yQKfk4vGWwf8KfuRXE5N6G84qb2fZxkoBWkzd+YRFt+XNpE+irfAQuGuW3HoiUvZ0EodQIwKrb1YLTZvSFF7sxatD0f5GxKhwbr2LOXK0LjNAKlIQFYDkKpIcHuRhzkfhGLUccQjxr0opUOiQHljTxtbzYj0/iNWZgJvzkgqzk1wvFL4zhod+WE9fIHaDMrt3NkqhXb+UcskI08/i8BKm48ei1o1Yk2kp/7scX3BvvRplxEDyS+CK5kkHPMvNZcYAw==",
+       "title": "Linden, CA Mobile Homes For Sale or Rent - MHVillage",
+       "type": "web_search_result",
+       "url": "https://www.mhvillage.com/homes/ca/linden"
+      },
+      {
+       "encrypted_content": "Eo4GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIuKb4rE/dg74odnvhoMrZHn69fE156C5vqBIjDirgLTvE66Td5A3a8w2e4WCGZwjPi9Okf4vAbKrE7qH/G+hii1swzaaJCYcL329f8qkQX7DaXMee5PgokhypovzOt8L2FMaS6DQxGqcVShkOT7FM3CcXVYlREYLiuKFB62r1f96f8KFRJRRypfyTiNEvV2rgxRLq+2RQpZGj9VliYM9/am0Wzlx2/nLeRQSg+3o21dPvs0dw6e5FkqJOohkuOoV4sASR3G0/luC3WbB94mLxu5nmv30m8fr0m0SBQqVk2y/DPuUB9Do6ETZlbz9Ger8cRkYZEIq6/Nb7gCnYFS9vFTUtMifSkwGJv0XPcYMISlNH1xmdQvfefNfwQEkwcqVT6fZb/LxbWfumSz4bGhE0Nzgbm6Fq7B6m56n0RcIm1Vi5bRncAabm/SZtVwte+NCFy6BgD0hXxR08qrHJJ2XkmPa0XSpoh1/s3bba8Vec5caEXClsqg9mf7M4VHczScCkyo8C5QV+V/C0wbWhWlPCC2AUKr7LoZwvVcF0YiSqE9oFx1R/QaU4VEc+N9tAfhS0kYARUAjzwIGj9a/3sPgsVphWERvia4h7NFEnaoIbub9WCV3eOoqLZO20oeF2TI5+7CbCZIaQrY+e/+d5CE5KWUjLN09hhLoP9dcDCQ+War8ahymbolMYoFOEcPq2tMSaCVWn5hxHTTYIwc8VaFoXndUj6cery2OHe6/e1aQUf0Y3wKT/fzTuzyqlddmBNyC+YAyswkoVC8/VHURMhibYlJ9P6VtYZ5C0z67sSJeOsidQdw0PhKQENbJI2RedW3P+39wzJTymkbNBVsieMIvzicbqvQeew6skVBcH8vyvCk0HoUALRNvjMv46r3l+0XHTiGXeaUjwEwtyDeHzPgYnwCu8vDroQa1rTD4cCaO2C480ZL6TIefgBEV3g1TtAWj2yrtg5qLWR6oJIuJ+lHqEoYAw==",
+       "title": "Linden, MI Mobile Homes For Sale or Rent - MHVillage",
+       "type": "web_search_result",
+       "url": "https://www.mhvillage.com/homes/mi/linden"
+      },
+      {
+       "encrypted_content": "EtoNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHqF0g5WZbHmVOtweRoMgqKuASHT0FfB9S9DIjC2UsstCzFFmTQ9Mn0ZlzZsXE/zTJq7gRu38eKrCGErmX/W1meYGrrn6G5hc4oszZ8q3Qz+af7fHIdCr3nF/9QTAqJpbK8O5bcfcdsTsFwMWpAbKdTFek76Zk4iWEskE9o3Ai2KaJY4gHAWHlHQ9qfMUmh02WxpD9xZjbv/n5rK04rVWMSA90soOeWYP6G5/2vpzlcipyG11gmmdjwpD1HUiwyTJZ9xeAZhojf43U0fpew5uw09QCygSBIAdbTzn/StO4FWs2mFd2P3AbprPgkT5o+/OJQgygfh/AxkL4emRi9CVmsXgTJiW/QBC7kqGfNAKEP4uJ0iTTKi0rPLlHyPBIoSy9gJRomu+P6XjygZpFAgScZiJU8vt1eU8LvV8ii2V5JvEFp4RMjkJEqjE+fmif6vWEX7BRPjqhoC+QHkAHas70Kk58U8pWiC1f+8UWmNmrXCPl7mVUMyaGZs7D2sQePH+LFO1369T2CNoQ0gFy1VDSfIQO74Qs5/ZjgKuWY11oGWR8JgM/Uvw7PZNVJuhBWDOehDLJEe6pN4SrIQF2rM2OSD1kq57CrXdT1fzhR5lJ+H5s4Vv2CLY8tdrz1G0rcgZDmkJ26Iee604dVkb23ABUzG1D/35U8NDfvRUWDPqsGZsIzapUjECyF6Jw7VPg1RYjTKpk5a+ofSnNvI/qZs85+ye8Fo9T5YhORuGotl9892WIMt+/yosNxfW8XpO83VspcQ9BfXwKyuos/bHoXZc4O1sASa5J7w1CXHh+wc+RKZWX9utqBgwPILSZM4KE2UWSOwauU08eC7Po6Vc462vRpiYyeVzkQGTEoXLISEtM5Ntd+9aMiY3PvQacfUzzyaI9yxbKCSeZCsMjw9qG/QxI0gc+iKjVPqEjCtCGDx6r96JdoaeTJNhX6hWjmHKQBH8DD9rE/HminB6HWnsUPwcRjtEaUudhZnLRcMylLDn0lv+ABxKGgzJi0JCfUd6cp2Pv8PZb520FNtyCzE/U9lMoHKzeApIQUzlR5/MnMYsvUGQZwJKmTplROuDOvx07cGFVMmaL/qwT2PSvzsPrDPuXJX9qv35KkS4lJUKgRXD+gcVJTFc8STEqy/25opkOtvpYRwe+w3t0uKXAbFleRW/I4QL1VB/1efNf1HqpPTP+ymbvFVSc2ThVFtElE0xNhHYlTIO2MFP2Y+JXicDtBaeLZuAZjaVGzPqwygvCipsuZqrWsOVPzYhdoTXq+1qEFNk8Tbxi9A3w9PBhRcuMFBc37Q010GvUGeqrkErsrPk+v04MG5fRteffcuta1M5HmBCF9poPFKFAE0RRtELKVUx962gg7GHk17sXVRI5OWXJlmyvYH6HQrDC8tkYwQGlITVmPuoan4Rpt9xOj8j9QDjKWeUIO3bJutaUBLkVQD20dkH4DSbEIfy0Vf2Gir1I+m4WWoOj0hLR1FUjQn2NTwg9BZlhs3UCw6ZYgOykGZib1MHoPQPSIcYFJIjYc7OHSfE+bFUzCejuKs0z6vGc1ub90oXoXKlwLSiMKg7aZG80KRl9pss1BNAq2HZ5Pn+rrHPOo6g9C4ViSrKxfOzTb58ZUENm0oIQccNgahX4GsasVgSHt2tv2JgTyi31HwoIn3EtWF4ZkT22UKs57k4dm/Hzj1xd/6P321UILEN6tPHqU7WPkQzljDOmpMTQSZD223XI9vsdlaZHelwPGfrhsGMWFDqYtVxeLwilRYS3+tJfQ7RGS4BOCqVRc1aCy7OJtDr7HDdhWkI8VydGqYoQmDMVqZiGxtnaCWIljIWnJw3QMfQZfWlHswKDBqTndCVGKQ1+AHZ+iU8RHTKmXKS+AdWSGG1tJhmuPQvc1RyQk9e/WO17PLNjrpbvRuC8P+Pr/Jg0CxZmTOFg/rTvsn8Fgbx4b2YoXPFJIqu5zb4+VVYSHkztaJyeLTi+/I5lZKDal+Z4SPe1qLZ0mXUvvXkO2OZ/ZIcFBb2EwAHczh3IwrQ5pZRsKaZdyKWN6Hoxo5SRCjnxRdPCZIIx1uMxv/uigziOthXy+VjIrIik5h2HvLtWSpn3/AoH6prO6mYr19vbx7b/y2awKb4guzL4xdq7MuxnYSaHYUJ0RWcfGDcO2aKKG+Jfrcbf7GCu2LyS57aMGnb05tqRUb0GoUosZy07GQ9EzQDszejwCIapuH7FRLALBIAIES0o7u8LBvZn8fPUSeVApiHXg5emE6NStXhV4zMw1i8yxc4N/MuxIPx90YAw==",
+       "title": "Woodland Davis Clean Water Agency",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Woodland_Davis_Clean_Water_Agency"
+      },
+      {
+       "encrypted_content": "ErIHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFNHn4egjKGGb3tyFBoM8K/t5FKLBjPmCMhFIjDklDahSPZcjNkpzQ472py1gRX9UjaqaChsPjP8QAOfwjHBI7cd8+9IROPKGwluVjwqtQYDRkvvwsZe8+j3jpZ+7Do/E93OLiWGesAHfeBrtgIKd+kyWl4PMkCxcoUeymH9bElQLI4WZqZDpx1aQlEASPDWfLwzfmlSUkWZkgUssBvZgkOnurp0prhdnryXj8yzchYa69jM7P6MrSPzQh/6DmXCFafbTclrZ1aBuEznS9n+90f2eNz9QWR0i9nJ+FG5OMQo1hfw54SKWjUNhRbpoT07zw+ugpcH6Zman8SJ5PT/MolmcSUmepWEAm+X05zMn2LdR8ouzwTk1ZNlosxwYRyhb0QcS3Xpem7xrO2pGGjgAuquHcMZD3nwcA4xqyNyVqbuzrIEQOzQjaf+w81qAKK4IZOSBkUIZXhE9hK88hTz4Rs/HQgPBiC4qbjjaFSobhqVYo1o8A0XJIb8ubq4b4am55WHvpr5kox9c1y2NzfrvwWdQnnsJzr0IJVECbS9zzfR97/RDIZBGsA/wtZEE3NQ2mZXRqFc7LU85o/0YxPikHL6TT3caZ+RGr6BARys4boQSUSguxoxZNSSoICmkTnDLagR9UgnOuLgLrYceRrkMSNEvFoilcIr5GLZtUC/XZ7K2rpHikVLJLK5uhrRKQx7R2vHvrdvklQHO5vcHiFytGZl4jAuPn32bGdZ2ZCuX2207lZGMQgPv96HU1xO/HEfGVRVYedR0a2+eMbDY0nZau2kNQukN5vyC8lxOBWkSr5YzBMnu0nnYl4RGSh64xkebBweBiEaIeUA0IGYCW6zI/fG3fsiqg4RxsDZoe8yBLp16lr7Mt6csBL6MIeH+UFrpcgAJgVvmcOcQR2TOfEwrPHbH3C8tHqOCuO2RD1NdkV3CpXEYftzS4qmkW1FaQNmhHx0P1GBQN82NRIv9yXlEg307HpKdPhlDJ5LMrz9+CGLaNnCooUtkzPenlURUmKAh2fh00vfH57GVB7z8IPOz2mmwEGWGD7so6p+pf2Yr7OXPmj6MyVFKQATEdpuW7HzakE14QJDyKNJUD/zrr3qaTmeM/m8hlFFa2cMQC4n/Dgzou6RbZRtOmFiTvUSYsOfxgZRdXG64Uu7eByK0S/jBeELVQ+EfnOHEzuhYxK1I8vREZmCshgD",
+       "title": "00224 Inventory Detail",
+       "type": "web_search_result",
+       "url": "https://yourwater.oregon.gov/inventory.php?pwsno=00224"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01U1NkLn5rNLBK6GB68nwDi7",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01DXFR3Zpia5vaYuy7deKG27",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01DXFR3Zpia5vaYuy7deKG27",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSogcKEAgUGAI4AUIIdGhpbmtpbmcSDKT8SP0DMPNqUKxuURoMw77vZCkZQowRLznzIjAxBHX+ayORxmn0iKN5rniBt/w/wLOyewErOixskWQr+0HUX5a/Tydf+atzQuBvKBsqvwbHORqq78Ame4h13aC9XEtZUsjKKkXMpBkzT4d8l+nAGD6F8wEGseieyTkpCvIT/nqutmp5Bwop2jIlN05CSTXHEN+phnguaaxrcTVgcYLPdYi/I6ycgSi6ZhrT4CNOVviDmlSZjql1P7TxJ8D+golS8Fbs+6MLpi3B+lUG8M2k0lGr411wbuGMtWTexYwPIEWKC5joy3GU3tzGm6m81X66egxgtUxeoVxUn4GfDEzQTcgNvWJWQWRVUjnrRf6VwIvXISamZ25qnERYhCqTgL3ugcIXsR31HCjCRiv2bvItLXi6K8/4ZYSPwgNpdRFzFpARwLh/Gj/vJjYQKwaum6L/eDbRjgZXZ4eCujlNwITllSUQxC9zj/DcnAJ5XRGgDnPGAXDACi6a9IzgP9cf6DACix/X5LpmDRDbXFxGwPaeuMvp/7tB50JK6wsqtCTze855FAmYnVk3p3cYX7pWTErF5bUVoFMpfBW0UtyusSsj7Tpd6+9UXaiQgt5kG2Vl6pOTgfyERPInLkKSvyshaOmHPXYYm2MziSibmMrqlxuUlqaIw3JEs3Re/Xnhc3iJFWEJAtKj/D9A2Jwg4mWNBXzCQEhX99teJhHYE6TiV+kGBWuS+olBIu+12IWTLoUKErMgT5ysz9cf1hz1zJRvUEkbrYeKq+4sU7+KPweRsAdx7RZ1Q5CU4mD4wJulA4Sj5VdsnJSts0HoJ9PxNSLNZYiw7qttUDGLjMnE9bF3i7iVLXOgU3r841l4Qj5nj3dnm4tc9AHoFSeOpJ3SPT2i3SEZoJizf2eMBl9nVbFXOsSQ4f2hzyP9qp2Dg817VOe78IoPddorybgB35/RYGI+WcOzlJEgf0hfTZ4bI8ZzVkY2XYMwK44e7WHQYferw3g7S2+xTOVpdVz7o1s8Por4xZPLcrWnPpntrdtKQdpG2VLhd91OnC8pRt80dn6xLx+tfmvBvdsa/X8PVxlD8ajV4T/ByTwGuJpsUsHEMz/Yic3doB6xM5x6lY5/a5JVpYy6/6Q8ywnndLZDdPIqlROkzN5nzsAeM16MkwFCXSO18LQpuF84WNQ+PY2xIdRG8qzWhiJhOT1pfJHquKYWL7Nz9igYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "According to EWG's tap water pages, WOODLAND RUN MH S/D (NC0326365) buys its finished water from Harnett County Department of Public Utilities, not from Linden. The same source says Linden (NC0326045) also buys from Harnett County. I found no source showing a Linden-to-Woodland Run sale, so I answer false. This rests on EWG's summary of SDWIS data. I did not check SDWIS directly.\n\n```json\n{\"answer\": false}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

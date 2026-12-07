@@ -1,11 +1,11 @@
 // First Call page: the Asheboro story, the outfall picker and dropped pins.
 // Every number on the page comes from a query against the graph in this tab (the Cypher panel
 // shows which) or from the dated NC DEQ release.
-import { openDb } from "./db.js";
+import { EDIT_EXAMPLES, EDIT_STOP, EDIT_STOP_MS, openDb } from "./db.js";
 import { callListMany, callListOne, clockAt, findUtility, nearNames, radiusContrast, reachCheck, restsOn, riverSegments, salesOnList, STORM_MAX, strikeAll, sweepAll, toFixedEven, upstreamCount, upstreamOf } from "./calllist.js";
 import { esc } from "./esc.js";
 import { drillInfo, endDrill, exportDrill, importDrill, mark, newRevision, openNow, startDrill, statuses } from "./drill.js";
-import { buildSegIndex, parseStart, pinParam, roundPin, snapPin } from "./snap.js";
+import { BAD_BOX, buildSegIndex, parseStart, pinParam, roundPin, snapPin } from "./snap.js";
 import { createMap } from "./map.js";
 
 const T0 = performance.now();
@@ -38,7 +38,8 @@ const SLOW = new URLSearchParams(location.search).get("pace") === "slow";
 const $ = (id) => document.getElementById(id);
 const int = (n) => n.toLocaleString("en-US");
 const km1 = (x) => toFixedEven(x, 1);
-const num = (q, text, label = "") => `<button class="num" data-q="${q}"${label ? ` aria-label="${esc(label)}"` : ""}>${text}</button>`;
+// A label goes after the visible text, so the accessible name starts with what is on screen ("85 h, 85 hours at mean annual flow").
+const num = (q, text, label = "") => `<button class="num" data-q="${q}"${label ? ` aria-label="${esc(`${text.replace(/<[^>]*>/g, "")}, ${label}`)}"` : ""}>${text}</button>`;
 const deq = (text) => `<a href="${DEQ_URL}" target="_blank" rel="noopener">${text}</a>`;
 const frame = () => new Promise((r) => requestAnimationFrame(r));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -69,7 +70,7 @@ const bootStart = new URLSearchParams(location.search).get("start");
 const savedFirst = !!saved && (!bootStart || bootStart === saved.start_id);
 const headline = (systems, people) => `${int(systems)} water systems · ${int(people)} people served`;
 // Cold judge F3: for Asheboro the strip says what the river count is from first paint on, as the split bar does.
-const noticeLine = (river, full) => `The notice names ${int(river)}. Water sales bring it to ${int(full)}.`;
+const noticeLine = (river, full) => `The notice named ${int(river)}. Water sales bring it to ${int(full)}.`;
 if (savedFirst) {
   const built = new Date(`${saved.built}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
   $("answer-head").textContent = headline(saved.systems, saved.people);
@@ -152,6 +153,95 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-strikeall]");
   if (b && view && !b.disabled) runStrikeAll(b);
 });
+// Wave 7 B, what holds up the list: holds.js loads on the press and runs in its own worker (holds-worker.js).
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-holds]");
+  if (!b || !view || b.disabled) return;
+  const my = gen;
+  import("./holds.js").then((m) => m.run($("holds"), { db, kind: view.kind, start: view.start, includeEmergency: $("emergency").checked,
+    maxSales: salesMax(), map, segGeom, segs, names: view.names, isCurrent: () => my === gen }))
+    .catch((err) => { $("holds-out").hidden = false; $("holds-out").textContent = `Could not run: ${err.message}`; });
+});
+// Wave 7 A, Second Opinion: every hop on the list on screen (struck list included) checked against EPA and USGS.
+// second.js loads on the press. A new start or a strike hides the answer, which belongs to the list it checked.
+function hideSecond() {
+  $("second-out").hidden = true;
+  $("sheet").querySelectorAll("[data-checked]").forEach((li) => delete li.dataset.checked);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-second]");
+  if (!b || !view || b.disabled) return;
+  const my = gen, cut = view.cut;
+  import("./second.js").then((m) => m.run($("second"), { rows: (view.cutCl ?? view.cl).rows, graph: db.graph,
+    names: view.names, isCurrent: () => my === gen && view.cut === cut })).catch((err) => {
+    $("second-out").hidden = false;
+    $("second-out").textContent = `Could not run the check: ${err.message}`;
+  });
+});
+// Lab record (wave 10 B): lab.js and its file load on the tab's first open, on Asheboro's list as it opens
+// (body[data-ash]; other lists get a plain line). The counts don't depend on anything else on screen.
+document.addEventListener("click", (e) => {
+  if (!e.target.closest('[data-lens="lab"]') || !document.body.hasAttribute("data-ash") || !$("lab-out").hidden) return;
+  import("./lab.js").then((m) => m.run($("lab"), { db })).catch((err) => {
+    $("lab-out").hidden = false;
+    $("lab-out").textContent = `Could not run: ${err.message}`;
+  });
+});
+// Notice chain (wave 7 E): tree.js loads on the first open of #tree, never before; a new list closes it, and
+// a struck sale (or Undo) redraws it if open. It draws the list on screen: the struck one while a sale is struck.
+// ponytail: one small statement (TREE_EDGES, a few ms), so it runs on the page, not in a worker.
+let treeFor = null;
+const treeList = () => (view.cut ? view.cutCl : view.cl);
+function renderTree() {
+  $("tree").hidden = !view.river.length;
+  $("tree").querySelector("details").open = false;
+  $("tree-body").textContent = "";
+  treeFor = null;
+}
+async function drawTreeNow() {
+  const v = view, cl = treeList(), cut = v.cut;
+  treeFor = cl;
+  $("tree-body").textContent = "Reading the sale records between systems on this list";
+  try {
+    const { drawTree } = await import("./tree.js");
+    const r = await drawTree(db, cl, { includeEmergency: $("emergency").checked, cut, names: v.names,
+      where: v.kind === "storm" ? "below the outfalls in this box" : "below this point" });
+    if (treeFor !== cl) return; // a new list or another strike since
+    $("tree-body").innerHTML = r.html;
+    window.__firstCall.tree = { roots: r.tree.roots.length, systems: r.tree.nodes.size, records: r.tree.records.length, ms: r.ms,
+      people: r.tree.roots.reduce((n, x) => n + x.branchPeople, 0), cut };
+  } catch (err) {
+    if (treeFor !== cl) return;
+    treeFor = null;
+    $("tree-body").textContent = `Could not draw the tree: ${err.message}`;
+  }
+}
+const refreshTree = () => { if ($("tree").querySelector("details").open) drawTreeNow(); };
+$("tree").querySelector("details").addEventListener("toggle", (e) => {
+  if (e.target.open && view && treeFor !== treeList()) drawTreeNow();
+});
+// Tabs (wave 7 F): List, the wave 7 lenses and Tools, over one pane. Each feature still runs on its own press.
+// Any [data-lens] outside the row (the Second Opinion proof line) opens its tab too.
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-lens]");
+  if (!t) return;
+  const lens = t.dataset.lens;
+  document.querySelector(".right").dataset.lens = lens;
+  for (const b of document.querySelectorAll(".lenses [data-lens]")) b.setAttribute("aria-pressed", b.dataset.lens === lens);
+  moveInk();
+  // On a phone the panel opens under the tabs, below the answer: bring the tabs to the top so it is in view.
+  if (matchMedia("(max-width: 560px)").matches) document.querySelector(".lenses").scrollIntoView({ block: "start" });
+});
+// One underline slides under the open tab (CSS animates its transform).
+function moveInk() {
+  const b = document.querySelector('.lenses [aria-pressed="true"]');
+  // Tabs wrap where they do not fit, so the underline also moves up to the open tab's line.
+  if (b) document.querySelector(".lens-ink").style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop + b.offsetHeight - b.parentElement.clientHeight}px) scaleX(${b.offsetWidth})`;
+}
+new ResizeObserver(moveInk).observe(document.querySelector(".lenses"));
+document.fonts.ready.then(moveInk);
+// The start picker and Options are menus: a choice closes them.
+$("startpick").addEventListener("click", (e) => { if (e.target.closest("button, li")) $("startpick").open = false; });
 const saleText = (s) => {
   const [b, x] = s.split(">");
   const k = view.rests.carried.get(s) - 1;
@@ -180,6 +270,7 @@ function renderAnswer() {
   const { cl } = view;
   $("answer").hidden = false;
   $("answer-head").textContent = cl.rows.length ? headline(cl.systems, cl.people) : `${cl.emptyMessage}.`;
+  markAsh();
   const key = JSON.stringify([view.start, $("emergency").checked]);
   if (salesMax() === 3) fullCount.set(key, cl.systems);
   const full = fullCount.get(key);
@@ -210,6 +301,13 @@ try {
   $("loading").setAttribute("role", "alert");
   throw err;
 }
+// Permits ICIS marks terminated (terminated_permits): the picker and the upstream panel add "permit terminated
+// <year>" to their outfalls and nothing more; they stay in every count. Read once, on first use, never on load.
+let terminated = new Map(), terminatedLoad = null;
+const loadTerminated = () => (terminatedLoad ??= db.query(db.queries.terminated_permits)
+  .then(({ rows }) => { terminated = new Map(rows.map((r) => [r.npdes_id, r.terminated])); }));
+const permitTag = (npdes) => (terminated.has(npdes) ? `, permit terminated ${terminated.get(npdes)}` : "");
+
 const segs = riverSegments(rivers);
 const segGeom = new Map(rivers.features.map((f) => [f.properties.id, f.geometry.coordinates]));
 const segIndex = buildSegIndex(rivers);
@@ -314,8 +412,10 @@ function setView(view) {
   $("qplan").hidden = view !== "plan";
   $("qedit").hidden = view !== "edit";
 }
+// relate-wasm 1.5.0 fuses an index seek with its first expand into one counted operator and lists the two
+// steps under it with actual: null; those lines say so instead of showing counts.
 const opLine = (n, d) => `<div class="op" style="--d: ${d}"><span class="opn">${esc(n.operator)}</span><span class="opd">${esc(n.details ?? "")}</span>`
-  + `<span class="opa">rows ${int(n.actual.rows)} · db hits ${int(n.actual.db_hits)} · ${n.actual.time_ms.toFixed(2)} ms</span>`
+  + `<span class="opa">${n.actual ? `rows ${int(n.actual.rows)} · db hits ${int(n.actual.db_hits)} · ${n.actual.time_ms.toFixed(2)} ms` : "counted in the operator above"}</span>`
   + `${n.warnings?.length ? `<span class="opw">${esc(n.warnings.join("; "))}</span>` : ""}</div>`;
 async function showPlan() {
   const name = shownQuery, run = runs.get(name);
@@ -353,13 +453,19 @@ function planLines(plan) {
 // ---------------------------------------------------------------- edit view
 // Edit opens the shown statement and its params in two fields. Nothing runs until Run or Plan is
 // pressed. db.editRun is the guard (db.js): it refuses anything that would write, and it never throws.
-// Edited runs call db.editRun directly, so the recorded runs, the shown statement, the call list, the
-// map and window.__firstCall stay as they were.
+// Edited runs call db.editRun in a worker with its own engine (edit-worker.js), so the recorded runs, the
+// shown statement, the call list, the map and window.__firstCall stay as they were, and the page's engine
+// never runs edited text. The worker is built when Edit first opens, from the page's compiled wasm and
+// parsed graph. At EDIT_STOP_MS, on Stop, or when its engine traps, the worker is ended; the next run
+// builds a fresh one.
 let editFor = null;
 function showEdit() {
   const name = shownQuery, run = runs.get(name);
   if (!run) return;
   setView("edit");
+  // Build the worker's engine now, so the first Run's 5 s is query time and not the build. A failed build
+  // shows on that Run.
+  editEngine().catch(() => {});
   if (editFor !== name) { // keep the user's edits while the same statement stays shown
     $("qedit-text").value = textOf(name);
     $("qedit-params").value = JSON.stringify(run.params ?? {}, null, 2);
@@ -384,7 +490,51 @@ function resultTable(r) {
   return `${head}<div class="etable"><table><thead><tr>${cols.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead>`
     + `<tbody>${shown.map((row) => `<tr>${cols.map((c) => `<td>${esc(cellText(row[c]))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
+let editWorker = null, editReady = null, stopEdit = null, editT0 = 0;
+function endEditWorker() {
+  editWorker?.terminate();
+  editWorker = editReady = null;
+}
+function editEngine() {
+  if (editReady) return editReady;
+  const w = (editWorker = new Worker(new URL("./edit-worker.js", import.meta.url), { type: "module" }));
+  editReady = new Promise((resolve, reject) => {
+    w.onmessage = ({ data }) => (data.ready ? resolve(w) : reject(new Error(data.error)));
+    w.onerror = (e) => reject(new Error(e.message || "edit-worker.js did not load"));
+  });
+  w.postMessage({ open: { wasm: db.wasmModule, graph: db.graph } });
+  return editReady;
+}
+// One edited run in the worker. Resolves with db.editRun's result, or {ok: false, error} when stopped.
+// The 5 s clock starts once the worker's engine is built, so the build never counts against the query.
+function editCall(msg) {
+  return new Promise((resolve) => {
+    let timer, settled = false;
+    const done = (r, end) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stopEdit = null;
+      if (end) endEditWorker();
+      resolve(r);
+    };
+    stopEdit = (error) => done({ ok: false, error }, true);
+    editEngine().then((w) => {
+      if (settled) return;
+      timer = setTimeout(() => done({ ok: false, error: EDIT_STOP }, true), EDIT_STOP_MS);
+      w.onmessage = ({ data }) => done(data, data.trap);
+      w.onerror = (e) => done({ ok: false, error: `The edit engine failed: ${e.message}` }, true);
+      w.postMessage(msg);
+    }, (err) => done({ ok: false, error: `Could not start the edit engine: ${err.message}` }, true));
+  });
+}
+function editBusy(busy) {
+  $("qedit-run").disabled = $("qedit-plan").disabled = busy;
+  document.querySelectorAll("[data-example]").forEach((b) => (b.disabled = busy));
+  $("qedit-stop").hidden = !busy;
+}
 async function runEdit(profile) {
+  if (stopEdit) return; // one edited run at a time; Stop ends it
   const out = $("qedit-out");
   const p = editParams();
   if (!p.ok) {
@@ -392,8 +542,11 @@ async function runEdit(profile) {
     return;
   }
   out.innerHTML = `<p class="phead">${profile ? "Profiling" : "Running"} in this tab...</p>`;
-  await frame();
-  const r = await db.editRun($("qedit-text").value, p.value, { profile });
+  editT0 = performance.now();
+  const call = editCall({ cypher: $("qedit-text").value, params: p.value, profile });
+  editBusy(true);
+  const r = await call;
+  editBusy(false);
   if (!r.ok) {
     out.innerHTML = `<p class="phead err">${esc(r.error)}</p>`;
     return;
@@ -407,6 +560,13 @@ async function runEdit(profile) {
 }
 $("qedit-run").addEventListener("click", () => runEdit(false));
 $("qedit-plan").addEventListener("click", () => runEdit(true));
+document.querySelectorAll("[data-example]").forEach((b) => b.addEventListener("click", () => {
+  if (stopEdit) return; // a run is in flight; Stop first
+  $("qedit-text").value = EDIT_EXAMPLES[b.dataset.example];
+  $("qedit-params").value = "";
+  runEdit(false);
+}));
+$("qedit-stop").addEventListener("click", () => stopEdit?.(`Stopped after ${((performance.now() - editT0) / 1000).toFixed(1)} s.`));
 for (const id of ["qedit-text", "qedit-params"]) {
   $(id).addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -505,8 +665,9 @@ const phoneCell = (r) => (r.phone
 // buyers sit in a collapsed list behind a "+N buyers" toggle that counts as rows arrive.
 function riverItem(r, rank) {
   const intake = intakeById.get(r.path.at(-2));
-  const note = r.pwsid === INTERNATIONAL_PAPER && isAsheboro() ? `<small>named in the notice as International Paper Co.</small>`
-    : view.kind === "storm" ? `<small>nearest starting point: ${esc(outfallById.get(r.source)?.name ?? r.source)}; reached from ${r.sources} of the ${view.start.ids.length}</small>` : "";
+  // The space before each <small> keeps a printed row readable: print makes <small> inline ("NAME buys from ...").
+  const note = r.pwsid === INTERNATIONAL_PAPER && isAsheboro() ? ` <small>named in the notice as International Paper Co.</small>`
+    : view.kind === "storm" ? ` <small>nearest starting point: ${esc(outfallById.get(r.source)?.name ?? r.source)}; reached from ${r.sources} of the ${view.start.ids.length}</small>` : "";
   const why = showsWhy(r, rank) ? `<div class="why clock-${r.clock}">${num("river", esc(r.reason))}</div>` : "";
   const title = r.clock === "ok" ? "" : ` title="${esc(r.reason)}"`;
   const id = `buyers-${r.pwsid}`;
@@ -541,7 +702,7 @@ document.addEventListener("click", (e) => {
 function buyerItem(r, sellerName) {
   const li = document.createElement("li");
   li.dataset.pwsid = r.pwsid;
-  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname">${esc(r.name)}<small>buys from ${esc(sellerName)}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
+  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname">${esc(r.name)} <small>buys from ${esc(sellerName)}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
   return li;
 }
 
@@ -570,7 +731,7 @@ function appendRow(r, rank) {
 }
 
 // ---------------------------------------------------------------- captions and notes
-const beats = (on) => `<ol class="beats">${[["circle", "Radius search"], ["river", "River"], ["pipe", "Pipe"]]
+const beats = (on) => `<ol class="beats">${[["circle", "Within a radius"], ["river", "Down the river"], ["pipe", "Through water sales"]]
   .filter(([k]) => k !== "circle" || view.rc).map(([k, label]) => `<li class="${k}" data-on="${k === on}">${label}</li>`).join("")}</ol>`;
 const skipBtn = `<button class="btn" data-skip>Skip to the full list</button>`;
 const head = (on, skip = true) => `<div class="caphead">${beats(on)}${skip ? skipBtn : ""}</div>`;
@@ -603,7 +764,7 @@ const counter = (q, key, text) => `<button class="num" data-q="${q}" data-count=
 // The radius beat's one line (the intake counts are the big numbers), with singular and zero cases spelled out.
 function radiusText(rc) {
   const s = rc.riverSystems, k = rc.riverSystemsInRadius;
-  const whose = isAsheboro() ? "the notice names" : "the river reaches";
+  const whose = isAsheboro() ? "the notice named" : "the river reaches";
   if (s === 0) return "The river reaches no water system with an intake.";
   if (s === 1) return `The one system ${whose} is ${k === 1 ? "inside" : "outside"} the circle.`;
   return `The circle holds ${k === 0 ? "none" : num("call_list_river", int(k))} of the ${num("call_list_river", int(s))} systems ${whose}.`;
@@ -644,7 +805,7 @@ function captionPipe(systems, people, deep = 0, n = 0) {
 // The notice bar: the river systems, then the systems the sales add. Neutral words: DEQ's notice said "including".
 const splitBar = (river, added) => `<div class="split" role="img" aria-label="${int(river)} ${isAsheboro() ? "in the notice" : "on the river"}, ${int(added)} more through sales">`
   + `<span class="river" style="flex: ${river}"></span><span class="sales" style="flex: ${added}"></span></div>`
-  + `<p class="splitkey"><span>${int(river)} ${isAsheboro() ? "in the notice" : "on the river"}</span><span>${int(added)} more through sales</span></p>`;
+  + `<p class="splitkey" style="--seg1: ${(100 * river / (river + added)).toFixed(1)}%"><span>${int(river)} ${isAsheboro() ? "in the notice" : "on the river"}</span><span>${int(added)} more through sales</span></p>`;
 function captionDone() {
   const { cl } = view;
   if (!cl.rows.length) {
@@ -654,8 +815,8 @@ function captionDone() {
   if (view.cut) return captionCut();
   const added = cl.systems - view.river.length;
   // Asheboro's line is the notice, so its river/pipe split moves behind the "*" with the counting note.
-  const line = salesMax() === 0 ? `${isAsheboro() ? "The notice names ten. " : ""}River only: ${num("river", view.river.length)} with an intake below the start. Include water sales to add the systems that buy from them.`
-    : isAsheboro() ? `The notice names ten. The river walk finds the same ${num("river", view.river.length)}, and sales add ${num("river", int(added))}.`
+  const line = salesMax() === 0 ? `${isAsheboro() ? "The notice named 10. " : ""}River only: ${num("river", view.river.length)} with an intake below the start. Include water sales to add the systems that buy from them.`
+    : isAsheboro() ? `The notice named ${num("river", int(view.river.length))} of these systems. The other ${num("river", int(added))} are reached through water sales.`
     : `${num("river", view.river.length)} from the river, ${num("river", int(added))} more through the pipe.`;
   const split = isAsheboro() ? `The river walk finds ${num("river", view.river.length)} systems with intakes below the outfall, and the systems that buy from them add ${num("river", int(added))} more. ` : "";
   setCaption("done", `${head("pipe", false)}
@@ -705,10 +866,10 @@ function renderNotes() {
   const tidalKm = refused.length ? Math.min(...refused.map((r) => Number(r.reason.match(/km ([\d.]+)/)[1]))) : null;
   const unplaced = cl.rows.filter((r) => r.kind === "buyer" && !place.has(r.pwsid)).length;
   const p = [];
-  // The legend sits on the map, after the caption, as a chart's "Explanation" does. Made once, here, so index.html needs no markup for it.
-  const key = document.querySelector(".mapwrap > .legend") ?? $("caption").insertAdjacentElement("afterend", document.createElement("div"));
+  // The key sits on the map, after the caption. Made once, here, so index.html needs no markup for it.
+  const key = document.querySelector(".mapwrap > .legend") ?? document.querySelector(".mapwrap").appendChild(document.createElement("div"));
   key.className = "legend";
-  key.innerHTML = `<p>Explanation</p><ul><li><span class="sw sewer"></span>Downstream from this start; not a water-quality reading.</li><li><span class="sw tidal"></span>Tidal, no estimate</li>
+  key.innerHTML = `<p>Key</p><ul><li><span class="sw sewer"></span>Downstream from this start: white on the map, navy in the list. Not a water-quality reading.</li><li><span class="sw tidal"></span>Tidal, no estimate</li>
     <li><span class="dot on"></span>Intake reached</li><li><span class="sw water"></span>Sold to</li></ul>`;
   p.push(`Hours are at mean annual flow, from NHDPlus V2.1. Summer low flow is slower.`);
   p.push(`Small lake reaches with no NHDPlus velocity are skipped in the hours, so hours on paths through them are a slight underestimate.`);
@@ -732,7 +893,7 @@ function renderHead() {
       <p class="lede">${deq("2,010 ppb")} of 1,4-dioxane · DEQ's safe level for the discharge: ${deq("22 ppb monthly average")}</p>
       <details class="more"><summary>Details</summary>
       <p>On July 10, 2026, the City of Asheboro's wastewater plant measured ${deq("2,010 ppb")} of 1,4-dioxane, a likely carcinogen.
-      DEQ's safe level for the discharge is ${deq("22 ppb as a monthly average")}. In its July 22 release, NC DEQ said it had notified downstream water systems; ${deq("the notice names ten")}.</p>
+      DEQ's safe level for the discharge is ${deq("22 ppb as a monthly average")}. In its July 22 release, NC DEQ said it had notified downstream water systems; ${deq("the notice named 10")}.</p>
       <p class="meta">Permit NC0026123, outfall ${ASHEBORO}. ${deq("NC DEQ release, July 22, 2026")}</p></details>`;
   } else if (view.kind === "storm") {
     const n = view.start.ids.length, majors = outfalls.filter((o) => o.major).length;
@@ -786,6 +947,8 @@ function renderHead() {
   $("asheboro").setAttribute("aria-pressed", String(isAsheboro()));
   $("greensboro").setAttribute("aria-pressed", String(isGreensboro()));
   $("coats").setAttribute("aria-pressed", String(isCoats()));
+  $("start-label").textContent = document.querySelector('#startpick .btn[aria-pressed="true"]')?.textContent
+    ?? inc.querySelector("h2")?.textContent ?? (view.kind === "storm" ? "Storm: the box you drew" : "Choose a start");
   renderZoneLine(); // sheetsub was just rewritten: the zone line goes back in
 }
 
@@ -942,6 +1105,14 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   renderProof();
   renderRests();
   renderStrikeAll();
+  $("holds").hidden = !cl.rows.length; // wave 7 B: outfall, pin and storm starts
+  $("holds-out").hidden = true;
+  $("second").hidden = kind === "pin"; // wave 7 A: outfall and storm starts; second.js reads pin:<comid> starts too, unchecked so far
+  hideSecond();
+  renderTree();
+  $("time").hidden = false; // wave 7 C: an outfall, a pin or a storm box
+  $("time-out").hidden = true;
+  timeStruck(false, true);
 
   // Start segment and reach: an outfall's reach is the last of its segment; a pin's is where it snapped.
   const comid = kind === "outfall" ? o.comid : start.comid;
@@ -1023,7 +1194,8 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
     return null;
   };
   const buyers = cl.rows.filter((r) => r.kind === "buyer");
-  map.fit([...pts, ...buyers.filter((b) => place.has(b.pwsid)).map((b) => place.get(b.pwsid))]);
+  // The start stays in the frame with its name (wave 7 F: the map no longer has a card beside it to make room).
+  map.fit([...pts, ...buyers.filter((b) => place.has(b.pwsid)).map((b) => place.get(b.pwsid)), ...(kind === "storm" ? start.box : [[lat, lon]])]);
   let systems = view.river.length, people = view.river.reduce((n, r) => n + (r.people ?? 0), 0);
   // One wave per sales hop (BUYS_FROM depth): every buyer one sale deep, then two, then three. Rows come in
   // depth order, so each buyer's seller is already listed. ?pace=slow keeps one buyer at a time.
@@ -1240,7 +1412,7 @@ function loadSweep() {
   sweepLoad ??= getJson("data/sweep.json").then((s) => { renderSweep(s); loadZones(); return s; }).catch(() => null);
 }
 
-// The call-list zones (pipeline/sweep.py writes web/data/zones.json): the 19 lists the basin's reaches
+// The call-list zones (pipeline/sweep.py writes web/data/zones.json): the 20 lists the basin's reaches
 // lead to, each with its reaches. Loaded after sweep.json, so after first paint. Each reach takes the list
 // from its top, so an outfall on a reach gets that reach's zone; a pin partway down a reach may differ, so
 // a pin gets no zone line.
@@ -1391,6 +1563,7 @@ async function showUpstream(btn) {
   const t0 = performance.now();
   try {
     rows = await upstreamOf(traced, pwsid, emergency);
+    await loadTerminated();
   } catch (err) {
     panel.innerHTML = `<p>Could not walk upstream: ${esc(err.message)}.</p>`;
     return;
@@ -1399,6 +1572,13 @@ async function showUpstream(btn) {
   showQuery("upstream_of", true);
   const major = rows.filter((r) => r.major);
   window.__firstCall.upstream = { pwsid, outfalls: rows.length, major: major.length, ms: Math.round(performance.now() - t0) };
+  // An intake on a reach with nothing permitted above it (Harris Nuclear Plant on Thomas Creek) is not off the
+  // graph. ponytail: own intakes only, from intakes.geojson's seg; no utility here reaches a river only through
+  // a seller and has nothing above (tests/web/upstream_empty.test.mjs pins that). If one ever does, ask the graph.
+  if (!rows.length && intakes.features.some((f) => f.properties.pwsid === pwsid && f.properties.seg)) {
+    panel.innerHTML = `<p><b>${esc(name)}</b> (${esc(pwsid)}): no permitted outfall in this store is upstream of its intake.</p>`;
+    return;
+  }
   if (!rows.length) {
     panel.innerHTML = `<p><b>${esc(name)}</b> (${esc(pwsid)}): its source is outside this basin's graph. No intake it draws from, or buys from within three ${emergency ? "" : "permanent "}sales, is on the rivers in this store.</p>`;
     return;
@@ -1407,9 +1587,9 @@ async function showUpstream(btn) {
   const taps = [...new Map(rows.map((r) => [r.intake, r])).values()];
   const intakeOf = (r) => `${r.river_pwsid === pwsid ? "its own intake" : `the intake of ${esc(r.river_name)}`} (${esc(intakeById.get(r.intake)?.name ?? r.intake)}, ${esc(r.intake)})`;
   panel.innerHTML = `<p><b>${num("upstream_of", int(rows.length))} permitted outfalls upstream</b> of ${esc(name)} (${esc(pwsid)}), ${num("upstream_of", int(major.length))} of them major.</p>
-    <p>Its water comes from ${taps.map(intakeOf).join("; ")}. The nearest outfall, ${esc(near.name)} (${esc(near.id)}), is ${num("upstream_of", km1(near.river_km))} river km above that intake.</p>
+    <p>Its water comes from ${taps.map(intakeOf).join("; ")}. The nearest outfall, ${esc(near.name)} (${esc(near.id)}${esc(permitTag(near.npdes_id))}), is ${num("upstream_of", km1(near.river_km))} river km above that intake.</p>
     <p class="small">Placed outfalls that are not stormwater-only, followed up the river from each intake and up to three ${emergency ? "" : "permanent "}sales. On the map, blue is the river above the intake and dots are the outfalls, larger for major.</p>
-    <details><summary>All ${int(rows.length)}, nearest first</summary><ol>${rows.map((r) => `<li>${esc(r.name)} (${esc(r.id)})${r.major ? ", major" : ""}, ${km1(r.river_km)} km</li>`).join("")}</ol></details>
+    <details><summary>All ${int(rows.length)}, nearest first</summary><ol>${rows.map((r) => `<li>${esc(r.name)} (${esc(r.id)})${r.major ? ", major" : ""}${esc(permitTag(r.npdes_id))}, ${km1(r.river_km)} km</li>`).join("")}</ol></details>
     <button type="button" class="bt" data-downstream>Show the river below the start again</button>`;
 
   const where = `Upstream of ${esc(name)}, ${taps.every((r) => r.river_pwsid === pwsid) ? "at its own intake" : `through the intake of ${esc(near.river_name)}`}`;
@@ -1690,8 +1870,25 @@ function setParam(key, value, replace = false) {
     // as setStartParam: the page works without the URL
   }
 }
+// While a sale is struck the sheet shows another list, so the replay (wave 7 C) waits for Undo: the button says so,
+// an open replay folds away, and Undo opens it again. fresh: a new start, where nothing is to be restored.
+function timeStruck(on, fresh = false) {
+  const b = $("time").querySelector("[data-time]"), out = $("time-out");
+  $("time").dataset.struck = on ? "1" : "";
+  b.disabled = on;
+  b.textContent = on ? "Undo the strike to go back to 2021" : "Go back to 2021 and compare";
+  if (on) {
+    if (!out.hidden) out.dataset.open = "1";
+    out.hidden = true;
+  } else {
+    if (out.dataset.open && !fresh) out.hidden = false;
+    delete out.dataset.open;
+  }
+}
 function unstrike() {
   if (!view?.cut) return;
+  hideSecond();
+  timeStruck(false);
   view.cut = view.cutCl = null;
   document.querySelectorAll("#sheet .struck").forEach((li) => li.classList.remove("struck"));
   for (const btn of view.cutOpened ?? []) setGroup(btn, false);
@@ -1701,10 +1898,12 @@ function unstrike() {
   renderAnswer();
   renderProof();
   renderZoneLine();
+  refreshTree();
   if ($("caption").dataset.beat === "done") captionDone();
 }
 async function strike(cut) {
   unstrike();
+  hideSecond();
   const my = gen;
   let cl;
   try {
@@ -1718,6 +1917,7 @@ async function strike(cut) {
   const gone = view.cl.rows.filter((r) => !stay.has(r.pwsid));
   view.cut = cut;
   view.cutCl = cl;
+  timeStruck(true);
   const [b, s] = cut.split(">");
   // Grey rows sit inside their river system's collapsed buyers: open those groups (Undo closes them again).
   view.cutOpened = [];
@@ -1733,17 +1933,18 @@ async function strike(cut) {
   // The map: the systems that leave go grey, and the struck sale's own pipe (drawn from that seller).
   window.__firstCall.greyPipes = map.greyPipes(new Set(gone.map((r) => r.pwsid)), view.cl.rows.find((r) => r.pwsid === b)?.via === s ? b : null);
   $("answer-head").textContent = headline(cl.systems, cl.people);
+  markAsh();
   $("answer-status").textContent = ""; // another question: the saved answer's check does not speak for it
   $("sales-line").textContent = ""; // its counts are the unstruck list's; Undo's renderAnswer puts it back
   const left = gone.length ? `${plural(gone.length, "row leaves", "rows leave")} the list (${int(gone.reduce((n, r) => n + (r.people ?? 0), 0))} people), greyed below.` : "no row leaves the list.";
   $("strike-line").innerHTML = `${saleLine(cut)}: ${left}<span class="wide">${alsoLine(cut)} Nothing in the graph changed.</span> <button type="button" class="bt" data-undo-cut>Undo</button>`;
   $("strike-line").hidden = false;
   renderZoneLine();
+  refreshTree();
   if ($("caption").dataset.beat === "done") captionDone();
-  // A phone lands on the card's "77 to 61" (the number is the beat), the grey rows a scroll below it;
-  // wider screens bring the first grey row into view.
-  if (matchMedia("(max-width: 560px)").matches) $("caption").scrollIntoView({ block: "nearest" });
-  else showStruck();
+  // Every width lands on the card's "77 to 61" (the number is the beat); since wave 7 F the card sits over the
+  // list in the right pane, and its "Show the grey rows" brings them into view.
+  $("caption").scrollIntoView({ block: "nearest" });
   const name = cutQuery(), run = runs.get(name);
   $("proof-pattern").textContent = patternOf(name);
   $("proof-run").textContent = `${name}, cut ${cut}: ${plural(run.rows, "row", "rows")} in ${run.ms.toFixed(1)} ms of query time.`;
@@ -1862,10 +2063,11 @@ function renderMatches() {
   list.hidden = !find.value.trim();
   find.setAttribute("aria-expanded", String(!list.hidden));
   list.innerHTML = matches.length
-    ? matches.map((o, i) => `<li role="option" id="m${i}" data-id="${esc(o.id)}" aria-selected="${i === active}">${esc(o.name)}<small>${esc(o.id)}</small></li>`).join("")
+    ? matches.map((o, i) => `<li role="option" id="m${i}" data-id="${esc(o.id)}" aria-selected="${i === active}">${esc(o.name)}<small>${esc(o.id + permitTag(o.npdes_id))}</small></li>`).join("")
     : `<li class="none" role="option" aria-disabled="true">No outfall matches. Try a town or a permit ID like NC0026123.</li>`;
   find.setAttribute("aria-activedescendant", active >= 0 ? `m${active}` : "");
 }
+find.addEventListener("focus", () => loadTerminated().then(() => matches.length && renderMatches()).catch(() => {}));
 find.addEventListener("input", () => {
   const q = find.value.trim().toLowerCase();
   matches = q ? outfalls.filter((o) => o.name.toLowerCase().includes(q) || o.id.toLowerCase().includes(q)).slice(0, 40) : [];
@@ -2008,8 +2210,41 @@ document.addEventListener("click", (e) => {
 function resetTourForNewStart() {
   if (!tourBusy) tourStep = 0; // a new start: the stops no longer match the page
 }
+// The cards' 139 and 143 belong to the Asheboro list with sales and nothing struck (tools/check_cro.py holds them to
+// web/data/second-opinion.json and the holds run); any other list gets the plain wording.
+function markAsh() {
+  document.body.toggleAttribute("data-ash", isAsheboro() && salesMax() === 3 && !$("emergency").checked && !view.cut);
+}
+// Wave 7 I: a [data-try] press opens its tab and presses that tab's own button once; "cypher" opens the
+// drawer on Edit with an example loaded. ?try=<name> does the same once the answer has painted.
+function tryPress(name) {
+  if (name === "cypher") {
+    $("cypher").open = true;
+    document.querySelector('.qview [data-view="edit"]').click();
+    document.querySelector('.qedit [data-example="sales"]').click();
+    return void $("cypher").scrollIntoView({ block: "nearest" });
+  }
+  document.querySelector(`.lenses [data-lens="${name}"]`)?.click();
+  const out = $(`${name}-out`);
+  if (out?.hidden) $(name).querySelector(`[data-${name}]`)?.click();
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-try]");
+  if (!t) return;
+  tryPress(t.dataset.try);
+  sessionStorage.setItem(`try-${t.dataset.try}`, "1"); // this tab only: a quiet "Done" on the row, nothing sent
+  markTried();
+});
+const markTried = () => document.querySelectorAll(".try [data-try]").forEach((b) => b.closest("li").toggleAttribute("data-done", !!sessionStorage.getItem(`try-${b.dataset.try}`)));
+markTried();
+let tryAuto = new URLSearchParams(location.search).get("try");
 new MutationObserver(() => {
   const stage = document.body.dataset.stage;
+  if (stage === "done" && tryAuto) {
+    const name = tryAuto;
+    tryAuto = null;
+    tryPress(name);
+  }
   if (stage === "done" && tourAuto) {
     tourAuto = false; // ?tour=1 is one start only
     if (isAsheboro()) return void tourAdvance();
@@ -2027,6 +2262,7 @@ const fallBack = (message) => {
 };
 // Boot and Back/Forward both open whatever ?start= the address holds.
 function openFromUrl() {
+  const rawCut = new URLSearchParams(location.search).get("cut"); // read first: show() drops a ?cut= it can't use
   const boot = parseStart(new URLSearchParams(location.search).get("start"), (id) => outfallById.has(id));
   // ?tour=1 is the judge's link: the finished Asheboro list at once, with stop 1 showing (no story first).
   if (boot.kind === "default") {
@@ -2035,6 +2271,8 @@ function openFromUrl() {
     show(boot.id, { animate: !(tourAuto && boot.id === ASHEBORO) });
   } else if (boot.kind === "box") {
     if (!startStorm(boot.box)) fallBack("No major outfall in that box");
+  } else if (boot.kind === "badbox") {
+    fallBack(BAD_BOX);
   } else if (boot.kind === "pin") {
     const hit = snapPin(boot.lat, boot.lon, segIndex);
     if (hit.error) fallBack(hit.error);
@@ -2042,6 +2280,8 @@ function openFromUrl() {
   } else {
     fallBack(`No outfall with id ${new URLSearchParams(location.search).get("start")} in this graph. Search for one by name or permit ID`);
   }
+  // A ?cut= that isn't buyer>seller is dropped (show() clears it); say so rather than open the list unstruck in silence.
+  if (rawCut && !CUT_RE.test(rawCut) && !$("status").textContent) status("The cut in this link isn't a sale (buyer>seller), so nothing is struck.");
 }
 openFromUrl();
 addEventListener("popstate", () => {
@@ -2333,4 +2573,14 @@ $("claims-open").addEventListener("click", () => {
 $("claims-run").addEventListener("click", async () => {
   const { runPanel } = await import("./claims.js");
   runPanel(db, $("claims-lines"), $("claims-run"), $("claims-sum"));
+});
+
+// ---------------------------------------------------------------- as EPA's records stood (wave 7 C)
+// time.js and its worker load on the first press; the archived files' records go into an engine of their own.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-time]");
+  if (!b || !view || b.disabled) return;
+  const my = gen;
+  import("./time.js").then((m) => m.run($("time"), { view, db, segs, maxSales: salesMax(), emergency: $("emergency").checked, isCurrent: () => my === gen }))
+    .catch((err) => { $("time-out").hidden = false; $("time-out").textContent = `Could not replay the list: ${err.message}`; });
 });

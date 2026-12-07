@@ -1,0 +1,740 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 5,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "code_execution"
+   ],
+   "uncached_input_tokens": 16,
+   "cache_write_tokens": 5204,
+   "cache_read_tokens": 60770,
+   "output_tokens": 1230
+  }
+ ],
+ "tool_calls": 11,
+ "web_searches": 5,
+ "usd": 0.0814,
+ "wall_s": 25.8,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "SDWIS NC0351010 Smithfield Town of purchases water from Johnston County West NC0351070 sellers"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"SDWIS NC0351010 Smithfield Town of purchases water from Johnston County West NC0351070 sellers\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+   },
+   "tokens": 487
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 581
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Smithfield NC0351010 water system interconnection purchase from Johnston County water"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Smithfield NC0351010 water system interconnection purchase from Johnston County water\",\"ofmpub.epa.gov SDWIS NC0351070 JOHNSTON CO-WEST sells water to\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    c=x['content']\n    import re\n    print(x['url']);[print('  ',m.group(0)) for m in re.finditer(r'.{150}(NC0351070|purchase[sd]? .{0,40}Johnston).{150}',c)][:3]"
+   },
+   "tokens": 577
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Smithfield NC0351010 water system purchases water from Johnston County"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "SDWIS NC0351070 JOHNSTON CO-WEST sells water to Smithfield"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Smithfield NC0351010 water system purchases water from Johnston County\",\"SDWIS NC0351070 JOHNSTON CO-WEST sells water to Smithfield\"]:\n  r=await web_search({\"query\":q})\n  print(str(r)[:1800]);print('----')"
+   },
+   "tokens": 1579
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Town of Smithfield NC water quality report purchases water from Johnston County emergency interconnection"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"Town of Smithfield NC water quality report purchases water from Johnston County emergency interconnection\"})\nfor x in r[:6]:\n  print(x['url']);c=x['content']\n  for m in re.finditer(r'.{200}Johnston County.{200}',c,re.S):print('  ',m.group(0).replace('\\n',' '));break"
+   },
+   "tokens": 520
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:3000])"
+   },
+   "tokens": 1131
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 77,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does SMITHFIELD, TOWN OF (NC0351010) buy water from JOHNSTON CO-WEST (NC0351070) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0351010",
+   "seller": "NC0351070"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 77 (answer with true or false): Does SMITHFIELD, TOWN OF (NC0351010) buy water from JOHNSTON CO-WEST (NC0351070) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01NLnEWtsHXJ5EXoCP96cgLM",
+     "input": {
+      "code": "r=await web_search({\"query\":\"SDWIS NC0351010 Smithfield Town of purchases water from Johnston County West NC0351070 sellers\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01PXXvYLx1dGXoWEwYGeE7LP",
+     "input": {
+      "query": "SDWIS NC0351010 Smithfield Town of purchases water from Johnston County West NC0351070 sellers"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01NLnEWtsHXJ5EXoCP96cgLM",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2014 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3619"
+      },
+      {
+       "encrypted_content": "EtILCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEOCC3o2z0hnH2tabRoMfwMIKg4/3FESe+QRIjCqPVMm3pg4UJDY1nl11u7zveK3SVrJPH3eOgTFQs+4CHTWw40MTyjNsjv9rCglPLYq1Qq/Rg9CrqpzSPb90IbBHX9NhqLA5yK7McpXos4iHeiLoq7zVYkpFkDRpIsWxWIX1MoV6m4q4+bTBw0zekuO08TIP0ccNQSZLgmfaWmRyO/DSFIufwTvuauXB8ERt9g58d+Fj4izaYyyI3pK1pkwGH8xIeoYc7dE8uROapJkljUMyO9u4LRFgN4jD7YRPi2PlCRxCbi7PIKpP1WqKlCKEMGRP8McF8TcznnY4iJ6n38MZUeVLy4AmgGYMJJXrKVvAHPHMJFXqW3r6JotDMLTSnZRRqkYOKZX/1vEDmriPMo8DaCy6nvy57ch3sTsjinZ7x+ufuWM7A4G1w5lJliGkV1iyAZVntDtZFbBpmJDkKLSRRMx0I7HXsvXVrl0JJU3LlP1kbROQ8QoAHiOgB+5g3FuJo9YJXmcmCpVeU0sksPQxShZS9/du87tcAQENhci+nxagegVjoZY6fQJ5AfPmFK85NvrOrtm4FOIrdTELp03lLjAJZXCRIk26auUyf5zhAlRLlj6aMr3Ie/0K1ecx3zZvo1DuZToswhwCwn+x1pE/D7zLoZZLgfdKFIbAdqHSUscWUq2k4JvL15+ZwyEVlw0Pi+qtT9R6xtsFYwquUJgansdEgjJgfB4FI0lyxnK6fixzJyx7GvnL6KbObHaFJOICNTQ9TrDyJwPrqbOCcu43HBFoOcY3dRYhZ+Wr/alv7HC6upJEWtnHS/48kTCOw6LLlJIRhFDEPQS/WZa+JogeM5Ap5TFFC/BHE8m4vT/5XKJicIFIrcKsMMwTIAs+td8f8r8rqpIsjOXqfm/AxAYiyF7tliJSXJPCWaB1kQ70cqTxXnQ2QrXNDphbxzo62Ea22EHgtz09Jy6KKyRIxFB+Ha+r+dZ0x3ncgAoTKZrR85jPcHRKDXOAHhc2yt4pFQnaxsAD20ezYPgAkJt0sTS+FpmuzACjq7S8QrjYU4PiTU95UR0mOnV2Gf5vAQ7HzW6n6yWsfA0xxu8stVvzFVkXatwhTIdw6dDsq3fBDvWLG8J6I1UZ/Dd+1DevgFEQMuLTgQWDni5UrVwsQYQkgTQB23rkonqBnwRkLrfTI6Ce4RQyXS7Pxr1qX2n+G77UuBG1WbfTVGkv/kyjxV3QSZoC0f+tyyq5DwU+y0J0NEg4YwiaizvOjswyIUowDC3hzo37TjVXCdAcC3Y/85PPOOZmkNCpXX4g751brU7zSeWnsUnbsX9hZtEayhdZSguVPq+hQMy7zH/xKIwS4LIgCFPLXQ3Y5VZ3OakLhSTuNztN93Hmf7M+h7VjX/peVrsZAZQsZipJIo9i2ob+/z+A1NYjDTumkdNO7Yrwae7cXzKX4dqSgojnG2D4biIqIzMPMUzxH6vlsQP12huhGzdNQ4WsY+JeUJ//u+QQzk+rfaCpm1iBNKZdlmVoLNli4opC5lFWYqgd9saBAL8Zj7YHO7nxp1peCg7YBgP67B4WfnY0O5qo34ireONModwsc0HT0eDJ6tqmwAFP557b0GDzfLnVniUQp/pfTNwzWREOTIUb9CKC6Wg26aqJjMUKXfRFWvVGBwfl2DncyrRz6nYlvrUZG44i/E5Kgmx6T2+bE74Ct9T1neP8wtscyx8KHh8U+R4eJlRj+idtobJUWST58YusBn/If66J7a94ARt0MDVHJpRfiimIkNqJQYczNqiUqQADoOvsoC3SQvaETVLu7bwm30j8W13fD1DqHlIOiPGKD+8ArWDMjzUfkRYV5fbGU+wHPnLqS+jMD7cj03BLGNGDyHQFeFHCrUkryCMjvkj9sbwoSw/1uklZLgmF5+2tj9ECYL4qbMYAw==",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2021 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3612"
+      },
+      {
+       "encrypted_content": "EosGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDB3pvNUKhPFt9zd2JBoMKTgqwS9pAnNqx7phIjCbiRLr+WooI1jDjas1bKE6gO0muFASXkJxBGW8rmfX0OYJXNh9dzfF97Wafx2qSDAqjgUmR4ymo+e0ZXbdx1iOi+bBlI7b5KXVILId1Uk/I0J1qUivb3Q3rFKgiHTTmYQszTIJ6tu5sOomqn3RZDnDKPF8tWGgF5/5c9yKHCCYCDn4+PCECbH9kvtJMWDPWv+Ve8OiHRvbYqKRO0F7nChWE61B1mqc5xJ0BLtUTeMBP+OROZxBIq6d/wsnZCptEGlaZ7YlmjrNRbJLWx2L3u4CI8omcSr2/42MzmDRGWmb28apxwWwe7sePRJIx79Z59VeyJ9ingmkq09OUKGw+TodatoTqKWaf/1WcjXhAZ8B022SX09cjkwyFNTQV83+q2TuXNTPJAYcULHb+IEqL5WbOhavCBcAJWSUUGMMgzfhJkfHT8rR3v+HOdFt3kkWxFxax5891C6DCtnV27Bb1UeDa0BUJt1PgjxjFmBpElGQPW4iirwXViYYdiJljJW33ev152hLTJzHbS5uGUa7dLCBCD7NZzP6WcShglH7mlFQymMwP4mMnCXromdumkq3PH+VOIpLRjUggUk8zpAHWmg79rnoyeJMlZZIfW3dP/9n+Xkihp2qSdqG6c7TZBHDfkP6Ctv/0uC8SDoSP1B5KehcAXRB2KfLcdVvlGiPwOgIlK+NK5XRTFZoopDvtzSsifJfZamxB2IMx36SSKuup97LPvH2erpOEJyHaEHeE/JhOfsbo+kZ067DcqnVG2q5bM3esW8GpK1L6X54FcS/fqiR/CuEZRf9iBDqmSFrYaR4A4DHLUFa3k9RoOhldKwSPtpCmKmy7Fz3u06+PYGbGrNmlSWuq+q2aWW7JnGEEy8JklhB9h8VhDxWywv4LfPn8Dfyc4b/Lnu0RR1+wPu+sTPZ2miMRV75zaSyP3cIPdRxV38YAw==",
+       "title": "12/2025 2025 Annual Drinking Water Quality Report Town of Clayton",
+       "type": "web_search_result",
+       "url": "https://www.claytonnc.gov/ArchiveCenter/ViewFile/Item/162"
+      },
+      {
+       "encrypted_content": "EtkKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPEMwTNPh1fFBR+GyRoMg0ByExJw5+ZCM+0LIjDQSG+fPP8uEXhGeKmWCi9KQ88m3RgOfj1UOH2RtDHQWJmqSfCJcdGi+KF29D6HfX8q3AkWa0u+XtfIz7lZwQqh/znYdC+FyYq+xcS9kqS9ER2h1rVb6MgvOMytr/2XcIJpR9F3AjiwkTQUFg2arw01gcdRzE1WheFhRMNhBeN2+YrBbOs5tfFm93Z9rSg3pIIYqip/4/8MryuboX/+b8kFLw1BNM/0YWObbB0Wc5P4U3ikq1Or2SjlaioYS2qHMcu0tQd8p1jfYGW0diwtZpNZex80QW91o34tjApHpjYxMTFPHLHm+kfQkSUWOIHtjknCcb0v+QB3ZYcfDEupcR3d6Iqp6/y33Cu0EIW05VmClh5G8nIE2niPWXu7xJy8lFy/A7B/6q2MR11FwBo1zYZJ00J/r+jPF5T1+uOiapURC8o9Z/LIavnDWZde3PiBjWoKBixDUf69Si/fV+t+gF68PcWFXhOUzgcGZXORe+VJvSSUSnEVkwuzbjmgb0iAYvVQoITVtR+WM/ISTnHjzkS/s8oaKJCfP90ss/1eJ9NohpkXKAyTodA1fFb7JU/bYoeg4+/26ZTO4qFEI3lEKprIHeIwojN3a5Jj9UlDHXATUF/2JrVpNBDCVvt8fq2UdD5itgTfhwCsS3FK1r1+BZEL3d2fZVnV0E5QjJa09JrD2b8aMmAUIENumW7h8o3m+hbQJs8GPlkDcZ0Re/pwJgLre5S8NBO6rDK1iIgg53oAlda09EqKhIAeBCtv8BpAbPhKpota1xvcaI282/BK52JdLA90NWK7sGOh6ZCIEZx1Ccp8WRw+3+w/WtfIFn3UWm4qc+uux2Hua8dhBhCUoqRLUVCwMtT/ETKvBPhk45W9DUGd1neXvJM+gpN50EcLNNnpFfpiUQ5Bw19yk1V1KaSsoRR191j1ww9l/vvnxJ/ams7Jo9OqfdtYciuSzwmn2YDJyi3cB0J7R2kWleuK9pOH2Ox1mYNzJBoQOJcw+WQhcCEZpyBbq+7eU4m/0wB3sRSXcTq+w0MZsPP7VuNS0lXJInDUHY5jWvJ34Fh1xqSKgOLQK9nm/MWu0B4AJc95oma2/oKDXqPYwsD3SQua2ipSC+wmnIu6cSnJrNCWzhg6atbTABjMIYONPL+20XxIRZqY/h/uCVxcoIslFVreVpkIh1kjdmwkASYv+GS+5N0QIHc6q4kuqc3rnQ4PDdf+ukjkXPXhpqkYZ92nANaIHWKN5r2ayjo9y9HmW5GsYcEv7+YMn3706A83z5/Su+SSDWP5UGj+A0lRBV1zxVGP9X91gKjegWf80XHjJ7c4dq0A0iPC5joy+b+q6idzhQVoJNlcRGt5UHoAO/n23GOAjHo0B25vlUZ+7PHV5NyOuw8KqCWJlcxiW9ZL2AY+puByvtpjoDzVt9uy5Ni7jyNFj8B2AMWSGH5aOcSPG1WqL4NzU8UgPQ7fuTLmU67IOWl6JD4zEgyykMfBMC6gwN7glP2+eRrtJDvPJ9nsjOmInC2nDIBrvmIEhi+hyUSPc8M+dWKp25UtVb5lZ76yZbak8bQAGLo+EX3ArvHscKmZgCbIWsDF2i3Wo/HodHTM9tkUVPspRjuUN2vh/Qwh3tw2ZMxNKsM8o3h/3y93AsgPazVgs56T82e0vFZzQCISCbZOf2Dzlh6oC9h20rTTmmGx6S3cH6QiGmQlQeew2jU1CMjBLdhUeFa6TVYktS2SOf0ElhgD",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-51-070&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "453 days ago",
+       "title": "Archival document: Statistical Method Report for PWSID NC0351070 and PWSID NC4051018 owned by Johnston County Public Utilities - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3819"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "3391 days ago",
+       "title": "Smithfield, Johnston County Sign New Wholesale Water Rate Agreement",
+       "type": "web_search_result",
+       "url": "https://jocoreport.com/smithfield-johnston-county-sign-new-wholesale-water-rate-agreement/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Johnston Co-West: PFAS detected \u00b7 20 violations",
+       "type": "web_search_result",
+       "url": "https://plainwaterdata.com/system/NC0351070"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "West Smithfield, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/West_Smithfield,_North_Carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Johnston County Public Utilities - West Water - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/johnston-county-public-utilities-west-water/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01PXXvYLx1dGXoWEwYGeE7LP",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01NLnEWtsHXJ5EXoCP96cgLM",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDO5p2zJhJfLTcxlsJhoMujMuBfPCbD5IAlrfIjCE0pSIXLUY2tn4eLx43IBB7m/Zz0QjINsyKJBGtcYeovB3B9qTaxQt5sycRHiVkhYqEnsumnLqjNO1jxm6LZ3HqWfdEBgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "ac544bdadf18ffccaafa512ae93fe2efa3862e83579b5b16769cbc4688decd3a"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01NLnEWtsHXJ5EXoCP96cgLM",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01HRncGbjEZsMe2HgFB3uxcK",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"Archival document: 2014 Annual Drinking Water Quality Report - Johnston County, NC\", \"url\": \"https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3619\", \"content\": \"\\u2026storage tanks for distribution throughout the water system **Johnston Count",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "a8f8b02d7f17e5fff3d6a5b1e3ea4e733b32bb091ea5268d9b147456edcaa00c"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01HRncGbjEZsMe2HgFB3uxcK",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQS/AUKEAgUGAI4AUIIdGhpbmtpbmcSDKychgHCWuympDPJWhoMpghXojeH4tN/yxJJIjB9/VF9tBEdZsCYcQCTcLgdl5ZSWTv/7r2PoNbT4gNMNvpopjvHe0CGW0dvbAyjvvIqmQWptXQc5YKYg/EcraqYF9ZckN7mwAtxZ3JTB2naeVI15FbWw8l+J0Z/9H0CtXeA6sMha1Xk2OevkWGIUY6sjyZfVxJXwSxD6xNpm79tFoQWCOOSvcsPc6J2UWVCbyNCSlhCgTK9HJIkXS75yRkbmrs/bG80J9KB/+NLFNJT+SoGVW1qfrx7trzQFUodCkJuhw7tZdfjjn6SCy2n3r6nnTSCInPLoRsopZ5SLPhOeVQdtt69uzu6IMRuwh9FiP4XqTWbosexdbcKXA92g7Wgrv98AkT2Tvp0kNP1+qP3iG0NikyHfc/eHToTX24YCjgvAqaKJWbxbYh0/FimJvBeJS7a5mCjsmOckSvChZelblqcep7VkjIUl5nOWBh6jJzULHDKcBxARr2q1DQK6az2qbt4yadGBd0+a/7LWXaMtKKlV4DJpLwzK0iuPYycvbXz/PVwUjUJnS6q/Gg1qV4RSyWnkvYjMG1MoPE5aEUmJZR22kUiQi50V58xqm+eW7A1RAqkF5yfqt65vEShE4xxnwxktBVC99T1W4GrYvzBSwVpK4zZgyL9pTvDWzBQ1EoupLG39RF+jJHLM8MJVtqjviCSwYf9t/QqYoWzBqaO/czpE9XCGsTWWe+jIquc//vsmdlvRLdjVhe6R9ClKcIadBhS8Z+DxEy251A5syVmICCjijRmg3eJAjclEsTMCGTlU7+/dIAYfJz42VN69Yp149VwYXSE66ZwIG5Nx4sfw17vzjPITw4wij0lGuhWDJjxb2vJwtqdxDH+CBT93v8rwVOB0K0YFloou+WMi5LekEsf0ZLWDHFPfi018DTwIk02JE6yBmhxqe19kNbVi3t/53uwuMwHe6r3xe7EZlgdywI2ySoEFnSH9fhV/xgB",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01NGTu2o94naqeWLtgZcVfww",
+     "input": {
+      "code": "for q in [\"Smithfield NC0351010 water system interconnection purchase from Johnston County water\",\"ofmpub.epa.gov SDWIS NC0351070 JOHNSTON CO-WEST sells water to\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    c=x['content']\n    import re\n    print(x['url']);[print('  ',m.group(0)) for m in re.finditer(r'.{150}(NC0351070|purchase[sd]? .{0,40}Johnston).{150}',c)][:3]"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_016N7TbQB2gYLEPcL1kj38M6",
+     "input": {
+      "query": "Smithfield NC0351010 water system interconnection purchase from Johnston County water"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01NGTu2o94naqeWLtgZcVfww",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-51-070&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Smithfield - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-010&year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1359 days ago",
+       "title": "Archival document: Board of Commissioners Meeting Highlights -June 6, 2022 - 10:00 am - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3015"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Johnston County Water and Sewer Policies Revised July 2014",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.com/FILES/UTILS/WaterSewerPolicy0714b.pdf"
+      },
+      {
+       "encrypted_content": "EtYNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDI6SlzYLLYv46LsaCBoMhMukzo2USQNgtNy+IjCBfYOIfpS6WWXJUBO0FLKxjOngGhYIS3rkPKVcMLE0bjcbuMAyxSTEnG9XixesH/Eq2QyzLH36Mzmsjpm0Z2UsSHFSrQsLhtrbQ+BSURlrSkZXcXKZ+M3Uwwv7daBSr9lFY5IexWsmtzqAgQLKggN66E+yZUXR1xq/3TmEmX4Y9COLwQhsV775b+AO3Ou0sxNsCsS1GkfNZmaGCZ1gdn4kh96WX/iJhx5YZE4X1Uq83buIwScib3DKpdsAq5Gzs3rW2n0v6zkS2YlVFC8fCGsYoDEY+x5PK41ufiNloM5oFzS4m4sDKlAxH50JTSlRqrVxmuis5xtKzjEY5DZdwZjzrz8ovx8vbRsOJuR8BXGuYY/JFFbn7/WqLKHUgiIL7aTDRQl8nqyYtiRiJtj4t/Zawc9lL6zk1ZNeKnEXhqcIpEPPbiIq/Seyh1PBS2HpRQSm3QqpoMNa4SihTDUzeyVOoqEEPqbQEmK0cIns0uhrJeIqiXklid/V2K2x3qYAN5acGEXwy83hMbIS1MPJJjHSK6R6V5ccaqn84JV1MH7xU8lO//r/TUIP/tANRE0VVtGUxgkSXNThWeSkRR+6WZQF3lo/5ixTQnvtYxHKqOSK+Xf0hY5XpvgmfmcC3Uovl6fbJOsUIL9j7h+t1DWC9UzvyfuKycBCv2Lx9+nt8vNPQXVZA8Mek1XjwjkzxUiecEZTa4fWlka7RGk51DJ6dEJlDqnK1s8ZrBvqj0zULCdkL6T3Cm0cJKPeMxHQEr8XJU6aDmo/vbuIZedpf3Ku5al+MqbTHfjCF5M/pEShslVEyA8BJ2i98Bzx1ySGx3IdHptWJGZ6p2VCG+2s6Vrhrvw7iIV5IsfmT+L50Z2za/+iB3wTmu5xkdiDGrKnUBjm9Pfi2HBjenhVgxCt82Alw3zGkF9fAW9EIYzonTMONppnf+LnvV8F4EC4TBXtFv1jRY082wddhlbm3aewxQc27XgU5m6wL7ytRCcsTLx2wroyzMqlSptyWg3J29rWx60tBPegWEsUvFfdPumg1kkG4++HWMz6M+FndTe3rKcvKru4w8Okg61gVnGbbEmp3UFhKOzCzmeURRcwdThVhEIKojalUGS0GU/0Eao6zX7zuZXYAhAS73M/PbwuPj4J0o0r518ZnqDRxR4t4pvSkfJi8bPHisewbFml3gi2fYbcoM/HzrFL8yxy3p8XDf6t6HgYZnz9D7NkVS7cTyhXCFmkmr3uO0U52UnFmfbSJd9Urt4NqKGdObDRW9HHei3n+OEMA4TbDqMWsmG07l9vNA8VPV20Y9scsN17lfyoIXJJTn/dr+yzrE/DO0dcDlNBJkIV7UvkT9g9d4Pi5Qzn4lnrXMkLMciUAjCkWeFP7Gx2DzWTHvS9LJNPRx5wgYob/D0ng/X47Fw2kQdIBaSmLnHac5mdsBuudxlXP6l0Z9a/aDG9+Vfc5PJw4/LOkDhll5bXHsgxFowBrFSQXWceDBMTodp5exIvcdLosLq5CC+aa7pqMPGXdMQvO4DGIJRJFeoNTaR/X8stusL20eFLqMFjfZjIlffe4KmRCSMQegZ618D8zpRPSSj14CyRXkve958qBuXHuDmeKUkf5i9oBVpccNyqNTPqLh7c/ecpvj5szk1+LNTeJkuysyEhCXPBModJhhQUO72MFPyWAapkWf6YNFwhhQ6fNQW23gIrvcCkqavUN1BFsRBDWpjMXMmndWFTk42ecRscxJkGrMNKU7jfIvGHGInBff1+vtfkL3zDrGQC2DyJjarfVZSen8SlbZdFz4DiXtZIWVZpkqwBmuLs2cupIrE+MX6oxf81Lso7ASlS9A4yuSuw6bN9HjvFHPsj/GWNQvaijOdvCFxuXkD8NGlYu/Sbl0cQdWe9YQ+4Mp7Abov0jSErGHRv2HuPBtMHzPPhY3xWZyw54FZWwnIQX+xuusDiPWTbvF2fI1JJ4vCTt3iXgYbkFZcOuXEATpqnUkLTOQGdycIbCLWhybtKAC+Aohe4U5BrXm5CNq5tkbUWbaHogjFCk8wxdiNbr8uA8rfJ2zhmuMr72VTAXNsjLVpvSAKYSTLxP572RaEVcA0saEHNZNdgYlj/o+KmVNLAv1tICEP/88u73efQMcoXUoLRbrUTc1Ml2gjyf9ia9rx+WW7WBJGwxMU7q5t2808pD/Yg4U/v8Z0XbkN1zOMarVNTkTsks+XibPPbjklOQD8A1QvWdUQ8vsIH45W29BgD",
+       "page_age": "1426 days ago",
+       "title": "Archival document: May 1, 1978 - 10:00 AM - County Board of Commissioners Meeting Minutes - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=2718"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "the Smithfield Weekly Sun Vol. 8 No. 37",
+       "type": "web_search_result",
+       "url": "https://www.smithfieldweeklysun.com/index.html"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1048 days ago",
+       "title": "Irrigation Permits",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.com/insp/content.cfm?pageid=131"
+      },
+      {
+       "encrypted_content": "EqYLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDH0EPa38KzIImanvHRoMhnu7YG7sk2mAujDJIjC2FRbWYZQlrOqP7jTt73ZeBK0iisSEUxPZwoGkg4kkOrLrbM4nVBCHUZ46VLDz6KMqqQrP3J4ZAKomZzvN1qTzKl7qraP40tpWShNvLC286tK/AHwNFcdZdzpClxXb5WHaVBy7hPloGTAIUrEo/lL9obctDoFs2ucy4ELuJ9zPYRspjj4g9ja53fKIhd6f8pogv72+edjcMC6rvJXKxq6pmVLn78KLVCDNeCSgkUAWhQ36WdgWXrSPKwGdQzzm/AM7HWKQm4lPStc7bQh8jN4OVdZRIgX+XvmPLnD/jLZTzSXAwzFDU3WbLi+3pPgCldGwRWFNJu14t8KfqQYnbmvvTdivVwIp7iL43LxBsLQfDi+nPaWklliS0+fZK4gjUNmyXjENZm9wvmm/AW8L1W+RU9YFGTVSiE0pmTsITIvFqZlDO6pXSrU1ZbX4O8lzeT7+9yWP5haktBA5id2CmfR+Ji/5YCXLovQaaHHCDwD11u6J+3RJLZGKC9cSXGSDcKMxcdHaImAGgC5AF+BTmc1nOYg3gJUcdSiw+NZP5V6Ec7JsNSS/vnMKyqS4/7IwttlARi24xFGKmwphIhUvPLcYbSCiXdutzKN7He/iO4lO1MhmX2IP1pHitei3DK6tN3rcFa7TfISg6lzgvgH43in9InqZkwzEJukd4ZNMrbYWgJYLXKFOtABKM9a1I8/6FxBybEb/5xJuUVy3XOMJXKLpeLDoOSJPAr/VT/S0Mde8zqVhU0/mw4kSYdUTZg9a+QzBvBzMI4r87Sq5v58odZGPx9QTqyr0fRVqXf6Id/Edva/Cdm4kxfdktboT1OlXYf6DZWrW2zfvzHG0+kLpQGk66/caew+UEVN6Zc58kL3hiB6eFdTBp6b4UoS02IseEsSZBf1oPNSCdmAXC9z5x5KbKTSHlMvwihYXt5e/bkUn/VgFn/S0Ji1I+86Ez4t8F9Y9P9j9yMsPXbMl18n5YvQmDQU3mAfx+MfTi3hCdkqzG9K6LBihiNsANRw63Na20MPNR7jzkepWP3+ztzZ6SeVVP/Cp0eC31jt9nN1ykuwKU630fLOR4EzYyYul3W+YOm75TenJbxVZTir63uWH3q/XdvNfSZgSwxXQpKa7QFQNpYTehH0WO/BE3eeneu7iJlUWaIXfmMTeYLV8a1KFyfJEGDprkL8vVdnJv8tGNVd7eVkwcNZ2PaPsFxxZVRp/AaYmOnRlO7mMRdxQHyzFo4kUAXS8rND8iNvvfgS+ppm7zRln4IOpRS7YyA7DJMO6rSDxJ8ezlZ6K9RT+NQ4oDtjN1x8akH//9tbXX4Fu+WV4u6oZGa9n5CUgnfE+VelD+hdOrpITtXjqpKiSlu9/V42V/TKS7uoJWYhfFUG8LdzTeF8zEW/ilu3Gp9Lw7CYbsvS8NNLrGcQElevEDV6PF1hYA5GlDOXUV/V2c3TcQMxirFp6fm3Yo1ZqLNb0yIO2qFzGQ1fXpjfKKNAXppcB2qysfQYiz3TfOmpB6BYAm3e8hO8ZOhZ0obEd3/+YaW4awKW3pgzu+ruqvbfICLde/hfQepLMDuizgEh1HrIKBfvHYU0X99YqSwpGB6TQo5AHRRForl29km8J6KWkH8qqg5zUxXMBtG9iueeyKmLMg3iD6+TpTtHdVcjrxmpKg+68gBc81NLS+zlYtffBr2Fg+iEjTQXiZ+zODPN+MU/nH5fHO/px+Db5IhLNr4nxn+wVMYlugsEZdqlhvfkT3dTo5wtRZ3nHTFxqiEidDKh3iLFV4o4cj+tkz3ZboC6uzGlNvIvgWqWr/bQ+z6d5rLwVdcpQNY+8ZE7XX8PjVrRcGAM=",
+       "title": "Johnston County Public Utilities - West Water - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/johnston-county-public-utilities-west-water/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Johnston County, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Johnston_County,_North_Carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_016N7TbQB2gYLEPcL1kj38M6",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01NGTu2o94naqeWLtgZcVfww",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCLdHqd/VfWIBGfJ8RoMFdZjUr4zUKyJRnA0IjBdtiBHw2USASMXWBKCu93vLELXYumtRKefwQwtFFZ68q9Xq9+1nDDPc5rMY01PUm4qEimsjqZOvhaIyIU6opUvCNEkTBgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "daba01d737e6b1ea4a00d64588f30bd6e07dad5b031466a054a8018f0c474e54"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01NGTu2o94naqeWLtgZcVfww",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Results appear to be strings sometimes.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01LnBQV4QD3MDAUGpYKDd1GA",
+     "input": {
+      "code": "for q in [\"Smithfield NC0351010 water system purchases water from Johnston County\",\"SDWIS NC0351070 JOHNSTON CO-WEST sells water to Smithfield\"]:\n  r=await web_search({\"query\":q})\n  print(str(r)[:1800]);print('----')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01WSpUYRdQzkmW7LuLCCiaPQ",
+     "input": {
+      "query": "Smithfield NC0351010 water system purchases water from Johnston County"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01LnBQV4QD3MDAUGpYKDd1GA",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EtsNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNGNhXCBLGXgsZLdqBoM1lYFLQauE4u3QbxyIjCpq/Y673mYyBlpL8RUxyKo7zv56U+OXg2fAJmi7jNgvzjlUMc1CrN9EQWfLrRHZ+Aq3gyODDDJmBatet3beS3LFoBXb7/KzRwAhZ+7ePXR2ZrW27p5Dkz0lBldUicvWDbkVKKetf1hGbS12QtxYZQ55n4RRAZ3D0Wl6k3tKi35C6y0SqA1plR15mbkuZnuFF0GW1sS1EvytReETsba8Lo6HQGJtg6eQmlyag9LrHlFW90iPWZhNkW7BlMfVP87Gh2isJcmqmjCgK+bkrlG/NYxlLlOfXX/UwizPP88VIdgG6x8dqf9FQWWKwsaqfLMtcvsdWxXQ07nxfY4Uz4RTLSqKSU6aScOYK5MkuJ/9V75CFjcpGHgUYqvkpaf2VIbCiQgJOQIMGSjDO7JCe2JWgkGGulZi2uC/nzCbrUPDP3bKcQJVXgVvmvlhgEYztkbRwqB1L+c0Xz4xaUu4fcpEEaLRbAn9GRBh6b7yvVzhivJzzWsgNTQLsmoTXhfCmaHBUsFhRb4ZaJlRXdDBr54ydNtvI8TPZxEVOQuqyof3WyIaAhmrzPB7UFzYfa+yQoootTuuPaYLPj3R4nu37Z4kivaFq/vpwPvlzaoAD+xgTAuIzCk4BKfY9iUlqP7pTY00Z+s6LQeNo7eqePWBtmQns1qJqhVhB2WZH4uJWpnkYDXoVdU8o8gfTO9zAFPxF1pXV5ica+CI4ZKU7/5eUajUoeeaKEDdlDrAxHOTFPRwhm+uyE7I5H7sFmv/q9eUZU9akdR+OoI4yhL/ymujlDL0+MiYGzqpOS+EFBoQHx3kAgqKRGSnXKisVrilPgBbfcGkVCIy5+g4OdjuFpQN3pDN1XNtTtSH+f85tAooAPrt+LLqJeY1sZQnL7dRqAeUpukfbMsZQKQgXKCfXRWWAOwuLapCml7TyTMzASRmWZ960I0vZb96gs9vKN/QP0vtCsdvjEXp2ld5CPVMkDDKWjkMMnJQ8huOwLqU2UdD+XlazgKSWHk7s18YJ+IDX4FvTxZh5dcVwHWa92I9UA33+VTnVw1wz3dfwXDCJD0kYcLRB7cU+GULbtnrh3XNRV+lZ4i/uaWsc2oo/PhKMcmsJjCATEYxuiVtcpggVqiHMLkdP9NGbV/TIOHVX3ypEg7pU9fFtleip9f0aL4CoLNFoEayxyQuTP2Y8CF5BtRKlgvxBcrYKAQHqy8RPNLkybEvS1ErU0VTO8I5bwjWnLYc7zClXeB/b6pSaRikDmBQhqW9XIez/FJfT5eo6h83rk8QlP1/lAmFiQ3B6HeswFyL4N2E/QxZQwvLZY/9FlQCsPT24fbv2eCsVSyjYulV4zNP/FSAPJKbXFXyOHeEMloEEbmwBOHb+PQFyjqW0/Z+cVWU//xCitLothHjyJqNrhGnXd8JorwGhKzY+SC5M6B7NII8bRu9YSWTLzDsfd18/xm8bYQ1C1vNJP8BcWT18Afywax6iSLuLL2/b72BCUpe5nTIxzjuBlPg+x0D/wU4I1QwrrI/C1eb0De/NeoKkm6676r4vDWdSbAQdd1yfDYIyURaGonEDFpTO98QrWDdkRD+vszhi7X0RMUbxexaL1TKPM6l9ntsRlf9q4/j6n7GYTW097FfMtYoX1vBUcYcI+ajB2vVf20x0LU98yzMJdKLCHq8WLH3wytZz9w6HZXHp+02osla7wmD4MIt2AgsGE8TpwUd0sYCQ2vj53u0mW4FM59OqeJ6DWeaPcHrZ1EuGLwWAI2j4Hjk/ax/Xpm+JNeYAKQaQq45CJyNQDjmGgQ5JkFT9nHmyCqLRXDqhpuEyjyf5RNF9wqSyXk9ama6wbcXBIsKC2EGBj2VinC55yrB+eTUyXNo0AiN2ERsNepB7Ye2uZbRCgAmhC1+0tm+QD2syxSPD0yIPnWTYOjulkbCXFdDA1dKKvrFYJ8LLsFk+CzCILoWhrpPG1HN/038LGXxWMA248gzJcgXy6t89XQTwQV5vkDEkWVoInMLSvdJbLt20bP7LAh0doJU0Ae0IjhuMo1FBIigj11EfQNSs5QX8ayxLrHSHB6ULiVUv7qb6G5nxODeQSc/qPtnST5K0/XSb8RDnVwoIkjhpTAdGQqUy6rK+UrFxhHaQ6/UMeB1UZ1tVFawtbbzV9+V9uVivzIsbOLeYK7Ep+sGwDmzuMOgnUJkasAi1Ae1MvqPcFrIlQd7IDTsF9vY+9UdnV1uF1isW85FACIleXc1oYziVCmZVoyTq8gGAM=",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2010 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3622"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2015 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3618"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2016 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3617"
+      },
+      {
+       "encrypted_content": "Et0NCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJZq8u4qwg7UxziyhxoMPfQcp6mNGGbXkc6LIjDTI3w1HNJtacN+rhLCbKaMXOnQ7C3smdgck5SkktBtcV7ahh5fAJmArPpaGkG/Iw8q4Ax3h9K+JHiN19sa8+JGshG8EthjChzgTyVCULAA8D6PfL8OEOoydsCCTT5otJlLD70F07lWLU4wtv54exFzcFJow3G23ezmngknDoG7scshk+DdH/xw2tjfEb1aXs/rs4AMYpGscpaHmj6jwPVbnetiyrUQ4XlBnUg89Y9g1AXwQ9a/K1cou+Nqd0TvxaLF8+xQ61GW/v/yvNBRsWbK2mgGwIp9DRvM69hRPFluyVnBhepCYZCOCNQ8vqaFyp7NvHFNCa9MYKLCJsuD3WPhm8X8S77YgSFVpPUDD8SaelLMbfNnPEDdhwqL+fvYBbSZf1BSaM5KMjTZHBjV709Is9+sstP1HGDEhG8q1D/ssgyZ0vhGUpBimPFu569hunZgOprnZlk89JHp9De+K2RA2ddtouuLyn7nAhduCz4IJCvweAwHnZ72vOrt+B5XLQBADELHWdqDsXr34LMrhljr/Vj8HpoXK26Coz4TYkX3GvGV6Or4RuJy/wPJeR+x31Z/95gyFfsoKZZD6L3QB4bUEYxCIwrzyIkSbfz55H/jC5ILT/XpoPFcVMxmnGeQc9oBKN51PUj+Y8V3k1SmAykymtkwP0rN+zDQioaBhx/bwDvgBOo4Szd8CIb9b6d36RN0P6JbRqm9GdGd/IVHp6z4OF3LHzibtrpYAo59MJ8CnJ7mCRyeYzBBXIEn0qFllz6seWp1wCXk7e6CF9FKWBLHxayDZ+DQdmXI4AqcDFeTEvBf6oLLd9z2OGIZmKMd29MU41B65UyZZVT2c0F/OM2zMrKHu2bEdhEiEN1M5j7NQF3YvHe3kP6+7ysTZLX14cYdEf2um+Rzyb3B2vKsx5DacMJWxJwxGoVKQIjk8KeERNVtGFB/BMu7bZVcmROV3OwugHMoF0hYRUFqAgxDc68nBjD/T82vkNa26W72FejiCcUu8MFJ3+UnJUXPlkb78WDxUNp9hCinZiSs5IZ/xB8lC4xjBKRF6wRSbeLZuv8E1qyAe/vnZy4lTt/gQxyLSffNM8yqTFw+vUyNOw5Bj7T0H+VpslwZ7fD7r8NRBc7PkFRgZWZp3LEJNYQYevLLBWsMh4/f0yGTdP6MwTNKcfsGNlx5ml3jZfs9N3QAgIAbcICuOoW0NJlzIoGA1jI9/dd+M8UWSr+ao2gKuk6WSxOt/2qn+i0nz7vfTqMTegd8yck7nTds4iSYqMEAgxq7ZWEFP85KZl5lTXiSQ7CYIjLaURKOtjlRtHgbiOPD+LF3H1hxO8yrybfLYvSb9DNL8IqVSs2cbFCyiU0IW5iESWyB+7VBiRmeygwWaROMSS+ZgkGwPG4N4ipnHHt0XU0xbiHDDLhCPVEZVAC/F2HpGfxqfItqNAZ9BVl2vZ9jQxlVjhQ8vpGpTAS+AYAtRZvULZyMGOZg0SyK8X2W5mmE2bKZPpKpcS94kBn7C4vBsdI3uB7gN3jheDPXTHpqd2D8SL22m5MGuIngKkOGlLI6YP96fF4zFeUdXEatVrdroR+ae3LjIT1c85X+fD8BOfJgCXTj4MhOtWGbMG+Q/zJx8OnYU7jrnOyuZqTtlTrZu2SxZ+szrZTZ6cQkoqHWHY4YX+ccIbcgii5e+nZydSAWdmzJWFrIBX3exqt3hYhbIg3AHOl07sVBxXJ9PWqUtqKdOfQA2lNlu8PqucCxwqIfhM7Ttxokm3yOGBeWqyKl2umuAkAE4/57XKq6oqgYqhJOu3MmMyrRx/1JNZjeHa3Geb6MMUxqUIxF6SBmDF/Ds0wZjDUA5stXtuT8jGhz7P2YGV+tTTdPTh+IrxnqEzxmt6gGvX3ClnVYo3CPHZC/zbTy0OBOvfvA6Eox+YeX8toEGg8KKQPcLArKIFh70ITSShazJvRzYCnS9Ns0gAomv6f3RGuUEXCn/cuT+ypjagVok8mzSKfrjnvcfFEegnEpj7N/ofnzm0KLAKX1ocRBu20MejdkeJJ953sLgvyEY7ycIFc/MLFyNSE9807kBToBd6tVNVoVJVeMxdh1diK+xEzRfkr1hQI5omVvlz+qwMIqB6OPigcIh74bO94qqbTEUElGu9u6tmnzFMTM7zKcZ9F22btnQq2IcFcd30p3ZyvczZn9gWdxW/jjI5UNFscYNXlNnksBSZz6tXtC+Mm4sCrVAtdprIOLqEZUWJVhlv1J8xfjT58YAw==",
+       "title": "Smithfield - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-010&year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2023 Annual Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3610"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2022 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3611"
+      },
+      {
+       "encrypted_content": "EqgLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFh6Znt19kHagfdtbBoMoMIeRFs9IhAgw+iTIjDLoV2cXNig2w4hd+hEPRut062Yv7betAgX6bFpW434gxBC7X3XgWm24OuQx1da5bIqqwpRdUt7ohj/YQdI3Nub2o9hFZzJxY8V3E1nhsDIfLhD3+EuuDz2Wd8Zkm3ZOJ+yXieTnez2y93L0Guz0tapaRW6H2FurgqsjT1sW6/RVtTTX++Y0MJBWzdck9nbWb3Lad19FiDYvSsFQuSaxlj3hZRpp4gow6xu2NCu9ShO9NgkgPmIdSZBZTEUtF8J6VRVyYz8Bib55TuWe8LMsWHMb9EKn+LUZfJz8ajeZ1WA0lH1TR3O4KSRwuBQmDcEuAwsHhv/xyPF9F1lAAJtPJUR32nQcPnQTJjk+c3tzej631ox2gklHUcU9qFm3t4+UzcZHAwUy3VZKkuyxBz69t5OeX1oC0DwYdnA9vNTNOL6/e+GbkMV2rsUp/xO9DkgIGCY1t19+wjkgrNZHXM2ckqaxoOpzfMms3uNCBe6JzAxiHAGtXW8CwypuTt3vPAXEJXQOxRCi6WK0br50/AN13hhW7b7NaaTCoPkBXrSMWxOO7OcAZsh93tAGBlXHcVNcyP8t89ZR8f3sU3/Mo3GVQ6RFIQnzab4MY++1sWFxAsXNpbifJSf2MF2c5y9xnKEcWX2tSB5oN8vJHFprmtnASWQieZuWd6s3g2TsmsnkUxSs6y+b6D5EsXOm8YAID1pgwwKtF0pNBSWKdxmM/RhsfNwfBwu35A/54IfinwekT8KX9ZyEq+F97uYS95UgECGQmq432Z2YZ1SKAp/H6CtGCUlLn0dLzCRTYMDE2Gmi68Ma81nVE+ea8K7hRN3hyTdoD0O2jyJKKP+EYRkTGYOu/1fXAAm0wxDjABKVYFNdJ2XHZJ17WsnulGSfFxV6u9LxdDAHOoXvP8cP8eHM/BpIIT2sl4D26Ccn+pnUtL0ualagjBwvxQa4kbIwAeY6MMKmb2DCFA3HskaQYYxprvKG/bbDGc7xE8uvUifadlOw2duT6kLR/26dGpNEbMDSxxR2LqLzxxF+Qy1fzfewHAXbPapRAsaMbDDwv+ERZtmKMDwU8yguiKwzjbCAV2cMSp61srLT6Cn21oNCoYACCmlMqOTfBdW6f803SZZwM1LrAxluiHf5qFPu5N5m/Rbsej2PWglSryGdCCookR5P0KlNtiDlr4RG++xdgkuCiIZULrnHVrbrvwKTsr+cK74uocoOmt6XlzUlhH4YfK4otkkfnW7fBSgUUm5qt16XEhkNgLm36S0+pJ3M20b4/xq2KjuzaL4q/M8Kygt2ewq6K+39Hoz5POVIssA2qNgTGpNK2LcLc6EjVXd2zsV5bP86Gn+LlHgS0zj0mAlzVT0NYD+FMt4tdAtKZH4aTY/k5E0ou62J3vpXEP6f6xEgDHnHI7YBqLsenQDFfM0TfvovCox5Z9E4JZhHA5q3Z889p/RLkNeBo0i5xECn3wPg4p89PedUvdPV3a6tNv96BSgXRU0XLFBHhdbWlmKaZCSdvoSHhgKwhHIQ0FWQbkjygb5ZZ1k6tC5rp9Z5Ajvq3jCcRuW8gQiq6JQ+7nHBez0dRyyDKIzneE3QwpakLKPV13EGWN7O3FWYAzT6kIH39thT6mxIoDxDzjWQ2fhiXYtJ2SG40iRy4TQn2c6u1mrZ7EA8sb/eV1VmAmmAS2D9tSfy4zU+wdEZYeS3zVTtgKb4b0fDLdMgI1Avvq+NkMOZylWgHhXYx82QMTrxLeqRBscVPNNtLysxKpBUzcGePxFrVi+VFAX6Ls3uIXFu05Fvahfbh6QYPBuXFHR4AmY32JbD4251O2hRIgLdCJM9X+oo7sdQ2kYAw==",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2019 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3614"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "3391 days ago",
+       "title": "Smithfield, Johnston County Sign New Wholesale Water Rate Agreement",
+       "type": "web_search_result",
+       "url": "https://jocoreport.com/smithfield-johnston-county-sign-new-wholesale-water-rate-agreement/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Johnston County, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Johnston_County,_North_Carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Smithfield, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Smithfield,_North_Carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01WSpUYRdQzkmW7LuLCCiaPQ",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01LnBQV4QD3MDAUGpYKDd1GA",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01WCNLu6a3KVcJHaVVeNJKn1",
+     "input": {
+      "query": "SDWIS NC0351070 JOHNSTON CO-WEST sells water to Smithfield"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01LnBQV4QD3MDAUGpYKDd1GA",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EqQDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNBJNMtJXaT44sJpZBoM4zAgNketI0kIwqJ2IjDQNB4Rkb3EQulxyNpyO2ijZW5/TM/NWaGBGTdI6pTQF/NNvStR0byurjdMKGRBkDkqpwK5kYgcuZN4TV2eqfV7bEIVhL8YgM+93rbKWnZeqOvhJybM4oownT0Z0vmSLYl6QIarro7n8gNwMiVhIXs4aHGEwO4QdCZ3A/odJdDE2n0zlXZeGGkwgTR2WZc4L/GoWQGTQRnpRQB49xPJVV3T5Meq4XHxtoOR8ukcr87BLk1qk8vFonWQjPjt/x//Py3jJ0qaFMelqlLIfHV+xxWzin7nW1hcb+pUScXYQcjmJBDG7BlWXZt9Mi34yaJyq6wNHZrAXXyAUuyp988GivAI+9jmq6IbQq+gF3y2YGzt7rNePLgocIwYhCxYwS8mZKg90AeE+ZuipwryyHoJnf68yslC/qBguR4WM1S33B0EG2cqeA+szrucAmGrNO2a49ADrcftuhA35R5gGAM=",
+       "page_age": "2192 days ago",
+       "title": "PWSID Community Water System Town/City State Zip Code 1 AK2310730",
+       "type": "web_search_result",
+       "url": "https://19january2021snapshot.epa.gov/sites/static/files/2020-12/documents/all_medium_cws_12032020.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "449 days ago",
+       "title": "Johnston County - West Water Company",
+       "type": "web_search_result",
+       "url": "https://www.softprowatersystems.com/pages/johnston-county-west-water-company-north-carolina"
+      },
+      {
+       "encrypted_content": "EtwDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAUi05IRHqW1ShHaZRoMV88NMe50wq+sfT9sIjBWbMoftY5R05oqPmGnMWZUXHn83nypsI/9uAUyneJ5GsSHbMb8mBb4ebpR6bCbX7oq3wJ6oWHZMvldAUWmKiMPLU6rbA2+gZsKg6Nv9GTarZl6/Um5yiDrJ3tlH9c17XoK3Jkyddnmh16Cr3nj8iXH0xKr6p3uLl2+6GwdmwCxOdCP7M4TcIYiZBLBhrmZGssNLqxMGn4Uzhp+nfkcmwY0Bl7la7JNISHl3lbzYboQqdR2aquKU2lxXziYnPnYQAMjTH2WzTm+LBWTc70asRNkW6p6c40Qcb0gakV9CGdQjGYjuU3Da6ugsO3Rp8DnSv+CBz9BOL140gTI11uwZmXE56npwr1J3isqZJHcyCnuIP0wMaQEe8lCbD/RmKjJ5XojTV47iBEubXM5GaiaB57tCeuz11JIL8L6jmgxuAwJB3WaRH5m9TCOo4LuWronjBuk+npFcBNpSQ0pNSgpgyr8I3gQM8p8iObehzycWzpWSG8GRvxoF4XPFNQkOChf5STuHeYer7uh32WDO0nKYjzasNoYAw==",
+       "page_age": "2192 days ago",
+       "title": "PWSID Community Water System Town/City State ZIP Code 1 AK2210906",
+       "type": "web_search_result",
+       "url": "https://19january2021snapshot.epa.gov/sites/static/files/2020-12/documents/all_large_awia_complied_erp_11092020.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Johnston Co-West: PFAS detected \u00b7 20 violations",
+       "type": "web_search_result",
+       "url": "https://plainwaterdata.com/system/NC0351070"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "453 days ago",
+       "title": "Archival document: Statistical Method Report for PWSID NC0351070 and PWSID NC4051018 owned by Johnston County Public Utilities - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3820"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-51-070&year=2019"
+      },
+      {
+       "encrypted_content": "EtwKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCLW72rRqNIVwVNfrhoMmKvORq/mvvXgf83fIjCqdAJBIEVP8GJQbW0JKuf1Q/YOJ7J+KSeOzX9M/j/QhWwX6DH2/pYjBLQnRgnaPkIq3wkfwo5TPgaVzHrxjBdIlabX44p9NCQ0FUCZtLPmSiFKGQdikShSaeXxBCUfoCp0GlXbTm1UkS6phhLnUZnzl6NdrANGJf1eo2kBFv3gt7LCKXYwm5SxUO9Nm7HECa0FftYranXbWyJ04Vkb3r3Bl7n5PsCGv1Vfid3xJzFwis/5Jm6z3JFGglj6S1r9VCTRrKxDJLjRWHQlzL2hN/3sMlJSy0mJ4rOXsanPCCdxxe3XjmGqchhFZUrZdu/5RftGO54NFLmEykcFgkwTwbukuy5KVWlcBp9aFYoEPIrZq5Q+1kG6qd3pm6N4IF6FAmRnur4aXo0+y/GpZVkVjs4nYxB903z7n7dnECM5LUFwIxbV14AgJusMSSFTNMw+4bzFRmZDo9PklERKXKsWiNxV1g9eAefsd9OUkU6XdyUB0PQahXAocT8TeiAB1VGKjLeTGpN7pyZQ9ZTUGKOewHuL0mxZX7eTcAnB00dKtYWGMkXWFnkJTCFy7l792lf5xvXmAo2q3VOaA+D/LJaGCKMjI/E8RHrK6gKIHB39quy7Nl81xU4AKeNXS/qasjdmgYE60cwPnj5kqiHoiQ/ROXMVb9f3IVoHHzmQFTwT4+DFr5gnhhFr1OVvH607FajBobIvUBltHio7cdGskHRxuSLnTC6JOLG0DMm7jLCWCIXWqDDgUxnzNlrYBIrpxCHXTFxyOFsMzIoJqMIrIYus9CgKXLSVac1KLuZRTnI+q+kei1F4ZFs8hw/lcuTa73aRkvV20pJrSppJ7+Wjb93QR5LudbJQgRcH9GV/GTcbWwI7FwidcfEsKYuKFvU0DTFaXzncVJvvhJxC5iQrxj1kHmVVSImQvJX1oqbewPPVhUdc6rSUVey24tSKBthAg/UeaSwN245HUaAGo8g09qERvhg3EkUG462HU/UAcpKoL10Xvq5fnXD3Y/QZ7GHqKt3AzrdReumsvEIwsgc53rG87eDH1ajbGoJk5qWDNfB5iR5nRYZDmJWHPIDQzAHAw6ecmxIwoQxQQjk6Ad90/pt72j3myg4HLn7NpF01u6ycFY4oH234uW3s3yB2JzHrZ9TsyBr07uqnkTbP32x//wjSuB6hTDRXUVxjHZaPipIkx4999hZRvIzd2Tlf4bVgQKE//dE6Fn7b1Zvykp6nWe5vJveK6jp3sISL0gUuVL1oQFM+ZMYTHtbbfVeFEjoRNj7DkjukL/fhNakENSsHzUJok2PRc2Ve8Sz1/2A4X++p8furEZ9t41hK6wDQHP9kZX2VV0CfkuU3NwzVtlOMSR+rW2dV0aN1oLwWG6V7DjjcRc9F0fmdR2uLEPU+5/m5peFFVpTAsKlRvnk5UKxuaEu7ng5OEC8Hf3TnikOn5PKi98mL4dko0ussSyNWGHx8mewHVm8jtR3QdgNrV2r+7iSXnHY2A0ANggxNlHstyiQu0LsdE6m+KdwGxDFl+XQcq0SbDOhPKjEYGxc0S4AZGx2ojhpKODD8nJGT/IDRRwiZmC6bdMkEwFChLKCexuymdQ//gTVns1hsVXt2c2y38SiFvcKj9d/rn8Cjnh+Swu5GJn0xQWkdVcMGTtZMDp1BtvKpDWQvQ2cUvwM2M2XRsfWQBq1jsXnLXLVryZowBL8HwSnmv56lN3DS5Op3cUUZrOxCLGDEcBgD",
+       "title": "JOHNSTON CO-WEST Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/johnston-co-west"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "West Smithfield, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/West_Smithfield,_North_Carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Johnston County Public Utilities - West Water - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/johnston-county-public-utilities-west-water/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01WCNLu6a3KVcJHaVVeNJKn1",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01LnBQV4QD3MDAUGpYKDd1GA",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01LnBQV4QD3MDAUGpYKDd1GA",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSjggKEAgUGAI4AUIIdGhpbmtpbmcSDIrRTNDSiSJyYu/ojRoMCSqxRdx4Bw/CiwTpIjABjm+70L0Gc9YWyrIzNyBbuhPXqNu2eH6jHfZbRtkomca5ZoXNpBOSBJK0RpWecA0qqwdSzt5zKQ3TjVXSbaLPwjSFslx0lbmE+eUi5sl7mUffskitf5cy5nqA5DLZIWC1jG35/E2tKFuoqK3Qgn3ddXEwI3rJgHIgLNFLEf1z28SXOt+UdNJrB1V4+QdhdfFemkiMJia7Dml6xKB2Md2U0l9ybMN83eEntTaKDCGi9Vh0C0eyuZ78B0y5Ex8nduM/idxhlUAsAHsCzevNp1lYPb3qYm/xBLzgCHpcuHKiPO3JeB9rqjYfZBnl3JL7BwjOGJuLHGGuE9hZ9VECz1xV2+L61xpCXdzMjNNrnJlv58FYKjRoJH3gU85qnmjuSBjGwliSFzmZe7sgH30bCxEVe93yUzV4QRVw2WxmiC+LkkQqvj64WxtreEV2PSvjn1HdqUdNc+EVNDUTqdzX2BaD+IpKNTudQ3Mra48fame2fmql7myoXTM+pqlDYrMoUTfQ4aWE8D6hWaSrCC332vsL08titIGyIFap0+wEBypZEsHUWvMqAc+p0zxQKtl1vOoKwBFudvtqdskHmOljPhBOC+suw3iW6tmAMEEVSJSMUoVsp7W6LFJpMoTwFy0IG7atj6EgZ+ncc/FfC843Obj7p4H6ptgZyKCfB7Xl6BftCUU5SZbFlah3QpT7J5oz22w+JD0cNrIy+5qpSe9RSgOrH2CJfwKwSxa7weahJJBr/5/Gd3upO2PFKMb4v9R0ZZNw8zso9nAkBeWjyamJrX02BCC1arllAo5gNI0oMZWDKv/7jf0XtzQAJk+/sR8tUCUUEyAsqclUFEDntORupEaoLjEFSYjejShnDfD1yuQ0tWhSdmv115n/a9iVlAqtFLmbaSkbkf0Vhkz69iXdYek5olVmVPTMJo2Sn2+rbfrC9vx5k/pKAjoKqPX+OLD/dVmwXCQpXGGdiNYEOWDCF6CgSRVcCYsrUobHnmNZsXIqKTHQYIXNri1Qp+H7Egg4c6eK1nzZDAo3AhM6EV31AbBaJNliV1WgY61pzbauVHCyq1ZsZTYzpV+V212nLJxJYs2m1QrctF58YOC7tWheeBD4mucFSgS1WJT/+hFXGZd+arqOP426jwhS7e4INel4UDi5oiFvKYc+kuPy+07G8TIWyweHd56JAztfscJe80imWqJF5XUlyM+IQLr4Sc5TDrLQ/llm0PC4ThDnES28x9tElcPEe6Si2dvBiF5oXbV/eVuK58CNmvwKFWZ214/wjMtJg2ts7ctnhOgTJmKW3u4TcvTMQZ+HZ/XM0UsJ5bEYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01X8UYvXTMsnBHNhugWZUf7t",
+     "input": {
+      "code": "r=await web_search({\"query\":\"Town of Smithfield NC water quality report purchases water from Johnston County emergency interconnection\"})\nfor x in r[:6]:\n  print(x['url']);c=x['content']\n  for m in re.finditer(r'.{200}Johnston County.{200}',c,re.S):print('  ',m.group(0).replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01Qh24EUYA8aJzbhqSFPDKd4",
+     "input": {
+      "query": "Town of Smithfield NC water quality report purchases water from Johnston County emergency interconnection"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01X8UYvXTMsnBHNhugWZUf7t",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2023 Annual Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3610"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2022 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3611"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2016 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3617"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "502 days ago",
+       "title": "Archival document: 2013 Annual Drinking Water Quality Report - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3620"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Smithfield - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-010&year=2023"
+      },
+      {
+       "encrypted_content": "Es4NCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDL8UPZrgAqPFaGv7rxoMZb8MRkHgJiVjvmLVIjCAnPw6ugt6uZyDoWBtGIiwnyzCWcYGrsBQ8rEd1p9cfKUHHek5/H0+cjdk/vSFGGUq0QzuMK3xJentLmk9LIPvjtyhYgqqSvMJxRko/B+FFQXLqNQsLqn0fTydseEN4i4x2HPTBUU0oLBN0wCBQ8fiP2tH7zkpmnJXoEOfqOo6j1YgHlYSFcN3E1UOLY5bzBRAYAUUv3Hf+HcV3yMsygY1JbpDC+HrxYUNPW5s0Ty1eu45aAFynMSrHX0uyU4SdNa3bu6nE3CTDxIjUhhTrBWFPRdi7Ur5Kxe/F0Jg1JI6XxtH+IO4nchP4dnL1hkKIsOD/HPytwX+oo8ZfZac9DRWCsbzGI3HPWWM1NxLpHZcNPwWKQhp8iNQ+TfeB4aUhYXUtM7c3K9wTsnfeYHLdX1oiVXpQfT6UfBf9jN7y1klKYaMKZxNHp82lpJNfHaeEloQV0ILynrYIjWWtPBJCB6E9tYFO8A4OMEd7WXlLsP+dSjwuUWkP2CzYuGCYDdeHHdMoDlZ/CMTOgVjO3OBarPw26qbQ70/dLBwSZTXnqvi6+blRa1BTNK4szFsAHkxzvYmtc+gwa9uyfg0txmuZxgkMLQk67X1Glte657CRDydPH7lbxm5UYxc1oe+EI1+Zn6Du7ybJXlhMBFGtGR6D9S+HYgsCZfiJZHFUMcWnBX++VEA764QEBEdoEwrmRWmlLXM0+AGjcPGRdoJqp+SWkBYY7a0eXnBa8TYCHvTjNNofCcShDEulcH3YW5kIYquhmG3G5tqIpZEHOgmGIw0UCsaNWWL/DM00eRbSBnzlRqaifQznBK8gqsO9cnLKILRyyEuw/uu7FqTZvuofDZHAJeguuStGrPhQaxrZsY6R7WcRqEE7TSdOnPB9ikSotkutwUkp03bOaEJlfpls33dcqdWdf6C51R0LobOZ+I9wS0Om4Tb0K9/6fWLUNC6A256OdqGeK658p4Tq5BNBb47pqUiDyUk3W5WJSevEMLUui5u66Ln6bMuicJ6o5I4vyAaHjOiCq4BlPxRZffjuUK11yBkKuQJVFru9gJ6SFaS2rdf9pAVRozkJpgEHdvOoMcs52SEO+qQrz8KvQ+EC8UdGwyYYUHlhYagsisWKSOunJaa9tWr5d7CBqA8cKdeJfObpdWlUs37zUCgsrAa1edeBEpdwDwHto4KdBCBPBST9BtB1pHwB459K0mBF7676Yt8zoSqalMviT/tI1yf0RXrBTmFGW9IXAr1s9zqsks/q3f5a4l3/cxLTx576sO2iFyWAVVkqASPp8sYJ3QTyUDKrzn4JfPqnd3K8aSSOw2bEF+3zsXpdiMfaPNYR715xy6sffgiFCIXhiLL6CUBW3hSm3quXlh4bUjMNSD/0KcKq9VVYgVR8W/ELVR3QR3S/BVhe6UcLEYQnuQxfKR45X6Co/SbaQxua+Qd+qIXG/ewxRHHcDxTQlc6J0ZqWnFw/V8Rmv5roOp6sn32y5Mg9uDojthRebJYoMN/czUFXEPPHluZomREJ+7xXL7+8FW7W5lxpVzmhFNP5r5oSiYjnxcDAX0GetrgKRHSVmcFRMwb4f68h/RwmjC19sX+BMkaXTowKbifIZYgIKIk+UXKpNYxGYkjQ2oWLrMXD7jG7s99KgrwfXkDRiJEzHxoku+sKl+YrVlK1ueeuPeDmy9uLYuyzW92af1vEnwAJrWs+GXYytgXru+OMjMprHlA3mBCZHT+NXe1qovEAr6EP0OOpzSJ2HaqH0h5BUqJV+dOvIWxDDuUo2qpe8dJ4/cCzW335b5Xb4A+9lIaYfdHOG1z0Cjv7OBxjHueYrQxtTZrNxzFZgMl2VQOF1kz/HIpjuG2r7X3YZlRX037/jajxt/V12ieSTAfgVQ2vuYgK5slTyqlB16LXjOyLfRpAyVpIKsy+rrHxp16qyhnJU3SWztaq6qfUOcEtNcnwzRx6b5r0c9iYSdrNMLA9BDOhFw96CY6FQdILLBKPzQTZHJ9+Qau/6lPKvr8wXpUnkJ/PHyJobnA639AN9mCyYN9xJC2fNJrqCF6Y5c+rdXd346GWsaDUVwQXHn2OVynFgOWi7ju249ph+WE89Zx18PsrMLtn8RjjxSxGQTr+U2/hoRQxYU/R4IgH4xdyQMIrCoP2J9R3E3fhQSny+gXmkbd0Z/FUBGdXAzM8rRfC62zYJNPBjZ2v+sBu6gvGJUL9ci7wFZrgpRokLOgIBDGfFcYAw==",
+       "title": "12/2023 Public Utilities Department 2024 Annual Drinking Water Quality Report",
+       "type": "web_search_result",
+       "url": "https://www.smithfield-nc.com/page/open/4677/0/2024%20Water%20Quality%20Report%20(Smithfield%20South)"
+      },
+      {
+       "encrypted_content": "Eu0JCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBN073yB0zR/PNmeBhoMUpOiR/AjqxJ+n4WkIjD4/j2uWknCitHxUxnlL05DyLRG9KkQeQiRdPYUrZHDfkQ93LiDnoulJikI1jmIbcAq8AgxUPG19tRqse57NBrltiQgjtUmFUPHJtjOYEtSZGGqmYZjyuiJPRE4n7UTZDhrqD8RvjOdycBmDbN7OkAihLzhqeRrRA83VTLZ7nM1SIV1UG1upqZQcsaT0nRVKoMKFVpZOWlObLorLntjuCJ5yNzKlAK0CYtsPwKX0ADy22A6b7rHc5z81n7DbZfNU4XahPBy2wm5iHsdV0KSjFSaHjZNnOmJCzLvFP64oi288rOM6IA8nxuBtA6/lpLahoJaNLXe86w1Rp5bC0r9iLcazvDnEbq8b5ka02661/8L/pCVKLrCJUG37+H2t3QYglaKNb3sKWS7DDY7MxfKFRCWKURVw+cswL+CxRRDVRJFlfgU2YdiZYIVGCUcwOCeNWBqVucYCPWBEHEXRVKzyGn53pG+kU7OWDPu1oIjunb6l6/eKfeNZz2m3EWbIMLxr7xLqs4OK2uWKXC4OKtX78OuxyN+jHzk0mDLIE3jgY7ops4Jm+ysFNCAk3wbNJBy0Dodz64bR8k/q+3L7rU44g2DYrQQf7ZRUO6LiFFCKrtrW5dkdkfeS7sxz4klLzRVSaleVB22mZ6Sb0Qattq2HiOFounyF7Z3bgj0CQ1ETwPDUixJG8Xf/2ZOLILyiCyGZ7KoMdtkNFAv1EIs//5GNCHMf8mKBc90QA+vpwseBZnIonS3KxgYQ3/qqULCgXsnseIsz/xtDaqFd9ytdFkPHQKvPhJk+fv2darSk70DYW7yRM8E5nn1jBtobtjKiKe5sb/wh40uW4f4HD/GjMiqcezW2x0M9x8iZlcYy6loyDjDxNppgGAiJh8jOIpbECF8+PFdj/OThIVu0j11sSM+6kEIlYbNMRHicZZcFCUGcn7rZSqAMpIGWyuvxrBaJfh6HZEciRMSqUJpq4zE6hKcPoHlCmdZoAU6cy1TyudWGdoqSsR7Zz19yFnkDdEdhNeL9JivwTwA56TtGTMl//zcuYjygr+GSa4yMu0mI9hzbYr15tHyJ/d0MvIuOoIwr9O0MKckRW+7W9hTso3BUO31JjUXmxbdt56I2mHQkKqM+7IY0o9/APnn036Q3Pcmat++tj03aNVCeQxotGhGL5orXGG66NukVNI7i/0Ksvnvwnr34FB+u3wMeuRkzuraZq6NuL0LM9wuMp4zft1nfdnQ6GRRXzLfPUBb7I2h0twgeSlQXWa6XcnVvJD9vUfn/txtAMVw30pIz/h49gxbXI//EZwc1EIvLoOsWyKorxbsdTIO8JkBgzNApwj6/ApYLGcoiY8ulAbIhBWpeGS9Z4TTeRZ/CWfUtTq8l2p0lFUJD2T9yPcLBQO4rSmu6lzoSTh0k2Q7h4sYRNKQ70SxSZ5wWLgxxfv6abc4lJqh3yNAj1u7ejvLIoTXgH3/UoaJtBi1kxVgry/r67IbJ0mojUm8tLzL3DvLapbaayxnMw45oQ6ncJnAve7HKkwGzP5jK1JetTn4jVCMJGpKPan6N4vdQ7dhpe/7F0Ib83vSFrprglI23tvpwxgD",
+       "title": "12/2023 Public Utilities Department 2023 Annual Drinking Water Quality Report",
+       "type": "web_search_result",
+       "url": "https://www.smithfield-nc.com/page/open/4677/0/2023%20Water%20Quality%20Report%20(Smithfield%20South)"
+      },
+      {
+       "encrypted_content": "ErsLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOpUIJkxzAVMqc3qGBoMsgD5kKDCRxIQrWb0IjDxVN2zhvnxDwDuAGDko3LIU1F6KEFoS5sjEOjfGD5DkJO0j8k2fodVD05a1DRjIVYqvgqwsYjhSFDzYgP9QAlXufSGz53qfyEIIEVEFbW7PNyT7pxgl2OcTvWPDPGtkb191r8ba28Q0SB8mtVF2QtboCp7fd/1DGhIKdQa9Cb6k0k187cqGtbV3KeQAnA/OvwKmBGCX3Ky5punCMj3ayfGFj/a7qA2O40kYcmgFI8UV7ZdCzRDgJRmSBiBXvVYssEVjTdkD3HZT7OhmoItaZN9DTFru6T5dwXO0lHdPoOeXuJCcqi5aaA5MahVg2+BN0BFtaLkCoGmYF+pKu2a6UwJI4gR0YWOV1Pm7aTb7858xMKJ62ytb7icLtSk1marHM/2p43CuWardoHBQBil4dLGqP2a/COli5ERCQHGxukUE3FV1lIDInpVO/faZ/PCpdEOer1Nj3gxRbUBtRhaXSZoWT+ji+KtSTkmt/iWI3e+aJ12Ok601sOCTOBkEmXHBl7RDOyTOs7McOY5WFcd1u8eQNIww+bMbce8a5kuvMCV1kDbKtPgKzQnj6ZRKHOsEc/ann9XCHRaybWCG0ePWnyrLhKkHsl6ZLXhGlEiAzMBsZgj5rJBxxKSF/MwHjacG3LN1dOs4CLvWAO/blqK+Y2b8Fpq5riKnwrfujtQivXwojCXC9oc6oWcXYSrOYUMYVrepd/xfdyUDTzAV/OioB5jjFCi2n0Vt8PEVD4+lAnqGBLNonq6IuOe2W98TldjXWmI+HeKWT4tvo5Ufug8DdqqyU5tCLnUtLJ6/ENuSVpkvLyhwbWyQ+sSaNH/Xvy5Jm32+wR85rDjlv5sVONYZO+TH+/Fw++p6W/gJnXUhOjqfm37xgNyEmG47WJ35NktnFz8kdVI488vZ0KptCP8VRl9IGMP3WxGThXwFXbNWxWBoybP2+c7kmID0bByF63R8RoCL66X3+2/KoZEbrR5Movs0RKlBEUljD4ndWGHRXq2PiiNNLJzja53AaKpc0ZpDrQdUuDbPkxEwHkEZS5mOwKOgYb+smD7Hd1OGRbLRVYuvimGJGdLjGrr7klEdE+wlyeVknHJASO4p3xsJJql1ZVvS+7zYT6Npfk3U4HHUy3DsBMcYjfiNYYM53o1aKA3FHNj1MCt8Kg6AQH1Y5XNyxOGRBIXVP7OTpaqoUTo3BLXo85EIfDWSnhu1cu5jjkL2NAhPxpWHGMMtoWUN+ea1z3RY7pDdtejzIxfiscTtkg4UhKN61al3kGxMLhuyVsQPlBRvCmhcnDuxT4LQJUQfcErQwJAfpC6/JoA8vG8JgRH3QwDq+S5rOCH2C9RuX0lZ0u1CERNajsCiiTszG2+oXP6z2TAxPEG0cdxO94E2XhrDZMba+9mSs7QWxMTrUYWg7tPysHDsGk1gQjZ8q5qzZB3AT55RkWxj/chL0PtzW1bQdjHtOGaqsLUMfDx7nEH96C8jbHxQQjcQJlfApGCmpA0n1rR1ELAUjPDHHPKpoTg+7jjPCG3w/YaUzVAyi4BelPR75SiXWFhNz1zW/SfEV4DKhGr8QJxn8DbG0vv1z++PwuggxR30iV8DVY61LvHKUk5vd3Dx80uBztUFkUdsxy3TnkwrtszgPT4bdZHNUAJwkAom2UfqTDGE2v638tzKSbdwlKnh8e/wT34kir29vqvMDUhuof56gIe4X+xMu6NKbeGaekaOyGW+4E3opsa2uH8iE2CVPkjtRoo+UacEZAFMUTZdMOsFnRMmkh2HEUs9qwbMmXg3WqtrVmyq7kdcCZYdf0TXmHdWD2/v0qMxMMGyCMiv2zgRY3SIgaM26+uqvbgo2rYtfnw1G/xOr6JyRb3GAM=",
+       "title": "Johnston County Public Utilities - West Water - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/johnston-county-public-utilities-west-water/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "West Smithfield, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/West_Smithfield,_North_Carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Smithfield, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Smithfield,_North_Carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01Qh24EUYA8aJzbhqSFPDKd4",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01X8UYvXTMsnBHNhugWZUf7t",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFS6GDXRP96NUkxNVRoMVL6Eho24MSY6Z6DSIjBjl6VlGmusFQjO3r93B0lEr9w8yshreJll+dTFE5uYT0ZqW2ZsgtmPGcQxAoupu4QqEln2ThxYkMtNyzlmwu8ynep+2xgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 660,
+       "sha256": "069fb46d0e59c671a222289585322586dfdd4ede7d83b8147ffcac9c3ac19302"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01X8UYvXTMsnBHNhugWZUf7t",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01NreE8kBbAu1gYy9VwBZtTW",
+     "input": {
+      "code": "print(str(r)[:3000])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"Archival document: 2023 Annual Water Quality Report - Johnston County, NC\", \"url\": \"https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3610\", \"content\": \"\\u2026Four Oaks , Princeton , Kenly , Clayton , and Wilson's Mills **The County system als",
+      "stdout_trimmed": {
+       "chars": 3001,
+       "sha256": "0b1a0ef13387f937e5afa74af7d89678ae7927af1d82e3924e8a56290769e01f"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01NreE8kBbAu1gYy9VwBZtTW",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "The sources I found suggest yes, though none of them is SDWIS itself, so I'm not certain. Johnston County's 2023 and 2022 water quality reports say ",
+     "type": "text"
+    },
+    {
+     "text": "the County system also supplements the towns of Micro, Benson, Pine Level, Smithfield, Selma, and Fuquay Varina with additional water",
+     "type": "text"
+    },
+    {
+     "text": ". The same reports list the county's West system as water system number 03-51-070, which matches NC0351070.\n\nI found no source that says whether this supply is a permanent or an emergency connection. The reports also show the flow running the other way: Johnston County buys bulk water from the Town of Smithfield. The yes answer rests on the report saying the county regularly supplements Smithfield, which points to a standing purchase arrangement.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

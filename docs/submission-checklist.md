@@ -34,8 +34,8 @@ Status: **met**, **Eric** (his to do), or **flag** (missing or needs a decision)
 |---|---|---|
 | "A project title and description of what it does and why it is useful." | **met** | `DEVPOST-DRAFT-2026-11-26.md` (name, tagline, "What it does"). Copy it into Devpost. |
 | "A link to the public GitHub repository described in Section 3, tagged with the topic relate." | **Eric** | https://github.com/esbuilds/first-call goes in the Devpost draft's "Links" once public (marked `[VERIFY` there). |
-| "Setup instructions that let a judge install and run the project." | **met** | README "Run it" (the hosted page, or `make demo` from a clone), docs/relate.md "Explore the store with Relate", "Open it in Neo4j's tools", "Rebuild and test". |
-| "A demo: a video of up to 2 minutes or a link to a working demo, plus screenshots if useful." | **flag** | The working demo is https://esbuilds.github.io/first-call/, which 404s until the repo is public and Pages deploys. The video isn't recorded yet (script `VIDEO-SCRIPT-2026-11-25.md`, which updates the Nov 21 script). Screenshots: `docs/img/devpost/`. |
+| "Setup instructions that let a judge install and run the project." | **met** | README "Setup and run" (the hosted page, or `make demo` from a clone), docs/relate.md "Explore the store with Relate", "Open it in Neo4j's tools", "Rebuild and test". |
+| "A demo: a video of up to 2 minutes or a link to a working demo, plus screenshots if useful." | **flag** | The working demo is https://esbuilds.github.io/first-call/, which 404s until the repo is public and Pages deploys. The video isn't recorded yet (the dated shot list and script are `docs/video-checklist.md`). Screenshots: `docs/img/devpost/`. |
 | "A statement of which Product capabilities, third-party tools, and AI tools the project uses." | **met** | Devpost draft "Built with" (Relate versions and surfaces, other tools, data) and "AI use and earlier code". |
 | "If you submit a video, it must be your own work, including filming, editing, and graphic design. Music, images, and other third-party material in the video must be used with permission. The video must be accessible to judges without a login or payment." | **Eric** | Record it himself; no third-party music; upload as public or unlisted (not private) and open the link signed out. |
 | "If your repository is missing the required relate topic tag, Neo4j may notify you and give you a reasonable period to a[dd it]" | **met** | Already tagged. |
@@ -45,7 +45,7 @@ Status: **met**, **Eric** (his to do), or **flag** (missing or needs a decision)
 
 | Item (quoted) | Status | Where |
 |---|---|---|
-| "Project description: the use case, and what connects to what." | **met** | Devpost draft "What it does"; README "How Relate is used" for the model. |
+| "Project description: the use case, and what connects to what." | **met** | Devpost draft "What it does": a "What connects to what" paragraph and the mode line; README "How Relate is used" for the model. |
 | "Public GitHub repo with a README on how to set up and use it." | **flag** | README is ready; the repo is private until Dec 7. |
 | "GitHub topic tag "relate" added to your repo (required). Adding "relate-neo4j-hackathon" is recommended." | **met** | Both set. |
 | "Persistent Relate store: a directory or single file judges can inspect." | **met** | `store/first-call.rl`, committed. Judges can query it from its raw URL with no clone (docs/relate.md "Open it in Neo4j's tools"). |
@@ -75,9 +75,9 @@ The rules' change note says "Section 8 now links to the Neo4j brand guidelines a
 
 1. Settings > Pages > Source: "GitHub Actions", before the first push of `publish` to GitHub's main (`docs/pages-rehearsal.md`).
 2. Make `esbuilds/first-call` public; then check the required `relate` topic is still on it (`gh repo view esbuilds/first-call --json repositoryTopics`). It was set on 2026-11-26 while private; recheck once public.
-3. Fill in `PUBLISH_COMMIT` and `PUBLISH_SHA256` in docs/relate.md "Open it in Neo4j's tools". The commit is the one on GitHub's main (the squashed `publish` branch), not the local main sha. Then run `python3 tools/check_neo4j_tools.py`.
+3. Fill in `PUBLISH_COMMIT` and `PUBLISH_SHA256` in docs/relate.md "Open it in Neo4j's tools", and `PUBLISH_COMMIT` in docs/neo4j.md's no-clone `relate serve --load` line ("Your own Neo4j in the any-graph page"). The commit is the one on GitHub's main (the squashed `publish` branch), not the local main sha. Then run `python3 tools/check_neo4j_tools.py`, and try the docs/neo4j.md line once: Copy in on the hosted anygraph.html in Chrome, allowing the local-network prompt.
 4. Open https://esbuilds.github.io/first-call/?tour=1 in a clean browser at desktop width and on a phone.
 5. Record and upload the video (under 2:00, public or unlisted), and put its URL in the Devpost draft.
 6. Update the test counts in the Devpost draft's "For judges" row (it says 171 pytest and 164 Node; both have grown since B's merge) and clear every `[VERIFY` in the draft.
 7. Recheck the rules and overview pages for changes since 2026-11-26.
-8. Once public: Settings > General > Social preview, upload `docs/img/link-card.png` (1200 x 630, drawn by `tools/link_card.py`; the page's `og:image` serves the same file from Pages). Then paste https://esbuilds.github.io/first-call/ into a Slack DM and a LinkedIn post box and check the card unfurls ("The notice named 10. The graph finds 77."). `og:image` is an absolute URL, so nothing can check the unfurl before the site is live.
+8. Once public: Settings > General > Social preview, upload `docs/img/link-card.png` (1200 x 630, drawn by `tools/link_card.py`; the page's `og:image` serves the same file from Pages). Then paste https://esbuilds.github.io/first-call/ into a Slack DM and a LinkedIn post box and check the card unfurls (10 named in the notice, 77 on the call list, 1,322,885 people served). `og:image` is an absolute URL, so nothing can check the unfurl before the site is live.

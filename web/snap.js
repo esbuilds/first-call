@@ -4,6 +4,8 @@
 export const NO_STREAM = "No stream within 2 km of this point";
 // A ?start=pin: link whose numbers do not parse (parseStart gives NaN). A real point with no stream gets NO_STREAM.
 export const BAD_PIN = "This pin link has no readable latitude and longitude";
+// A ?start=box: link that isn't four numbers south,west,north,east with south below north and west below east.
+export const BAD_BOX = "This box link has no readable south, west, north and east";
 
 // Near the basin divide: web/data/divide.json (tools/divide_cells.py) marks the grid cells where a mapped stream that is
 // not in the store's river network is closer than any reach that is. Fetched the first time a hand pin is shown, never on a cold load.
@@ -48,6 +50,7 @@ export function parseStart(value, hasOutfall) {
     const [s, w, n, e] = b.slice(1).map(Number);
     if (s < n && w < e) return { kind: "box", box: [[s, w], [n, e]] };
   }
+  if (value.startsWith("box:")) return { kind: "badbox" };
   return { kind: "unknown" };
 }
 

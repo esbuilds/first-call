@@ -1,0 +1,238 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 1,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution"
+   ],
+   "uncached_input_tokens": 8,
+   "cache_write_tokens": 2198,
+   "cache_read_tokens": 22200,
+   "output_tokens": 655
+  }
+ ],
+ "tool_calls": 3,
+ "web_searches": 1,
+ "usd": 0.0243,
+ "wall_s": 9.7,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "SDWIS NC0392050 Holly Springs sells water purchased from Harnett Regional Water NC0343045 purchase connection"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"SDWIS NC0392050 Holly Springs sells water purchased from Harnett Regional Water NC0343045 purchase connection\"})\nfor x in r[:6]:\n    print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))\n    c=x['content']\n    i=c.find('Harnett')\n    print(c[max(0,i-200):i+300].replace(\"\\n\",\" \"))"
+   },
+   "tokens": 550
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:3000])"
+   },
+   "tokens": 1327
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 99,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does HOLLY SPRINGS, TOWN OF (NC0392050) buy water from HARNETT REGIONAL WATER (NC0343045) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0392050",
+   "seller": "NC0343045"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 99 (answer with true or false): Does HOLLY SPRINGS, TOWN OF (NC0392050) buy water from HARNETT REGIONAL WATER (NC0343045) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "CAQSvAgKEAgUGAI4AUIIdGhpbmtpbmcSDCqpKMZWsa51eeg3cBoMsXKcgr0p2TPoNPzSIjAtgzvjJsu+oAdZvH2X5Gj9JGws6hzmpZ7QzrivE8LhDLFCRlWbgUsF0RFgycRG4Ssq2Qc09IPtKju/vM/wTxdQkG0dQ/D59nEyuNC6jzCij9eImzTDMDDEzABHqMUyg6nPZNVx/hyhx4ZReHte2swBEnlqjn9OsX2sMZ/sC8k4IL+OyfKJEarSRugqQCTnljWAOfhLq20icS46OtPHtt08RsqvArRCMhH7V8me8w2hfMX+vXVQsO5ADmgyTF4WChmqUIrMfuYHh4dUsmjHQpDtjypNlpzZcMvRYws7C3xHx/XXLzavAN6YyNcJs6RojTUFf1ALOXple8t/jpLYHgPooYAid9nLqnSian/sB8EtyMpZDg2TXf2bNNWULowCAc8LpYoNDbMrBZILAol+AGi9hMHvc5GSaVaTFh2jYdH8NbI7HkOAz5HkKCMkwGtIMAZwEIxHAD7eHWc2Rb289biUkhZi7Sv+xZkolZlFOWrUNgs7Ez1urJLwbUTMM+nIirkQ/RquaMSMntJyEMJpIl89A4UCRAnAH5cxXvQGyAL5dU+++5tATx9xTHPVYRzpQKb78UjQmf1IayuH/nEQkkD4AdIyxoqqnSnzP56r796cwqIRuvpO6bLC07TVOc3RXxhVXaqZwztOP+pWP/8fwXndYlARWF9kc5UakQivOxG5OiwjidEJlYY538Bnhh4Wx1O+wCLRe2j8drNiBg6/I9g1didOhdPbm/3v3sq6po+36qAPdplU8RaYVZh5iNjodDo5r9mbi425JbGeruG6EjCveiTiLSauR0W8o8hk3sLV5i8JfO671TBJKoGKwl/QOcPzBRUTvboHV+lkdDz5lRA8+Q6luEtFqWRSczknSiz2Qp96rQItT+38d+wncErg/hnE7O/Ni3ddIzDqVsqCxX6Tq8hPW+42t+hI9rlm+4/tRY31IeatrkPVKO8R1z7PzgQUR+SBx17QDbkCTxvdtLADcG55tngOOsG3CMpumD8sLvMCU1MI+V+sPav9Ur6lm2NJK/MCaUOPvM1y8cXjEMsMEHVyMZ96My1KB6Ew+n9t1rNeFCOTOV6C3wJuh1Hl3mRTI/O5ePdIOmyOR7LiFxaydhiLm4kWVVDWyKn5lgJPPLre0A73qQXmzA1HX4EGlpR9HUo+uaONanyxDkkUQKheU0OqBgCcwYnYIvybYMiV+F7W0DI3PEX+rpHwg/hdF0Av9KnknGWmnZz0LFwksTRPKH6TUXjHp2xlxY+eY+lgbHRiBMt+DZGM0XievsuqrfJlUm8CUImDgKQbGG2p4+NOJmTCtCh3+Uh1J/P1j3ICdyZs775Ywyw2nblFPtOPVo5fxjQqG2XyA07qaYMokS8OFlsCtjbPdXSBLoDYGAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01MtSGLPRuLqTYQKNjLGZAtx",
+     "input": {
+      "code": "r=await web_search({\"query\":\"SDWIS NC0392050 Holly Springs sells water purchased from Harnett Regional Water NC0343045 purchase connection\"})\nfor x in r[:6]:\n    print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))\n    c=x['content']\n    i=c.find('Harnett')\n    print(c[max(0,i-200):i+300].replace(\"\\n\",\" \"))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01Q7BaY2SeFfv8ZtrPuoAfE3",
+     "input": {
+      "query": "SDWIS NC0392050 Holly Springs sells water purchased from Harnett Regional Water NC0343045 purchase connection"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01MtSGLPRuLqTYQKNjLGZAtx",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "Es0JCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLB8f7BoYrChhO7TRBoM+/l0j+9VqhZNRNHFIjAtWQnuhbqsdFSN1X4kbIJccPTYeB3dMxeYl5D45kaLrCysXS5aWgrXBjpYLSPPHAUq0Ah6ZmExNd+N8pyNwAlER5UjoUTAWPWB5Dt14qJDjifkG7AP5pBB0h1tJdspUmelZajqbU9SxqjMjJ9Q7L4Yfa5vJEBA75nkYJuWbTzTmQG6Vn71NimkbhyEM3wDZhPmEmcePpTFyN/WoIUuXvZV2SaLLlU5fcpHhLQ6Ce/+LqFCi+CqkVNmnHWbr+82oVXcc1tTYVgdao1sGdN/X961LqT0yT0Nkjy44AYc62spCI4utmt0wKelBl+nqEy2CLeMlW/HUgHi+F2o4YUHoSPGnEJk0E8NFv+0F77UKfAYurcuTLGcbL1l7dFHko5GB/yMqialM7lSYXilYIeuE4cmPHSgRfHuC1aM9GBSJ74N+xezh+dVVVADa3c/8HeMeXTzHNIXeYaSs/xE0SkrgEsgez69OKHSqwBosS7JX5PFpXNyMsUSK6nb4OBoMSJzzjWC+M51TPJVG75YMRD3a7MaXtkqfzH6YwlhExmiPqRFngemSro567gFisV1h7KZP5KoibxOZfKoS59XSDdhqW7PhlinED7iMZ888RQQibM7rGFIpq0OA6hr2Byg8wMH6pUsNh3vy767UeX3elmoKCU7dKv1z18p93ZuVJpHnSSbODDggDGx031OYGBGi5IO8A4E9x/ohpzUpbkuhjizUGqvdIzj5f7NzcHGp5S/PpV84xTEuBhsNq1gSrL4ckE0tG4nHgdTTAzIKYYEu/vGnrBDySa52HGiq/6K7mSk7pfOTe6XazvgP5zWDyrNgr/UWbAYBvBksLyK5M9K1KvfyUBC1pkgWBYM5ySpAnIMDktVYaxUzTmtNzm9/r1kqk905neZDXaakk6JXwjuFhIgQA+G5ZJeptrhVLkhcAtpJHn0sl6UKe4ogP4X4ReiaYyQJAqRLi324yeZAvkLWMO6a1HtIQv1eYartHfjkkHtjB13/MSW51sQQQkyw7ALgyh3jXi00/PQs6LOM8LqaJjGq1D4z2UHLAkkXyrqylXUS7AiKgLgI/T3shkUKaNYrQmJXupR4MTBIms0LmEXycvxNulEAM2x+H6yUQEzJ4M+62x8oI5BMRJRYoinmXVXcoVRs2UZl+82InC9Lxi+6EgMBU6BWBrOAZZsKRCI6e+syZoriAm+ZhHHSR/KL4K/r9mQIPTLcz7G9IUD8kHILUYn+oapw4DozOfU4qxqdIvQ2PAHHq12RFtwaQRlS1/61Le/roIm5zFcr0mF+cgN5NXMcPsA2pIVmdHqh03faxTi3sxdSKzo1fCt1vPnAG6AGQvAv9EVFMbdKwqqqWphe2Gn0pmotVg0w3uBwJAEnmLiIS2tFV5W05Fh5uJPEoq7EWB+KCEnrK0LpgsGA3CNR5zGlte7pcaY8gyHgG9LiZb3tdhR7FHtp4WWKvqKwJHFgH8eCKP5hw0aFVKxU68oZhoED9asLXuFmMCkwXo3fKpnnCaNmSLgjRVvCdZyFOPTSoddUvTII78YAw==",
+       "title": "Drinking Water",
+       "type": "web_search_result",
+       "url": "https://www.hollyspringsnc.gov/2191/Drinking-Water"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Holly Springs - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-92-050&year=2024"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "505 days ago",
+       "title": "New NC Law Could Ease Holly Springs' Water Challenges, Here\u2019s What You Should Know",
+       "type": "web_search_result",
+       "url": "https://www.hollyspringsupdate.com/p/new-nc-law-could-ease-holly-springs"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "56 days ago",
+       "title": "Holly Springs NC Water Restrictions 2026",
+       "type": "web_search_result",
+       "url": "https://water-restrictions.com/north-carolina/holly-springs"
+      },
+      {
+       "encrypted_content": "Eu0CCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDN/lNPg5LocsbVqE0RoM0XDmDPxpAwhOpbOhIjA1ur5XeqOxdfpysz7GGbIkEH4DDw1tWimQAYwaM161F8LpB+W6817GGl7mGNW3IaMq8AHmIyONoc6agb7YNcRyCBtmMgJwPqAACZtrhvwtU/3bw0lZ7s9WrXhYUglAju7sAnqJbkkrBPg25UxtGDKKJKv860bzqdj5avvfcjKZJ/dmZMzohEqd16kLWwKXGjrZjlSiJ3uljbbUzoOVpt4YEHSKCPvMW4Vta7cfspQiEfHbGyKJxLVXMJ3C0uHKObyR16fijlAQW39wQpr8IadJNyis31olKzatCFwiLLeJDo2sibUy8BlyCQQW69Bn75kZbp2/RNmlCbq84loSnu/LTrcgXWmNWHZXEuM1uwazgTFe6Y79FHOaCojJBDSJ0QnrXYQYAw==",
+       "page_age": "778 days ago",
+       "title": "Harnett Regional Water - Service Line Material Inventory Street Address",
+       "type": "web_search_result",
+       "url": "https://www.harnettwater.org/wp-content/uploads/2024/10/Condensed_NC0343045-Inventory_HarnettCo_2024.10.15-WEB2.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Does Holly Springs, NC Water Have PFAS?",
+       "type": "web_search_result",
+       "url": "https://trianglewaterworks.com/blog/pfas-forever-chemicals-holly-springs-nc/"
+      },
+      {
+       "encrypted_content": "EpULCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDK8ONNREms286xn+IRoMWq3LPB3ocbAcg8ZXIjA7dyZ2dPUxjFvbLqahc6hZFfceHUaBHU9ua0PBautLfaZjx1YYjtSgFAeiqxCPlNcqmArJkUucfD/+lBBl5JX5NQtlw1WxsisaDaqeWofadp3PbBVe2iP7Xivw/kc+WQsVSXVt/ZS93sMMD0rZ47Vk6PfxXAXJQARBWSfCGwPZ36BeWQ4YUm+4HhNVuJMbGItBmjes/U4a5Gha7c5E1x261Qa/8inP6DBviArNN82yhJ/APHFrtA/5pnov8Gs95CgbR+hnRlhI2MoVbj1VP2H5WL3/PONCpnrXGIDNWLTlsljKqcQIB102Tmyj5ketUfYe7WzdgdnpsM196v31evMFt1jSgAiDewF0El2Wu+j69oIwF+U6yIz6MGrMQB5ifvLA0TiM0CoucdravyUk4c/9rwsgrwf0rM1ZnOBKfjvih4oMAw/XJzV6ew9sG8eZyE1m6cyA1l7wCtm8303idfxfMGv5kcQ2l7AZLoyhRz6jXEeg4Bh0efAMKePq6ptuOVmUD3FblEVPGHXZczzV1mhJoiQaA+v3LfvMnJ2lgt6M9UgFYIrewgRJ9Zb07qv9Fktua26T8YmdhBoN5L557jPOd3Mi2E1e2rXx5spjBneYevo/KbBt2erOu7j4DRAFcyHNJw3i09yQKHJ4hdoI5SCK9ehlRhJkCtC7r7PMN7CNTgrP5rDCngHX55TmJQo2vJClzlzakDlHcmyCVolHLMblrC2t59VRI+ztAoT+hWfbB/4Rx2NuUMIvEq2LVxXBXim90stg+SgvlaKhzBvdofLnceQDaDSKR7QWI5aIddmZ2puJ3MhEgNAr5lJKmda3xZ0PcAUgHH4wz1WCYaaulceMKnfYns7DIjLr0UgqC4sa20ICugUeUhJ+DO090Xdd2vukXWfPomKw5qmFLhV7dHjG3BVFxBk7ret/eoacRFrgCTdV15gUMa/ygz6RWHTz9N/JHZ5VbLR6aTk1YGEapVcr7r3QV8rU69ScNyMUflzahdWjpdDuzesMIfXpVs0uT1ufT6VNPAs0TL6f7UMBU8z2lv2zfZ04Wzfbk/f3k48Ic+H5ABfc2SD6QbGOGlg6+I3LLfZas/SoRvzevoHTjuAQaOqkGeiPhQDG2wxuFbg4/Qu1jHitim2ZIcHEziJLLAhWXm4dPg3/WemzxTbeEEdlG8AG522fi7YGAHTcsgKMB++xOFKDUiHsfBjK2wksjttStghbf3m1lvhPFs8bOmbVvDdIeELlStPvQcJnt2zEs+5AqfUP8nwnSGgBjIQ+wGreXOU3pN58iYjEF2qo+K9S35HNJlLwmSaO+ZhSiVDMoiI7ozM3c5dpV07lAYA1pSoK+0lvdYXqVaYCj1d6UnmxemPUyTLcHNBI+4khMZdt3Gt7U9gye6au5XaKDcApePFtUC4BdKcqj8rxQoEin4dRkHlMSdAzAhlY0IKg09gQwt0XIEuOWIbQVYGBPIGr73f4wn/1J96Jrxz7XBWQX2vbjMnunrdnXsPsFlZd2P2YIzsU9zjPkI5bsdH9AzCD/SiTbcQJ/8hGBugPMQxsIqZoAWpETCniMwV+MmIVPbPDW59tqZfI62xqOv2HcE6OfzGZU8nbcCtL2mGwtKcmemSI9r9crjbFxKO/BU01iMU2CG9Kqsot1KQw/sOKB7ZXqnmYb+4qXJNWPhoaUm+TzLzjl4e0HaUJJWPZ9DaHN2AfV1itJaJDOT1H1MqEI67+GGfFEqvKA6uqN/4SfiaByRCvWyk7ZInGvU4QEbnTokefdqtv+96Dqw9ku1foS2DopN3I+g/uVz4JPZarFRgD",
+       "title": "Holly Springs Utilities - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/holly-springs-utilities/"
+      },
+      {
+       "encrypted_content": "Eq4LCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJkDIjeh7pTEQXycyhoMMX3zTfOvDOrjYpGDIjA1TGf4qGpdufWSia+vaPOGwWfg99Uymz4dmrlwbTyX2yxy4VMeGYvLiXgAlLugPKAqsQrObHqfYlR7vqAJA1y4HKEIkbGTcz/q4pY3O+oCJyX3GUGhz8NrrcI86pCvPSz1PGeqRP9NcxgFix7QFjvbwlA3aOb2jwo/p2uxQhES9BJvBXHfBxf4m3ECppXcWUVdVXd/hC64HP7H6fu5Y7hEgDMH/JpwPXlLhaYoIUUvQ/HEAxAOvdX1Z6eHwo7MFTw/Cos+MN8IB088k7kWlBgWMlBnMZVJhVeX2yYSjYvtnbl/3b+3chowNpcW3JIHXM/vIJ5dwiokgBh8NwRLRfwWorLzCZPtiTSEHcYoFI35mfb4L/WuPxb7pqzAghrtXNwGxjQzduLNOPNilmK5Uh5tZeV72Mt27QA0s7Fh+9E4sDHav7dzQEkt0MDo8/MQ11cp2AjQ4W96b0uJobSL/XrWbqzuxZ8AEulVLC7Mr2pmSv+QB/06BeDq12rIAzqgfDBMjiUdCCTYOCI1vYie46VU5tDgyE32VET3DjOdP48sZCcSYJXw0W2r7Aak9K7fG1CrZEGqdDid345LRVeOJ/uie+uDRqj9mdHG84xOWNKHzlFw7WbgFjdb21HFNkmcoEakteipgG8K8ImOP2ovpz5aaLhnJY4cGSOkYIrLzAYIi3VRCRTRnMJHwR4TGHPCCHyKC76nczhmqcUCh6uV5hMbv1I7eJ1aeZuP+nG86huEZmoP9b39LZow1H08onSgj2a/pmwXoAcElrOSy4YkP4wLmiomhAyRwhMSesKkcDyWjpT80M+eFuE3XAdCvbmT3LEEY7L7j7mYXg+gd5PjnLh0zN3iiTI3n6S7CNSMbkPzCz8H9xrKc+BfHdnLFXvKwhu7bdvNkPakRmSmtZTfORpfdo5pw9wdrTuxm4XdaiEgymaj90iCZMcmEEsK9YCQbngyfv+w8xkfRwx36dogkDPICL38+psICN/erVB4iBP/2ZEe8/bOdGLMIvPXoOfhPsiMmVnlohGelwbSOV28oMPQdUfBq6abWCnoOHer26ZAjinwM3MQsA3FEnn4E19U9SN0SW+2S1M4LD4Y7F4dbfMM+RYseMP9iWMf4TR1lKz+C4d801gkoVVgimu2NEAMrr+dEVM929jBOLFj7aWPyEnp4c5n+w/WlK1mIE99sjXWFbKzPzUDdflpQqzYq5OpGGozj/P8j9QN8wIkK1DLWt4N0fvwglyUDW+0ljXQKP71IXLzQyM2ATwMrFP+HCDg9npzHnRHIB++aX/zIvKJwCtwkZABJ5I6Ej/9ka15ichPzAmInYW/KFm8X99TvKxlDLRX25rJ64z6gRaxFFuxm/39TZzib8nGixTxgmNTLwZCM+dL0Qr4v4WjjN37fMmJAupS3f6TvrGYC/i7oVrKsoErQIHkeaQe029e1ovxX0UCNQTCZp8isaHmnW2/7uRSBJ/gOlUiX/hJOnEW52LLqtWGX/RNA3fbY31jSxDMN1iNgTbcPY/hTDKVJ4uFnBq6zzE7ENVi5OSozAecbFev2otz/1Mfg3m+lrIRan3wgEmIK6giWeeoybz3MJ9qop3T3bhwpxKQYfau45jLizidGarp0sFgOnqk0vBnIjWVzE5mXT40oRf7UpiNjpYx6VcqquJ/Cr9Ei3mTbawuzNuof+2vFUYUpKI0H/mWJDHce5mj2eUmRGeWh9O8PM8vtVb8IU5mhcyCBqg9fj0GNG9lKQE64dv8I91ItvaZ21iEOFlohw8rxPHt6B5wJHhstCNwlmgBeu+NafvDXh+wyexi4+e/dKHfE3/CS5sQideBoZDO7n/FAPQYAw==",
+       "title": "HOLLY SPRINGS, TOWN OF Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/holly-springs-town-of"
+      },
+      {
+       "encrypted_content": "EqEICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGWyUhCReb1HFnEjSBoMaUZz2yyp3NjFYYJEIjBN6gw+EPI3V+s+OLSPDhpqotOKSW4dqP5h0m8ksLn2BZ0f77EvWJ/cOvcPU/4s6fwqpAczJU2HK65Kxo7xwKOuXwC6t6nEdR6Q5xeppxS8G/3KeZtVKLkrCUwfwwEq+7QwnEYnTafyeEFHBuvImXp4oukzWN4FxDibsl23nRq2UtTgHB+DBBubdHDjt7sXUzO1uyXs8dolNFl4YZqzGuU9flf0uAQDanS9PruEvnGOjiC5JuWHTAVRStFoypLWLYeNf3+NLMFsHAn6GfqnsTQMGnS0MG3T1ZBayd7gRkYorKB7rAOOiP/GXlUA/FlVN2gu5Q88LK1TSfIOm7BNxwIAmEB15PusEbpUaHeOAaVfyv8B75u8Bn/I5p+CsuIj1/MNem8MbqZRmr4OldDevNLINbgK4R4Rz6fPSaUdd+bsSS3MqO5iJaLCUZdPPU3kVSgC0A8WcPqbGw3lxXBNlJr0QJN71CeP+bXINGGRlFzxU0A/iVYO+XqwehVjZ+hi2ok4Jd1rTgmU9qGljN2LWl1pDobqW8GeszHBcbV4OQVPiHO+WSDDc+7HmqfBA1CqZKZCBF5c3rTMZmYzTVHtU240ERxpgxuS7dkqNZxcNU6bQgsBj93QhepXQsu5oFonQPuGtxGgyj/mSs1Nb46jA3/znmUXKF2XeGbu8knLUJ4jlbpt5MeQaH5Ids8RanDkV1spn6anzxnyxyOobJQuOyEh8p9EMqRrDB9Jp6R+T8Dk12k5PIniY75qipps8H7+CiZ1UOAORJfa2tOUmHE+7tHkDtmYX4LAdu1zGsE7UaIZGW3/k/0t7L1pkLJJskjcrPXvb6FhYIjiJZSWSiMUgz2XQ9QNXFtVnIBcAoZXxKd+G/mD9CLdKSyakOBKdyUb3QQg77vofe3BJCs8McoeMgpkmjlHvf1gyHh3DRLzg/QP7bcCE7bB+y6hkiCDTs7GFvZ4gAPik4K2puc1DOD0jo8de1wIG4J0ZmJyd8yeW96J+bdkf0dv4FebhXt8yqZ3W0G2B0udHNmqE/GjR2dpqmY8M6gAeHkRwYKIS4cK2tluURYbtQZiHF1lLE1qiOF3mCt4gdtTHgAj9hgHng5W3AzO7FI+1Wn5Kt0btFUmyXn6pxc4P6H/W+bAmBm+krGSGhLWn+g4LCtxrH4aYdP6C5yMCnXcL4ZiNukqIAYEosCDWYn0HUjZcpoc6syib3UxHF2apUKlYKBLYdPhbznyxdSxzzc7PfOdYo+fKkZORmdMdOMVT46mInLsaMcApRe/5g6J/6Rk6ZIytKy5lKq2uTHc695PExuzMRgD",
+       "title": "HOLLY SPRINGS, TOWN OF Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/utilities/north-carolina/holly-springs-town-of"
+      },
+      {
+       "encrypted_content": "Eo4FCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDF7VKlETUIMRoa4lFxoMnGls0sgq8CsIBhIBIjDT+5l0ThyYyygGnKYOPblsn+y8dLuE1RuxIxjzP8noQRTGGMDJBDzt5Zsv09lFsrwqkQQ/gx4I+V270nph5ZalR9fvjjFtcYJO+khph4af5GKLxG4n3gZIJRtREkjT7FZEu+XALFY0gxMe7Scu8t7Mfj6TK0ZVog4SVRiiKs4xEVxQ/oe9g5xNoBR2jRBloxey4fOUdCv3XwJQp/1H5E+qr+nfBViRrfxSUGnBIN5U/2Sp1XcAYSMf3LA/l68/HXSMwBfFM1Wsir+okj/xP9QED4z+2Fyd8R4nsWjBuzeqg+SnUPMEQWrRnNGE9f4Cwv7crVQZYJQvlr2CfmUAwbEQTAFVjcG6A084xJTNeaWNuE11Ei4pr9v+kqUzqjVDCjZNXP43nQXekB80RDmsAb65J1lya99s5cEX9oUQKrdR1woCGEok3J+41YsdADLWGQ0dXZ+vnkmKY8210hbMeuKFOt/aq68rYy4ZSd0dD4WDfP+wPYqaRrccuunyBD6xT9faC+345pkDgqb//gFCS0MLF89jm55o+lg2fgYOjVntQCRF2Uu7EwG75VOcO5FiUOgsZc5qD0WSL3/InxE/F7l7TK5yEKC5BuprLp1VH0Et2oTcxw8SjgUIfv7MF+cvI5je7mAuJAb3A45gLf5aPg1soT+gutmJV4CzyPgaqM0bi0V1s9555uKfAWpHUomdB2r/CA79EyntWWP2S/jqu9HAYSzQo4FHMt0F+RR/WqlxGRUG3aaH32OUcqMq+6ILI9Sr0Z2GGAM=",
+       "title": "Holly Springs Tap Water Quality Report 2026 \u2014 Safe to Drink?",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/north-carolina/holly-springs"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01Q7BaY2SeFfv8ZtrPuoAfE3",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01MtSGLPRuLqTYQKNjLGZAtx",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPLw5lQpr71VE8bYxxoMblKogDN3DScCygZ1IjBuZvHFh3tgicIKxFmxTc491xUPi+BwoQMrD4p78DlErAU7cx7bTQpODRGOq6Ehz1wqEu8gGQpNL1LRb1SR/CHegXCoUhgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 682,
+       "sha256": "958290bb932d773d9d4389e3621d49fdf62388a2516b877d4723e4ab8327c882"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01MtSGLPRuLqTYQKNjLGZAtx",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01UGMbhBeGvxydZUnMwoQCim",
+     "input": {
+      "code": "print(str(r)[:3000])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"Drinking Water\", \"url\": \"https://www.hollyspringsnc.gov/2191/Drinking-Water\", \"content\": \"Water faucet The Town of Holly Springs purchases water from the Cape Fear River, which is treated at Harnett County\\u2019s Regional Water Treatment Plant.\\n\\nInformation",
+      "stdout_trimmed": {
+       "chars": 3001,
+       "sha256": "c1e2e4625df19fe4e454752e50e3dab7b8f5a36ace1cd8fd6bb53acdde32bfe0"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01UGMbhBeGvxydZUnMwoQCim",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Holly Springs does buy water from Harnett County through a permanent connection. The NC Division of Water Resources Local Water Supply Planning report for Holly Springs (PWSID 03-92-050) lists Harnett County (03-43-045, which matches NC0343045) as a purchase source. The connection is a 36-inch pipe with use type \"Regular\". Cary, by contrast, is listed as \"Emergency\". The town's own website also says its water is treated at Harnett County's Regional Water Treatment Plant.\n\nI did not check SDWIS directly, so the \"permanent\" call rests on the \"Regular\" use type in the state report. I also did not confirm that both systems are active in SDWIS.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

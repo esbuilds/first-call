@@ -1,0 +1,52 @@
+{
+  "title": "NC water",
+  "notice": {
+    "named": 10,
+    "source": "https://www.deq.nc.gov/news/press-releases/2026/07/22/deq-notifies-water-systems-elevated-14-dioxane-levels-asheboros-wastewater",
+    "date": "2026-07-22"
+  },
+  "frozen": "2026-12-01",
+  "caveat": "Downstream from the Asheboro outfall and through water sales, as the graph records them. Not a water-quality reading.",
+  "caveatUnnamed": "Downstream from this outfall and through water sales, as the graph records them. Not a water-quality reading.",
+  "credits": [
+    "NC DEQ press release, July 22, 2026: https://www.deq.nc.gov/news/press-releases/2026/07/22/deq-notifies-water-systems-elevated-14-dioxane-levels-asheboros-wastewater",
+    "EPA SDWIS water systems and sales: https://data.epa.gov/efservice/",
+    "USGS NHDPlus flowlines: https://www.usgs.gov/national-hydrography"
+  ],
+  "noun": {
+    "one": "water system",
+    "many": "water systems"
+  },
+  "weight": "people served",
+  "figures": [
+    {
+      "v": "named",
+      "unit": "named in the notice"
+    },
+    {
+      "v": "total",
+      "unit": "water systems on the list"
+    }
+  ],
+  "headline": "The notice named {named} water systems. {reached} more buy water from them, directly or through another buyer: {total} systems, {weight} people served.",
+  "headlineUnnamed": "No notice covers this outfall. {total} water systems are reached from it, on the river or through water sales: {weight} people served.",
+  "depth0": "On the river",
+  "from": "the outfall",
+  "statement": {
+    "query": "call_list_one",
+    "params": {
+      "start_id": "$k",
+      "include_emergency": false,
+      "max_sales": 3
+    },
+    "key": "pwsid",
+    "depth": "sales_deep"
+  },
+  "statementNote": "The NC page's own statement, call_list_one, unchanged.",
+  "cutStatement": "MATCH (o:Outfall {id: $k})-[:DISCHARGES_TO]->(s0:Seg)\nMATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)\nWHERE NOT ('DRAWS_FROM:' + i.id + '>' + s.id) IN $cut\nMATCH ANY SHORTEST (s0)-[f:FLOWS_TO WHERE NOT f.k IN $cut]->{0,200}(s)\nWITH DISTINCT u\nMATCH chain = (u)<-[:BUYS_FROM]-{0,3}(b:Utility)\nWHERE all(l IN relationships(chain) WHERE l.availability = 'P')\n  AND all(x IN nodes(chain)[1..-1] WHERE x.active)\n  AND (size(relationships(chain)) = 0 OR b.active)\n  AND none(j IN range(0, size(relationships(chain)) - 1) WHERE ('BUYS_FROM:' + nodes(chain)[j + 1].pwsid + '>' + nodes(chain)[j].pwsid) IN $cut)\nRETURN b.pwsid AS key, min(size(relationships(chain))) AS depth",
+  "cutNeeds": "1.5.1",
+  "cutKeys": [
+    "FLOWS_TO"
+  ],
+  "cutNote": "Relate 1.5.0 doesn't finish this one in the tab: a filter inside the river walk's {0,200} search runs past 20 s. Fixed upstream in PR #1270, from our report #1253, not yet released."
+}

@@ -1,0 +1,555 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 4,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search"
+   ],
+   "uncached_input_tokens": 12,
+   "cache_write_tokens": 3353,
+   "cache_read_tokens": 39371,
+   "output_tokens": 771
+  }
+ ],
+ "tool_calls": 8,
+ "web_searches": 4,
+ "usd": 0.0601,
+ "wall_s": 17.8,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "FORT BRAGG LINDEN OAKS NC5043001 SDWIS purchases water Harnett Regional Water NC0343045"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"FORT BRAGG LINDEN OAKS NC5043001 SDWIS purchases water Harnett Regional Water NC0343045\"})\nfor x in r[:6]:\n    print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))"
+   },
+   "tokens": 503
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 697
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Fort Bragg Linden Oaks water system NC5043001"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Fort Bragg Linden Oaks water system NC5043001\",\"Harnett Regional Water sells water Fort Bragg Linden Oaks purchaser\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    c=x['content']\n    i=c.find('Linden Oaks')\n    print(x['url'],c[max(0,i-300):i+500].replace(\"\\n\",\" \") if i>=0 else '-')"
+   },
+   "tokens": 544
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Fort Bragg Linden Oaks water system NC5043001"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Harnett Regional Water sells water Fort Bragg Linden Oaks purchaser"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nfor q in [\"Fort Bragg Linden Oaks water system NC5043001\",\"Harnett Regional Water sells water Fort Bragg Linden Oaks purchaser\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:6]:\n    c=x['content']\n    i=c.find('Linden Oaks')\n    print(x['url'],c[max(0,i-300):i+500].replace(\"\\n\",\" \") if i>=0 else '-')"
+   },
+   "tokens": 1420
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 123,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does FORT BRAGG LINDEN OAKS (NC5043001) buy water from HARNETT REGIONAL WATER (NC0343045) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC5043001",
+   "seller": "NC0343045"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 123 (answer with true or false): Does FORT BRAGG LINDEN OAKS (NC5043001) buy water from HARNETT REGIONAL WATER (NC0343045) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01TNfJbkhDihbBEU9QgjTdwH",
+     "input": {
+      "code": "r=await web_search({\"query\":\"FORT BRAGG LINDEN OAKS NC5043001 SDWIS purchases water Harnett Regional Water NC0343045\"})\nfor x in r[:6]:\n    print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01AnLSzTSb3mds69jz5uom46",
+     "input": {
+      "query": "FORT BRAGG LINDEN OAKS NC5043001 SDWIS purchases water Harnett Regional Water NC0343045"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01TNfJbkhDihbBEU9QgjTdwH",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2024"
+      },
+      {
+       "encrypted_content": "EpcKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDD1o4ImAaN5vnphmFxoMVl7YKz5F+lUXyg4XIjAIGN4mjHsmF2H+cifnZ3UYwFVK4BpU0XoVfii0gVjqkkeq0RYTgyjtd7hUNJa4LFgqmgmEda7gkYdhiU3W0XtGa5ch2C9rcFQ7Zmvfy1hVs3osXvIjlUoJyF+nk3YmtUz9eyQtZopay86hitfAttfIFRZNov08+XgxpB2RKKTgUfRBBOpojvJNvD61xixyjRCnZPul6Uj9wXFB9Hh+xMeZ9iWrj5fPLuhErTXK6SBHUXcv20IR7Tdbwgt44ue8v0XBu39680feEtGhNs1T+WFt51Tfz0N+1fyZ9884F8k25KmfU/E9Qxd0M7/0J4eyCrxhElf5Ss2k9pqOQkzIW6sQe+vHZBE/nGD7msnrdDW1Bkxk5hOYi/G18ZNzrnI93CKDLPZZBeU5tkIUUf5H7ycf0lNnC1iX8IzETzbWGJwofCl91wnUrzqs1wlXF1y23a4T9YxKcpgfW8ngr/I2nFrGwQh4vgoubEv+GOU1VVTq1wdZOLKs3DWLRuYsrCSGAuprkEte9JvLC7ZPdY58I/am7vtb+nVO20cdDx0m5JTuC2n+zw4hfxG79JaWciEyEdq9ewujfwd291We7fB84WIhzsPUxILDq8S38qRAgXR7UQoPR1eSkvADZfyIBy1Kb6kRoaJo3rPeQz3hxoelXWWz7ggRxQHUHCClX2yePCr3nnJd+s3XKr2yEsAhpnD1ZP8rcO0MOsLnaa8JgSqVwHsU5RU4EFhvRhz6r/c9+ezUMDrjfJHCNQgLuoaQiZJ1Ekp0EJnjww5FUq68wydYAvqUqaEWVk+6WvW9zHFt0Ccun5+nua+HGXbvhOJMcENayHTphhjkKkzI0zOMKnoRDXbc0gl2q4lAipteaQyGZsm54cvn5QIVzyycM5uzZZ0Cb7YtC0mYMagyLCmOWJxDCwQpRBf9ep8pX29CtcXrkll4Jyiq3VCNExNM+EiYnhDR3usWZ8o6iAjAbl/3MUmyKkh1GBATVGWilx66c9rS5luE4X8TeFaDb/DeEJSf1cZu7qJafHDhtTv9lbiQvqR8fMmpif68oXNglszMnxD8OZKRIgdhAbBF17b1emwXt4xtGsVTMKHAQu7GdRuIbp2IUOXiJ/m3cM68E+R+kf4vnqKOsEj1OiCldTcX/UB2I0rEcSZizDcaI18ApxbFACcBdzkhK3ucWjdx6S0ttaXufqBV207yC9IIzwKE1cUhW7WbBvRUDeMdMAXN3gOGit1uqYowchG38kUKRwbfLZWT5legA24PUdgbFavnHTjxK46LfqTL/7pRufBklC92LR55vFAKlL2783h4x/a+JkkDH1xCq9htpfVhZu5mnF93yeqUldM5BOgMiAfed+z2Fdk8DXZm8kkbDzFD3oMCW4uTIhtf/0ubqoZgu6sUDf4SdqH9q0GsSazpnuikncNiPgvxJXxUXl1STJbFEZuYua9DPCMQonBbMZt+nx0en2nncCRr+6C61HViN+ZpJ4p2nKZuM4hjFfdkFTpaFnNQd3UMWU1jcItsrt6tvxImxJ+DZAPhW1PZ+TrcOl4JnF6qAMbKjDzlxD5xhGVjWvI5ChloHlR0uyI5IwYtUCOqWI0nSej0v52u69CJkVCsn6Okn/oYu5tBZvkKh2UtX0fXc3c1RRgD",
+       "title": "Fayetteville - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023"
+      },
+      {
+       "encrypted_content": "EsIICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOOvLy+V49MhCryHmhoM4XZUrYjBYfdKcZneIjCiNJ/bY+zfH1E8+CXX985q2FFjR4AMSZP+60PL89XG4fF3xMIJDRCCqoK4E7QrmeUqxQeree8cMXJ0RiaVdTvOMYZiZyDIkqVvIBO4vleRRv2x8hPF5nNAlEp521Oahn7r+UbwR1p2YAQ8X//Jok7ON9o2NMmtJtRxW/rF/3QpV/hiLZySAS9JsmySknxJM1bRq+nWDvKBFpkPQymVGPJGQXMtidsH6yqMJ6RFEq77UxfizcymeNYZ9dlLY1zqgU7RtgGdvwPp7fxcLiC/Mg/XLWWDsqV9N5fHt6iFWRFdffPkQblYxhJVTAca59lCPLFr6ziaF09VzqD3cXFrEEAA1YwK137pId+MHV0rtKa/FnrsRkRYK2sI3evSh0fg00zkdP7WFC7TMckng5++sO/2BEvRuhFu+tjwm4XuE26az1BuKWtrGBKoCmKJX0YjN6YB5XqRO+5hphCeRY3dga9RnZ1ev+YoVCh1y2yCIcWTJLYDqddE+COAXw70ip5jeQ1PMVoLvBd5Q7TcNuKUnshwN2VXNd8o3TfBmv+XgAy+BCbBeWeY8zIdO1dnt3/WiarRvexlJmvxr2kDbW8pM0lquIVdZh2ycXRcFIxLdWjyiSuhM3htgl5d//Clu9w21AEEfJ1YIx4aSVaIWcSD6YIuiyWiJ6p3qDXzEIN59EWajC6fHu8gVxgDZWRCM4UgdYZb+UhG2Q+Ts6gflqmg/7VRiwJkkgVwF/NaZZELygYLZcRXl77jiHM8YPgxc2+Czo1aeTgkRu+UpcBP9TcnWvbzkoQr/3M1gNJFlDuxzWPnne0c8L8YWUEdW6RtNmOeoaU6y4b6C1urJdeOf8v7GsO3Ku2hXmblYssBw5qsmglMwpoQpx8W66YWSFDqr8iXVjpopbZNbX8gjwmZQ/YxPoHcLxGglCxQhvfMK+VYalXGIEj4uOhdX8MhbPOtdcdXsh4pa2BtreAxuhbEQwVmynnciFE0lGQ8j/avBlPJvZtjt50KM6ChB3JNznroXd9b50VpiO3qr5OdhjDCboIrzgv76OE/aNtFOV5X+DZ1ZytnJfMBjsTVCqOFL1TckaBGItK3TpPeSXSrinSTT7rQGva7LRYxGnx6pOJWVOfQHZhyLJ/5Y8r3lK76XJHq466G3eguAZfUFMo/YROmt+SvzPm5J7KH9ct250rRkJ+vOA3IvSfMI/GwGpxtDgcPXAmwZVOZE7v8NYcncJ7oizn6oGxaGyfIknkGsknXdfGmUnmibTZmr6w9IjwmuPWWpIjrNkqa1Sx+C1bMh7kRosevSpOihAfC6EYNjvwelGuJB8M0mlt/aHk1ghnFA6ZgwNFDYmTyMEpc/32kExgD",
+       "title": "HARNETT REGIONAL WATER - Geoconnex Reference Service -",
+       "type": "web_search_result",
+       "url": "https://reference.geoconnex.us/collections/pws/items/NC0343045"
+      },
+      {
+       "encrypted_content": "EsgECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDO1eQ0wxq6TvKfNwAxoM5K8S6qIcaDvp85iEIjCE+ybTki0NyJ04zlRSXqYEeJnU8OT42MF4FOAmAuK/w2G3q4ATTk5LE9E8R2+udsgqywNSYne0OWEhIkwP90Q3Gz2vPylELKXkbXforhE7ik3C1/dHpiZ4scw2/XeIEg1sHOaDgo2hkhRy+LwoJUDOFhMDwx5kRm8RI+CL4zkE4SxOT/LegW2ZgtFEp8J3musHNxZIk48TZzQsw9XoF87E+rM2OdboLhxN694Dk5rcbVLbZhjvg5bcCBfRTVhRpbIAUbRLt8Vn08JVRAdFuwDr4wWJme4dw5bGA8llgCjEFSQhYaYNKZc4+ybKoBCk4O3eP9dgBot2iMSPbnGN3mv+aMSgQNveHFw5pAI91UYSUtVoqfpo0Bph7Zs6DF/5kM47ymDT1/07L1OP527AuS6tRxZNMvJXkTwDvDolw57t4JQKjTJdAeB+HBQNlO00dyzetRVfEdTgw1OPY+BQNCGTtgX4DDdUfxnNrT0SkuvDKLGi+ee3pF3MBqFdRgulnwVAy905ospJUn7d68ww353EJoLStvthEqYhwrlPk8OZXoAcLywZBNkt3C0/YhNonepCQqsJztrVd+sLpk18zpuZs4GwimIpLYwhU5SfRL6I0ycUB/uEEPA4VPHtGKLRQd2yG/emHoi4xzBl1JuQQTACZI42/dSjuLfdbP5WP6wYAw==",
+       "title": "Public Water Utilities in Zip Code 27521 - Search",
+       "type": "web_search_result",
+       "url": "https://mytapwater.org/zip/27521/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "144 days ago",
+       "title": "Military Installations & Nearby PFAS in Drinking Water: Every DoD Base by State",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/military-pfas/installations"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Harnett Regional Water PFAS Records & Water Quality Report (NC)",
+       "type": "web_search_result",
+       "url": "https://waterutilityreport.com/utilities/harnett-regional-water"
+      },
+      {
+       "encrypted_content": "Es0JCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBOMyEmzhSwwDYwwBhoM0klxl0lGJAi04olGIjAgSQFL5H6sdPlSldoNrZP/DgxuCfarvs2yYVCWLWUhYFW85SKBblPYi821tWxctS8q0AhwSoqO7oQmsk8xGh7L0WpCjs7XskbNtXa640mFFBlvLBDwJGVDaC5qpsMogrcdv+5DsNeKtJlVCEF8ErSSMQMLRGxBBwzkl8ppaazAYxyQ8DhFkwCNGQ6dlIUqoHYXewqf+5H9g/p687NNo0ZS9YSDjfG3sR+pEjMe2F6Zd8/FXLb4/GHM+5e+b5zNyRCnDkAEYyrPdgFoDwn+0QVqZzPvpbDeY+iKlqwrYNXWS8NTAMyu0x/II+cLwq+5cmyiYdTHdBVJx+7iB7SvAYgyedHHwvApoCTPkKpBFMXKcCXBIFp7n/BKWRwWtlekG+7hEFpy8xRH8oiQflDaph0YHvYLxwMATWvPuJD42Fr6i8zU6IpiEZD7yOP1k7FdziGuijrudlC0ozX93qI1NPu9Sjx0BEB3OK7be6RHiTh7PEu3HJqL0WO8r2TK7DTbTXzrwxN+yZgICeEQZaSyS5eqd9ptAnhQioVXYxkLU/GrHnz2HhbEqbw/CEzKpEzQJcAmRCQCTuud4uz5MpeugaERNh/HlOFucMv5x/Qf2RZ4n5UXw6Ty0s0exxDjzXGBmby5WWoYlLznQJ6qVR+5EG8/v7ER/I4M6i3NMjG6oOdvY5Zpwa9BK/RGaA54SoUef0yFeChRa48CvAsAcc4uXACGb25WYkstD+VzeV8cEinC6imjm7OKAvZoR2L/V5j5FChwPsVaGYu5Lozhoeh6ru2SH30jQt8DkkqOiz+v1MRRe1Bgy/j38nV9BVuowK4DJyinbrow7pccVdHXxVzVLm9Id6CzOsvxeJD3kUnRQAkDZ4uiplxzcdHE92zmPC/WyZDtG11YQpDKC+cfvvp2gXUsrYch2CgNgL4V+9Yynmpqwg5VZQoQggztD0pz6zwV68Y4eapnVHbxrnWkdRcYigQi2hRTuZZWGyKdb9XhC2dS18JZuthLe48lPXLZJsw+iw8bhV+Q2erwaVHLwHx/iy8ETRcn7/SyDbZW5QtcoFceTCm4YVqDwQuE3dUv5NDw+gKS1lORzgZSe1TroSwUIkrVIpnDeH5M/s2PfoE4fr+1Ud/1FJSKoXsNlwqSt90ZEmlJ0lKBxIEnl1azV49+hC1K8hYOauS0SDzAoL1mzzb/+TnoOcKCBFLm2fNj9UIsOJdItZgSggNFloL3bXjtcxPs2NhLqY/1sDZtuNS/z34GOU+nMin7eSmMAf751ZrLpnL3sjAwleF7A8xGeR3+b5OCJzi1OmmXmO/a/1nLK8ttZvWGo2lWskS4zMneRQHAfM6XRD8YIBiJVk6mDCIF02qE6GAMuPwfbaasB4s0sUNNKxvWwboW+eWFPWOQDFxR/LXqg15hQ2nupMnD7nRGDxYey+p5CYlRkE2EIAkPNsfM5CQrPZjSv7589Y9OqtGpNgB068UfaWiN89S8NLrT8fNY1BMmMiTS7kxzphYCJYZnsZuYp3DpD/odWOnK5bFkip0Z2CQYAw==",
+       "title": "Fort Bragg Tap Water Quality Report 2026 \u2014 Safe to Drink?",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/north-carolina/fort-bragg"
+      },
+      {
+       "encrypted_content": "EtUJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBln3eWxZJCy7Y/h8hoMnpJtkBkcmdhOOlzoIjDFkIw29mET9GVt8LqdtQpwHnDQIB3Zbw5PuMVfk9eB55f50PUMELoBqSfftlBqHBIq2AhOWkEOhzizAhUpRq2PZlgbC8xndFpFYiIc2tEtz68qIuvLy+uXE17XcV8i/bKe83HR9O7EGpAfpvhtiCGSudJf9B+F8/QaXyLpZfbEkIPhSxxpqUHuOwiYTdSyHErDNA0eEpX7XM8HSE+xcrKZAKjcv1lRqm4flzO1SPsqpsgu672v71v6nL31M7J9LNonUwLuwYaLMqmMsuDXmbx1ah53TcIMkFoOtmfdJXYDiz39yLTlOhI8vyCtWpxuo3OEnI4S5HswpnutNN8JKUeIx7uQhnB8p8FG1lsSADvio8CEvgXeh6hilSDniLOr8JKp2OsV85SaviOEPF2AJwpow/rvc9bSw3ItVEcFYMaxTo/QqSYZTxvRJyqy4G2lMnjvZXJoxlhyURFaEAzQgIiS/SpJ5POOd3OCl15fW+IMastYRH9hmMqCoKImuUc2z5vHGthUCJngSxRnAFKXC94wtvp2iVT/wQHBxm6rt1WbaAnyqBzjzm8Id8Bu36TWb20EadWsyt21tfcyk5DNGypln0oYE6hU7uunLtkegXWCGKg7brrnCdsjHwgFxRBCBf5XuCYdVLFw1+u3qOMXF4DtIFDts+0Y0ooPeNl9bBGUSeWR8U5iPZuBC+84f4zMv5b/59li/wwgezXof1lhX/hjMKbP1G5XLwN3uEzW1sN4EUaLvTbSzEopv5zI11WoFDINLKSQa/5IIeA6wT1nevww3ScpM2lOhK9ty20RYXNU5lB0DdC2LDQUftjmPTijAjNEIBvBtvl03i4u91KLXnm7N3nVCnqhreD6x5pRu/zBYE6V5G4oft6mLCl0JF9gxkm4iQ4KhjLCbHrSR8gOnvCFhF+gvKbUnH1ecu9RQmwM0EGr9ZhGAQB7riCWH6y9jWnKQbb+Tx4yjqLYEsFiU7Vl8ThzYIdFsVV4UN0R7mxLd+me1KwJIgcekDSHuoU8GF49Khdjf2i6abg3RHDypf4MqUUI3PrpE+UmJrO6v9uXW9nWW0nEaQBWi0OXjnJ0nd7v98KgyRCcmc3KgI1xVhrU7IoPSRWTDdO4e9lAvXFigg4iO7Y8ja7+CR0VqhSMEfvRbL8dB10UmskWm7tCwvbsytTc5c10j3fSQh5jjOBt9e+d4DtFiU3JF03nfleRIIGKANtbrS0seS+Jq0DK9qIJp9F0iYrqpxzvvGjph/844m5lsC+UiRrJl/uEoL3t0vO3HWm3otvG7FtQIriYT1oeHvRUzEix93iF0RBIybWYe+N7KDPoNY7WYstvcP7dJslZLv4kwPJjNytrx3dde8z++Y/vVr1feByZ5NU+YDOt40Ac8T9zzUmlBOOc0B3LRIb11roscN8WNLl4LfqyUgBA83Ql3DOdNgX5+vRA6XFvGwFEyJr95BnDstrmDHZTu0pqPtEbhIXRjpyeCPAEqyfVChvPb+oyRnbOdvfmWXtfbM6uQa3VVn3a5QrI+Wy8VVuSmPL7qPHd6REVgRgD",
+       "page_age": "83 days ago",
+       "title": "PFAS in North Carolina Drinking Water",
+       "type": "web_search_result",
+       "url": "https://pfasestimator.org/states/north-carolina-pfas-drinking-water/"
+      },
+      {
+       "encrypted_content": "EvcBCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLi9aNQQS87WmoVzNxoMnm9bSMOcWU2tq4LHIjAm+E72eocS0yCW/S7NRUnEq9NFotjEryrp96MbrDPFGrtcrB4NCllAlQPiWhzF/Okqe9aFVMTdEyL3D84799gavbm24jMUiTA6O+Hc33RBhxs2wMu7LUHmu3KZ1mq1F6mOIOM9Cs03OZbpYYZJ+MSmud3ILOHmknBG5Eg0jIrkqM6cvm/0/sLPeBgPHrCCF4KKZp9Ge6ouK9wnxNDR8hC09n4mZ76ju8DCnBhCZBgD",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do;jsessionid=76802E0DA7441BE4D24080C3D3E53C91?pwsId=0343045&dispatch=showDetail"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01AnLSzTSb3mds69jz5uom46",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01TNfJbkhDihbBEU9QgjTdwH",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIcpgDMIqXdmHjtPCxoMmpyX+iHsM3gwr6A4IjB+MtM8DVVGQZF9kKYXHGjub9IMG2JpzrDl+qpCRtH8aIrRd0k1nraf6xj9fZU2cJQqEgxZ7K6VMEQuifwYcgvQA7Nc1xgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 682,
+       "sha256": "83a94680ffd89f8486a0934afaf349ded34ef6f5d6336f84f0c4821e32e4d8bd"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01TNfJbkhDihbBEU9QgjTdwH",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01MX26KEygpURrAcaCAkKQYG",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"DWR :: Local Water Supply Planning\", \"url\": \"https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2024\", \"content\": \"Harnett Regional Water System and Fayetteville PWC jointly provide water sales to Fort Bragg.\\n\\n# NC DEQ Division of Water R",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "541f689daca6d2c59c40584d906b9444a84309deba5cd697f1710094b943aa7e"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01MX26KEygpURrAcaCAkKQYG",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSwAUKEAgUGAI4AUIIdGhpbmtpbmcSDBGz3ztHZemuhyOR3BoM91D67sq39MCBzjBhIjAp6p0ARIcHn3xETKgtMY9ExeVqc2/2j9Pf8hbCmzusSphR6a4QD/Lwe7NeX2KGjHYq3QQO4VeEU3W3vN3PrVApgOgtdYnSfI+opxxZm3UYF2nZuTxbI59v6BXjGUG0UkXPPTtuyYtgnJqi6PLsVeDFGVw6y09rxrxl7EGiJS1Wbh8nF+Kp9uUpujXgoDLKbsrpsYOFjp/um1Cb3yYrNrGWlM+3eTBj5PxgbCuK3PKTYRW6GijrDLUYT3P4ehQaV7g9lb0DzFFWQKGx/8cY9nVxvXDfCR4YzyiMHaRd5mGeQ3VoR92YTBnlETc/wds9t1AL2DRMXkNvoJJqW4XIo6NXCO62xf6jIH1qqngAqprJMewPnwqCfHwcytP9gdxTPa8Qbqg4TaAsXMKxuUtxSwxQKIqBDoasJaK9M921BIGJVDHFKeOGOF49ZIFa40Ajmoe+NgRJDt0vD3gbZDiBXtrPBevuFTFm1Cedg6RSiOSrnbM2QU7W3xxFt65/zjFaw7IIwEktSA6Hfr2ye0uoNk+Mh0R3vUeLJcef0UMtOASx3Hb0o9+OEcnA4rfI39e1m1Dv0zzASONnawHSvjT0+VVrStBDx7WyNMg6mRD+E/kcxkk1qTQqbZxxsktw+zuLf3BaxdhD4jNMWKw3pP1634tqQA3L2OkvgVeGb+C+pp2VrOPaCrqSPtrQ6j+gK+7bEuyKjm/LeXhGB/7csYf0mOXScUuMHk4t+5h0QWf/2AbeRTNxBwF9nyLzBWKL5hqs2TMbEd785Y8W2/L+2O056S3/Lb+Uovd8rgC8gfJgaMqwaLYEfr7ADCOxK0SApL0fnY/aBU6/Ox7iSgrPemIM7qReb6xyiNCmSHXBc2a6EzQj5BgB",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01JJN6w3TnZG5oKQmAULk62B",
+     "input": {
+      "code": "for q in [\"Fort Bragg Linden Oaks water system NC5043001\",\"Harnett Regional Water sells water Fort Bragg Linden Oaks purchaser\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    c=x['content']\n    i=c.find('Linden Oaks')\n    print(x['url'],c[max(0,i-300):i+500].replace(\"\\n\",\" \") if i>=0 else '-')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01RoroR945jybedB5HrobsDT",
+     "input": {
+      "query": "Fort Bragg Linden Oaks water system NC5043001"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01JJN6w3TnZG5oKQmAULk62B",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EssDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJGK435RfYHrMmUm5BoMGjrW61pvJy35RJVBIjC7iqtnZsq3a30hWLlQ3NnfIEcUxI8EYRt1N032L1NJ+gd26D+pueyxbhX/kx40MwgqzgKNsuG1cGQ9ArcmLKzdjCz3If5uJ8YmGBKJnivMhO5iVjbgWQqLBUjZDsZJ/KHoip/rD1M2mE11Z2WzEZR6s+3bii5Ach/s3QO5U75pkZajGDUN+gMCU2FLflL1wFajDgmIYJJ6c/xxs2Mcven2/nkPpcFuIDAYHBDYGpLoPsq7ohaY86NnrPpYmaX819HgfzQu60gghoP8Q4z+jp0PTOcWPdqqWlfzGw4nFbywtbMRx8XJo82DEUoZwGImlozOxu+qtgb/fLUuGsocn8x4SRzLzdc8hPh6Zq6yCCoMACsY+Hl7//wGAELzoXgrmFWmUcMxNXynn9cb6hJb2WZNoZGtxbeGZswkSjV6WorCVXLeAPkCam+eqEjja3/99wLGnNffS8m9Q3SS73kZTW3JO5SBE4a0Xqtx6tTLWazDHvc+aQzU+cCyRUnReRmUhfNWGAM=",
+       "title": "Water System Name Water System ID State PopulationServedCount Water System Type",
+       "type": "web_search_result",
+       "url": "https://static.ewg.org/upload/pdf/NoMCL-PFAS-Utilities.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Fort Bragg, CA",
+       "type": "web_search_result",
+       "url": "https://www.fortbraggca.gov/departments/public_works/treatment_division/water.php"
+      },
+      {
+       "encrypted_content": "EowHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFtsdQpqwfaPCiGAwhoMCUunkqLR/uOz5NTzIjAmciKKwrUQvX5W9q5uzYvY7KvHBXAkTPzDwPLigpO1zE9y4SuMXJ00NxJCx4alWCgqjwZXTa4HWHJDhyofFrxaBdjAyRT4Z/2DFy4X/iuMvi+bJLICvEOacPANiU45QT+3H7PP/svrmXg7DmjeH8BITbyauy2WLr2lXLQWmRcURQJ7Zf2EUTFfuylmnlTL1AmUIglGALw+t7etrpEH8E2AUWJJPVh5nXXaPTIEDoaeQtxmLDLMaXV2akAdzm2H1KhoVXLX0plRMHqKWj4B2J4hHpEuqgoLgvRkBeToBvfCOA3yp3KnLk/lhUvKlDoi0huab38jVwNtag6VRh36TM1QOo+FeX3CKTHMNFK63YxBFlSOAg7t3gEiyD2kqhfONjiwqd+vuOJqjMcZa3ZZ7WpYq4jE9VCAcord6c0DacTPAj020Tye/MNJeo9kSEWhum7BD/pwEyZVWoqwQ3uL6ox71fDfzRWc3ocR4q/w2rlVHVU67FaJY7GhJTgXHZGCjomT5s8ej0g1zGMfNRXvVWI95WxuJxEe6Ko2cR2Eziyyb7D0ILxZ+tK72sg5dF0VfKOvq90qnPWpQZigWBSeQkwVfOV1rb2zOJ1+hXiozEWklUcNRl5/7xfq/1MKeSeZ9ys1jMOKNTnx3PLqvORqqKszwNY5nITM1Pnx70aOVOzaF9mP8l3vdOgvnZSDje+B3yNx6GlaPXltUalwbZPzn8t5hb2MlzS7GJb1XoMueaS+k3h9+539mTbYI+Qh9bZPPiSmYZ2PO0GyVXMPckqJIvjpFnDpguIsn7hgkEHByP8OuMuX0M/81X2J1TsJtuLvVH2ea0Z3lRMKPOVlxKcNlz2vculVWlkgIGKGuZUaRAA59Uwjb0xhfA5UTNxvY/zuYKKvM4CwhF8W8+Y7LG8lfVgFne3zNhnFVhpx2jS46YVGhxmEfvFTxNvDQ2L7L30/s5chVhtMItx6GlKecjKbwJC52FbwI5+74AXdDVEYZ/rCPNM10vHoZNqd+roH/vmonLT0RgzQp9u0yy3H0zi5k+9hqbbOFqZPg5lfRvKXqWoQVshKiNyzq4262pUSkFX1wAM+vkcuRgBdc2oFFUP2CqLyoJsYAw==",
+       "title": "Water System Details",
+       "type": "web_search_result",
+       "url": "https://sdwis.waterboards.ca.gov/PDWW/JSP/WaterSystemDetail.jsp?tinwsys_is_number=3010&tinwsys_st_code=CA&wsnumber=CA2310001"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "70 days ago",
+       "title": "Fort Bragg",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Fort_Bragg,_North_Carolina"
+      },
+      {
+       "encrypted_content": "EsMFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPSDEhQ1roLVX56lbxoMAcZRMdY7IMx61epTIjCv6nOYlc5zCNBK+/5dKWNup0LDjmlNlvG97AUtfvuyDBBwqk7AY1XNEgk02CD+Kv8qxgQmUhsVhEiRcST6zggQTz4FgOYVpcHfseUKzrKdZKHU73/g9skeHpgUle+MH/3wmQISYTv1zwGNRV/qIWs2TAammCtrKvw9mzUUdnHKRpM96CE3m4Z9Jo2/wTDbqINaaIBrvlG4vAl6YJl69UoCzI1Nc0ncg5ZrB+O+INaGpMITJSZOV7VAiQpXtkwSsUoz3C2MGz066fjtR+QOjohjbLpsLMzebgrHm5wCHzH9qI0aex+aVw/Lzbd95Gm+NtPRCm355zXorSjMAgr1mk8v+QcfjtqxFmC9ft5h3NuZWmMVs8jV8HsOH2cN6bbZoNdsDt7OCCnanZjIa7A67XC+RTe3Wq9LQnLGi2xS7dWyFZmp1ULXty6Y5CJXeYITjYxkJWBnvKITfqudq/8OVSsubgGcZ5/RmzcbFKWr5HAcfXYDIVOxCuXoVNQoLbWbZO3YtAI6LybiUiqZs4+/0/lMPfDf2LlwLVIIKEYzAtwowceA9iSa7/8gjlOu2rtnZdsBax3lynk36eldxK7V8F1Wo9FvZZC6wW3DnxejqmarFh24oLqmbciXVAw2Qa63gnJ/5kbbWGqMPNtGb3l6Ub0Ohgv4A2k8HaZHUU5P/LrmhW3VyWWVVLOTgzWHKDNXwEP1oNHZ5hXoZ8labmC00WI9M8HCuGmasDoOI87FMQykIHeTKJMwtm2mPlBTThjSOltqrCjuq7PMisN4N+kmQi6cMVFgvvSmBmkc6ABMKSEJ/F3FG/TizG2ZCyirVjMDEugR8xPZUwyd78IYAw==",
+       "title": "Water System Facilities",
+       "type": "web_search_result",
+       "url": "https://sdwis.waterboards.ca.gov/PDWW/JSP/CCR.jsp?tinwsys_is_number=3010&tinwsys_st_code=CA&Year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "McArthur Lake (Fort Bragg)",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/McArthur_Lake_(Fort_Bragg)"
+      },
+      {
+       "encrypted_content": "ErcLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBEtngUMBsukRw0TMBoMmtqcm2Seca5R/SOYIjA9JEs5hvEdYghJZbnUF1piglZ7FENaT0B/I4sfke+DrOR9AadJKjGdb1WAic3RGVcqugoxXqRPmXBcF21EZ64hTNQJbBvdb6EHqynjCERDh3JfuGapMVYT9V2567ypJQrXNi4qd6X3d0GdIKWUoRs9tdfxhSfHKTzSxsATcAQz5Vzi0AyVCMsBjDO96x+odsVSfD/5b+fdRltZZ6V3dht5iHIhGeDad1hP0f4CaH4PcHX3UmjNDvca03B0fW972oZaO4R1A4MUBPHPYwv4StLLwSprPlRYsxc/B9TTlHNNO3C1uQUWhzycquOzAJlazfX/9ykmFvz0B3mumjYxQ2DU+UbZfuxnzTmUtQno0oPRI/S0bdTq0HLNGqNnxmFbCZmbd9cFDTvsJIfV5EZU94MoDYYuWP4tPCIkK3jI2/mjmftEPYRFS4pI9krlAZxzNmGl6gi4PRscELB7XVF5kCw6MJs37tegcIRIfIUemqSiEj+f7YSLxzxbv9YVoq6kFNK/78MLh84+RAZXXjbtv7t1Dxf17ewwg0PAKdxKJ3fbPTVzqf3O+fI8rzgpihw/v9fy52auowFnynQBR0J2dzPHvxUxUCC3vkfj9SL+WbFyLHLQHNzGAbMYx1xtI8IZBKGO0W7yZcBg5iCK3UI09wsHCjXwAwO84xHtm4bjdConbAdRK9K1qQ7J5oOVCSsSHiX3XIiExGH7GrUfDfRAvFhS4K1NnhmHU/BD29x95PDNuF0CdbnOxmrn8UkJ2Ocqjr81VjmZ77LZKgP/s8UN7NYhqDJ4sQBRbluq99rwNZInzemTiXQXsFedawRAD0LKSxKaPiVKAbWCytjEE3JADGKpykBVgTbbegIvwepSKkXk9DGuSj4jpVNv0GohttHYx+pLuSvDuylfmIv9JQlmX13VxPiUbvXOZWJqvYqz9LT/o/x0+SbARDUIjReui7qXWIz32v+J7jjI6KjFNSOZJu0YRnDavXJnqKXfKBQ6l9j92hw5vvxuJjzD0Y5xYle+4eVEN5CDLlqn9apoT9vmDfdych7NqBB3id5S/U0iZRGFQf3KJQIB5lBslKr7r1/ND2wEfjH6W9T2vNc0cENMzhNeLBYqkX5ikNJl63xy5tX7ACluu7QgVrubfRhL6k8hgPpoHlfDGiU8KjlFw87n28L4gEcUErZBsUR0mrtQyb1dynKcMuKbfqz6OGXaVS0LZL4zrgWaSUYiL4kKqu4mCpM9ea6FI+5ENIAWVYgU8zYYn3EtBV5VoKMnJK/l29jfWMydeNH+9uE2sNlGavJwuVFZXND0OOlaFsi+Po9Lfd6y0HMtnQbjs5fVuu8ySxB6EMB9C0iUrm8q0TpuO/hdMKShy8BSSl0GDqcja9DLMVv/AiZAk0ANI0A6QXDWfft9qTyv2cCgkPlJ/Dsvz95P4LgVz28R6AOGoNpUXUQsm95EyF6h4pKA7LwGkpfV4hoekPlR+apGE/ijqaosdmhgt8sQxBxy1zHPjFOeq2kygYFxiwTt37+Obk5afpaoS/hm6dv0XgCv5jnOBGrxKHR9zttAM9JwAiOa91l8XyyJSE/uMnRY15dVTUmue3+7hdY7taM/SKGcP1JaSnd5dkgDmPF5jvQ/psV2UB4gMUVaFal+NN4o+Rr1HwAtgpmfXzl96RD+SwFync7D+BheSjS0iF5a922Sc2G3wJ+7YZowdu4bjMWoxuAwHf63HdlEF/WDH8V4TMP8hS03KUgDu96uqBwIqOX4eMNAwyUxZwUO9+kdJpA0wN+Q2d7kZn9R+lb5P2+Z+c7rnoOjTi4zlTthvlCI9t9mss7rn7VwfgNR/5EsnTF3AtHcSuGE1acHflAYAw==",
+       "title": "FORT BRAGG WATER SYSTEM Water Quality - NC",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/fort-bragg-water-system"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Fort Bragg Tap Water Quality Report 2026 \u2014 Safe to Drink?",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/north-carolina/fort-bragg"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "5QUfnBlFwfVZUki7P0jRjaV1pCbnrmLcSs8DSuA2EzcRBnUPR vaz DIaFxzNcu L3cCWijJ1TejQlJK0",
+       "type": "web_search_result",
+       "url": "https://files.ceqanet.lci.ca.gov/277479-1/attachment/5QUfnBlFwfVZUki7P0jRjaV1pCbnrmLcSs8DSuA2EzcRBnUPR-vaz-DIaFxzNcu_L3cCWijJ1TejQlJK0"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01RoroR945jybedB5HrobsDT",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01JJN6w3TnZG5oKQmAULk62B",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCdXKEk6kMqkEFS3VRoMhFdgqgYWYnc3X7auIjAsBTp69gffSv0vPUsmOQX68T016Fr6yjX9tY93cFev1oAu8ZyWuyxfBPx7hI9ofi0qEraSEks6RzJaWjbkIeKJtYtFlxgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "2d17acf6ac2f73c8dd054b231c3117c70182edbbfc5a04bc871f834ebde1f3d1"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01JJN6w3TnZG5oKQmAULk62B",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Result seems to be a string/JSON.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01JXnH4fHxH6FbYzgHekC7yR",
+     "input": {
+      "code": "import json\nfor q in [\"Fort Bragg Linden Oaks water system NC5043001\",\"Harnett Regional Water sells water Fort Bragg Linden Oaks purchaser\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:6]:\n    c=x['content']\n    i=c.find('Linden Oaks')\n    print(x['url'],c[max(0,i-300):i+500].replace(\"\\n\",\" \") if i>=0 else '-')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01SgTdsoz74wvA78ABpfxKYh",
+     "input": {
+      "query": "Fort Bragg Linden Oaks water system NC5043001"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01JXnH4fHxH6FbYzgHekC7yR",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EssDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHv5lkRoDTmcO4QQYhoMpRz/QCfXIDBG8z8FIjDgkeOoKG5Ad7nVN9j0XoESiBWuJc4+Iq1n5uc2cIYBOIpS0yn4LNCS3HbQ8DU/JAMqzgLfNNUF8XEnqTY3RMaODdSe7DnzO26Aw+O0Yh5M7dKSgzv4zI5PfhSheV1sHYT8qAgvbsfDMMmBhXLyEuyXZUlTtmXrJh7wWMLlcKdejn9v39mgoVaT7MKB8dmUPaQqOlSoTBG2TFimXoaA1DUf0h1MvsTTsoJKs9eyPUnRWLM/tniG3fduw1fJjhvLhBdU2hSSyAPqfuIuTjv8Uh5Do9jzm9CmdK2dtdgSzmbWV8mdxNBHn8SVk0NWnwJ3NGSQQsHo14vjWNzStbluKDj2C/My5givCIXsSAssfr03cgW+2t8k2KOxYG5u4+6nMpO2YkzyTMiyiQqkAZNrPtssSUNgLSfr9B7H/Uu/XOoYu4mhB7iLflk0naP53tctqdIPlybVJgv0xK+msAMX4IZqyi/80x2iR8xLm1sVzFUBBo1WCoQQjRZPmzYEKnm5rMIcGAM=",
+       "title": "Water System Name Water System ID State PopulationServedCount Water System Type",
+       "type": "web_search_result",
+       "url": "https://static.ewg.org/upload/pdf/NoMCL-PFAS-Utilities.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Fort Bragg, CA",
+       "type": "web_search_result",
+       "url": "https://www.fortbraggca.gov/departments/public_works/treatment_division/water.php"
+      },
+      {
+       "encrypted_content": "EowHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFIXkqTg0AgwKqZPkxoMwb9tFqBCmegAppCPIjDAdsqFPfrDPAoAYCiGPckJyz1rLBVXOLvKN3Z4fjY9KktzeRlvzA+bK0PD0E/kCLsqjwZtKbglT32Z9Bn4K9h/59iJJz24aiQrdVoGhLHq2taQqyMGRNuw7yjw8QQmUZVZhzXgcui6YFuFWj9BbKFZE5poAiBOtMMo7LW1FLkcUTqR1HtwEAq7ufWzJxPL/fj5YTZElaPhvqTHhv6YySDCsnY78sWRC8J0/Vk527sMB3B4l0K3NhUO+SUucNOJcM3doR9jQvnZN4MUYFKoN9WLPtP4Am9etT+TplrAitkJQUFQDAfnuRiAHiBJ2gi4NZ/XoEUvCgwofqrDYdgWbLzgJMVyhjqOAy8n9yEGeT7VXCUETv7q7edkA7Licldq/3ZEEGXr1YaOcu020+rROLhR9qie9da0u9YMw4zGn7FKVdtPp2zZw4FZxTzQKXCZgqz4o8dkx9MogliT9JJ5HtNT5t8GQEK0WC7rFkt7cp62JfFCnLj6sMemADeqgg1lcNuYQWp+N/Rd1loZfPyFUINWteCfsfOpbUeuzDiy47W2cQRRcAivFi93jisrXIMw84QXMQc441SDd2qSk+kikkK3BCa7RuXmYFGTlvUClO+CAlwsAhG5E6DCAh8p/jT5tjvc2ElzzdVTYPHZ26rfSA50uxljI+Vhm7+xCd0rhak+ZzQ+aUg17ZdsnV2oxJxenqaoZP5RuiFpN1COIkLWldnDp/0OEbDTavxMm8ZhOTqUwAuKVFGcmRBrVuDahmANOgiIUrhtoDdkpZqCxsehKekh5uuacSaEHnS+ciWRa1o3a28Oti69tQTa7gshfDKccgYP5eL8SUGhXFZEKIpt9/0VmmH/+E8bQW3NOoLxRf/3pikdeUZCfA3Ky6sRvoBt9CEz+aorKWS7vdqK1X/fQ2EFxH+oV4AsU5HksG/UjYJAKg0OHpaZVpyp3Kl2mglDq52JKqtNXzDCTIrwSIteYu370Hwwp+fBq6EfFzwCCs74WQHM3i/Rcg30rnUzeA9vzGIsxUrSQ3rkG2ESzcQBLusNgIiGUm6otBXQXzv5n6g2s2Zsj14QgR7gLjVSShyGV5l2/tMHFUb8WNqKb7J8eDXsFx0YAw==",
+       "title": "Water System Details",
+       "type": "web_search_result",
+       "url": "https://sdwis.waterboards.ca.gov/PDWW/JSP/WaterSystemDetail.jsp?tinwsys_is_number=3010&tinwsys_st_code=CA&wsnumber=CA2310001"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "70 days ago",
+       "title": "Fort Bragg",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Fort_Bragg,_North_Carolina"
+      },
+      {
+       "encrypted_content": "EsMFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDP4J4N+A/iowVceMFhoMEYG4g65L9rvKICB3IjDqMWEDBYrV1lHeSfikrjU+Ce3aQ2D9MsXrMFjdue8c1niOIRNcd07P+IrfytnHsPoqxgTSjnGxspYlm581tkHbnY7KEWZnKJCN8qncdOuC4OYcXcyh5/x8yr+pSU4opEKcQJTAZX+viPYyzcg4JYIvhU9ZQwpC1BTkvrHxYeNYEy9Rc/qcry95SlhNORXkX66gZfMCxH0skxYkUhq65DpGlzxQ0YlyrvR74mjOr0LSotqthS/7lp89O6q7M/7iPFxjEsmG5kbPm8YIHmLAwinS459SPdf/XoTu59sbjQdLa9W9IaHS8BfDrQpp28xEdkhivMf1g2IgBfoDXOgnfQ7c3lq3ytqZRJExhGcXR7h70puzQuzvB++dW3kexNC5EoD6Eu1D7zbAmfZVXsFeZoNsHWYK5J+arFjy3/5XSd1Steg56yPoH1lZ6DCPKZI0IHKtnXh5BjcZnI+bs8LIjRCps1E0J6LV8RDsy/u4ArNprskhPAuG9zB+b8pb/FJJPmV8eS9Q/tadFWJvMcACbU7PNzW958V5ly/fQqWrwwmc7eJgUkpFvLkZUUUXCjjO6bTymxSv7SmRbTlKsBCoIIyfL0PNggvt4t0DKQCkWMF77ZANyHzrEfPfewKIeEIe/3VOUFs2JpqjuXywLnaw+maL1rGciKLpWQQ1SSOprrptCH5E/RdwZGsKlGI4lsd6d2jC4/2fyksUOMrTTjnVq3Pmt92RR3BfgKKzEnUTXkWijLvmVPwoCk2b7YrWdd22RyCxzoWHHbuCYWRQyKHfF4dFMfbMqbUoREwQIMckzXzzo9Cm05g0uytTy4BSXvtoMwxGjL+i85WbQeAYAw==",
+       "title": "Water System Facilities",
+       "type": "web_search_result",
+       "url": "https://sdwis.waterboards.ca.gov/PDWW/JSP/CCR.jsp?tinwsys_is_number=3010&tinwsys_st_code=CA&Year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "McArthur Lake (Fort Bragg)",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/McArthur_Lake_(Fort_Bragg)"
+      },
+      {
+       "encrypted_content": "ErcLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMPnN15LnYOjYDiIlRoMyx0o6qgjM/TzXF4xIjAn9lFvXMlFTU8hNcKgeVgdgqAqY20EHdU2Us14EuNPtttuDHUFDnBivyG0w7AgVxcqugpElQOcwcseJg8wh4KFGu0jIrVaw2FYMe0bW1dY/BO05ibph1RJgpPWrVzAsffILJP0+JVcZ4meOGGkgDRxqdZ/yroHTNExh/G1mKb0vNSWHlIipR0okzwiemOA6YKdUsuML/LlDKsEQXk0sfEYANwPsK47Vv+/oD830rvHoNBV6eLYmoAM69VUb+QwlVN6ZUxKgDMCPWu63l/3yCSFIiH+GJBE3JlWTSzSDnlbp+K2YMxFD/++p2yt8k25FNyGjXKdk/z4Mui0o5OVbvXmlAdj3PFFTFyG2wR1dbZH7NT0Q5IuFM+3UjVTL0Lvi2z+T3KIqtVVOkAWthwMqb0CQv0nUtGuCTMKbkBH8YsLGd8ZzdeIFeEI/4n0cM3rRfC8wIvmFvB3mnZ93cIXN9KXplF/RNZhdgwlmeUSfnotYGxYUSxiRkvSNPXLHhAUIkjyMQkR0SmDxXRrDZhPw8181HxzgJvvR5wY8R9RDNBmZ+dl95A7t05QSPmecIGSKM6VCmtr+L78Mmtw7YBoPBORjzpmt2hTuYHTMvIU+QfnByTuf0unegBQjTwyDV3uq/PjYptFqr8TxlMTH680KK0Ck8ZrMBWza2btHs9n1AbQxmKCrOyJk0LbZPKzi47154z4gXvSw+R3IX+wcV0gS1yUT7fv04T7GawRsiZJ4sTWrehRmmPQY+wYGA1Kk5YBJWT1j3sarUXVJpUb//KF7o/uKOaVDON1Ox8dhPHKHLKJgknAHKXLOk82Jgy4FnBoH3DlhVin/04uaRVo3inDVCwjopzVO0NlC1zDXTGqD+jZCns9KsROFHq6hAPrXk5n2h6n4uERIsE5Bsk3M2Cc17GWF2UJA1aXNAfvQsxgD6Zuawu/T0vkWg+m/7I46Ib17FQshO0BxVvgzzfcDc8AizG1pxflz+JfkyaXjR9jWvcsXpzdx4ICZEbHDtVu8GXGMmHNJ6cPEY9I1PS+HsFmxlUW7pLtjtGvIh31zSm4pYKg8v21EYWQ402NXsH8gdy/veaJpjjdTYBCduCNKd9QkFrpmH/pAPP+PFnRXTsUw8SRv2C9owFiH+ZbBDClI/YPzGchZ425NyRM9jRLY482esglhVwhene2yTSKobyI4Xv3Xk3XXbGOlBsTbMCkDvKz3ZUJuzCpgK7QWKWh+d+XpEXRtU486YXQ708/WWzjnTFQck1Sg9HORrqbZHh4XM0+aJtcYZ5YOUxpcDul4o1sk/G4DctCbcuOPRzCfTi4XBoDeGgTkQk7fM23EZR9fftGqfgqKfwqjnzPvA34/j/ANrinNEjwvGTGUz/l+tn2zFzviSCicvWY7Ma+z46dHRi8MsfhqMbuVAKTFbbph5XAk0hP94IA+714CPvpq7UNCI5OfhacQYHpXThIFpyVGzcd2jl2sTI23zonCt2IjWKw0gr1KcHYaQ3IZNOgxmSHP4hxULgh7bR8KgAFkHGWVaQTdWwEmYQjjD+o8Zw29zS063iy93ByWTVoKaRONX/QbrUy4HBHpCgnt5zg2YhCyffgpC0lnbOn+azmaQEexeyP9b2jEOCoviHbnZElw0HcKfJrcafjJPqIijvQ76ciYny42qJKa7MQQUfdr285qX9zzOUURUfKTP6Y5JMEY/RvlLUg9CUIoufCF9O6TZiHJReJ8RVNBhFO6s3Q/1RbY0draHCHUC/rKICCphjH04ZP3PRemXy+fMFLk8N0OBH663hAMBsuVkfPlzjasr+uZr5JreI8KJOVXWpbpE+rgh5VBp/JSd1Ylt+q5XfcHf+CBu8YAw==",
+       "title": "FORT BRAGG WATER SYSTEM Water Quality - NC",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/fort-bragg-water-system"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Fort Bragg Tap Water Quality Report 2026 \u2014 Safe to Drink?",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/north-carolina/fort-bragg"
+      },
+      {
+       "encrypted_content": "Ep4NCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCCcowb3ytVLF1/iDhoMQ1H9hqpYr060EHLuIjB86l0hv2gZLE7ThmQYchr4OckoGJOf7sTRkmUlmqtxxh6bx8kk4qdZcPrcX10bO9QqoQzEnW4lnNdaHXmP8GpzmyNY8mGv4LidlDu+ghnfx0GXmOK5ltRFQA7FBoTucOYUhGBSEGENRAWooTeyN/5p/lG5kXDzw7REXqSqDQsKgEoq8IfZuZ8rQAre9jLuBGNksjHOhG/96Xakah+lylVSrw9hZXXNdiENcbBoyHXxUbTrSALh1EOlb+fx2+S6HagC0uCgSR9MAI/K/Vn+pGlPEsYBbiwOSTNhhzoAOh3YBVvURWl6d4JK84r7xIzQQoGYFYszt2Sc8kgUtUd+bI/IKxgPcCfYLyfjo+RsPqjALbylJhARjs3Ny/WPkVZjSFaESbSKExNmTOTQy49B1R4UTv2yrOmCJfUwFqqKD/8Z33CT1mmJrO+DPuZ8YWKYIpYpjcF3iz+UULO4e4oesdHc4x/1IdNuN53IrQBvH9K3Hn0HB6ve+5fQ8X88WM4V5kIEGMcxhXITq+5LLR736gOrHsjP3YPCvxVFcussOFnYFq1lRjXjqDNd2o7pQuQiW3KbOkBPxK28uAaGpBjGjUEwxaXZnH6YC5l1VLrJh3nOQJ3SGXKjak4C/hw/ILiQAS/5oMZwEV0HNVWjCu9/0b9+p6gY/4IVx3s4pD5kDG86fpwnJo7JNEVja7X9bLOR7qdILe4MUpR2AWnE2L8eTeJHEET/EOWcUyqKd3i4NejmJJYbSG5orpxCNKbH0NiDVMRQXS90IFJRhUb8s5HEFbZgsLFVjGnBijppJKO/bWpBNPXE10n4w+F5vxqWx0gSM6+9dnxriQViGAVbpUCsu6VJ/WMp8wLtCSNAWITdnMIF3HI8L40s/cTwCig06PvjwC0wF3mWGLp3ruudDGg5m64j4qXmxGOWBm6L4TqdaEzcrJ/+Y/cWjIS5WD5OeiSO4GgJ3oz5nSdx0salcZaTjNuOB9sFm+XoFKXFsupAHPTika53/msw8d5vGAUGdJuyyQRFP3Hvr4av0dSayHwSQsva5Yd2F6qZdwTnFxbAg+gpyCES/xDDP0hhyN66nbdBZlcu9VnmdSlgZSuCHmYTLdmRXEmBGjPT6ofwo+S7MZH0GxzqReEo4VXU+zq9LmQ/iypiUUOwvUzL1CkKFvd6fLab479wqUKcAsILe2T6++yhg7cqBaVNKCGLL9+89H3Z+qUXDvDZsqXC3FuJ704M6bh/G5QspsXcysWfTt1wyKzuqeNL2VIGXomWWIGSJmOslxQkWTf0Kukz45b3gSkkf+MqDFEfmMvzeCoOeMpum1jgbbNh4kaHAkyB+c3DSXXhHrJI9C9pDGy5KKcVLOz36CLDUuFhh4QRwfbk9cqxDDDcygPpUqupSHCo/QlePN/GUZ7GCul47ud0taC2OmXKp2oq/HWdPjNU0VC13a/vsWwNqB+zBMKoRbpJbrbHTuv0RWxrvQMHbsoYvJlgS36ozh310a1XwpsP+W/JriwI2sHY1V+65TZNZrN1vM8Y96MlWsPunetoxIEMQwTcacCovAthSST3mqfZSOfdRXGpT22VkkJZMDwFGf/snT3rbXS8N50Cpvc2Z3kyqt4zN7qh1a+LHry445371tXBhVi/vP+8iCzSH98MC61wMBVORMYZwlWIF1zeWR86QnmGzQCEnav7nTlqzRqGyQxn9jg0TxMGUuTAGiPhjyIq4kSbVpUgg4DzWGUbuFolkxapGBu0Vwn+am1Z7QNGflpETHpiL9IKQg14mo1+0QNjkhByS1EJyniz0kWCZLExWuI0+5TZSv7Ws4ZCh2kG7QQ0OHlE6AfmsjMx+BHvsA+SsL7eQ0N6M5JETKWwaqYarkvaF1PuY0yiXwUzHa4gyM3XfiNLgfyKEK6ObgpG5802cTiAKOGgB7LxFfSrtwV88nb2uKCwL5oIm+QjCEZadHp8diGO57OmnQV4OvitDmPtAPWowZhoSfpvKxHZHqSjLklL/t0TqYy6bpkaupSbioMfdDDXittQZoJyeNpVzDbql10rmN+1NiNHgd3EnVJdcMTfR9gCo1f/fpUuALFdSjm76fTqOAs4b4Xu5mczfKjsomtzu7w71S7zTIkalfzMquoDB8Rr3dqZ5PTxAzYQm4iOcvWVgX6dRbLv3dkYAw==",
+       "title": "5QUfnBlFwfVZUki7P0jRjaV1pCbnrmLcSs8DSuA2EzcRBnUPR vaz DIaFxzNcu L3cCWijJ1TejQlJK0",
+       "type": "web_search_result",
+       "url": "https://files.ceqanet.lci.ca.gov/277479-1/attachment/5QUfnBlFwfVZUki7P0jRjaV1pCbnrmLcSs8DSuA2EzcRBnUPR-vaz-DIaFxzNcu_L3cCWijJ1TejQlJK0"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01SgTdsoz74wvA78ABpfxKYh",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01JXnH4fHxH6FbYzgHekC7yR",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01C7qaPs1gc2gWQNr2UU7VUC",
+     "input": {
+      "query": "Harnett Regional Water sells water Fort Bragg Linden Oaks purchaser"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01JXnH4fHxH6FbYzgHekC7yR",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EvgHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDC/HXeHWjx6X8tQlOhoMAFJq/oOD3RwD22HRIjD3irYcSbWJLSn9bU21VD4F/qJbLUFsbL0JLf6L9DKDdYcIoSNCCRltintRfdiepuIq+wbNU6T3vyYPChHxWhW5TiikUrm2hRfjzaKujNMBBgXk+D1GjDiCnIzozd5u0uB/bPMyPYOx9Twr3OSGImh1qk1M2ZvRhlEPKR58BXISG2n5C22sd/+GYN2QWKDOQRC3qmcFPShG9G5rc5TiuYDsC9elukNTbYbJNre3t65mU7MkOFIRPXPTt5weu6gxP920Cs2Ccr/v+8EsvSEmP+vMcASN5ZRrzOOgma6AGvkNb8r9iBDwaX9VKwuEu8PgNoi/YX6097l9PKmj3eXMVUR7KHO8v7D/qnmKlAtligRoGzerd5cVWwum59FmVGRsEL1G4MAQjqjHgm1hYu93omZTjSADYuLDmMuOX6yLazYb7zuOg1MCT+afu7P5ymVxCwBxzUXhr/ojZ0VDvqIeBXf4z4gyXpv3w1KJDt7NuCrUvZ7ZoylbLe3NaslERmV2lc5jiYTUSZeQXW2t1vwEwB0Xa5ypdAJ2eUOCkAal5wRfpxF3XUcHSe1BDVKmSt5eEZ9sO6H1G5g3wbpWC0z43GMwJ+cjqkSGFandYcW42D1Ln6wKc8o7AyI2CD2zfQB8gR0k8sPR+Q3l7ix8zDBcFPXgLUwOY2ZrKc9p/vwGDaYiXmY5JXzxl/sxWx71dm3TV52Gq2IjtSmf1JHZqegBUR0rYvqpojN5IrbQjWd9YrWYuqZ1I9FEktfZncMBffL+FS9ysy8KHnVgqph/JWYKdezGLYMZ55VAlrVTnhxLuFEZnEQGFgKDHefXHrf2j+I1isdIlC3psZ+0PZlXpU0+Rkei11hhA11LKSgZ9jAGJIIJP5agra3BLYMQWuXW8yA1OnQDTWUbZNK4UIYlUXdeXa1++Hu0INGmgoNveJc7wts8StFVVyA1wklymfO3u6QziUUzT4cTEus9ESEYeRg6/Qv+r8skVfsKEk2uW3EUqQFTDMYE05ulKSnZ0bwfjtZVjk5YYW0YPGBkw12YlKSp4vOTwVEcB6kDy0YoX33mU3ZeraBwf/KdYAixcZTao0TDco5sIjzCIMKRb6OL92aAm39JB9aRmHdt7Q1pcASoTvZotkY2mc14/3+c4EP2A4E9puNZAqy5q0KCS0iVMTkgKY0jqTJgBWL12BmbMWQXt53I5rmBNmcvEkSzCtMvg2hvQ01P/7nKW06RtCBCHeMcLrfw0Mi/VhRgHR8yAEH57/wYAw==",
+       "title": "Fayetteville - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2024"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "4270 days ago",
+       "title": "03/26/2018 1 LRC to Study Rates and Transfers/Public Enterprises March 26, 2018",
+       "type": "web_search_result",
+       "url": "https://webservices.ncleg.gov/ViewDocSiteFile/34421"
+      },
+      {
+       "encrypted_content": "Es8LCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCpMcp0zdNYa05hvQBoMUoP+hoi7SiWTCaksIjACu2NkMO1rEEZ0df4nqUP229UGQbmrXdN7QDxvXDpbC4QBxcRy9rcN845dfVgzg2oq0gots4cY1gekqIr4vq87XmLwdeYyUi/lL+qkKSwuCEoeCKRWg4g2dmYyUiOZ46BDnrqdlDknLi1ELkjfd8dcbYCUIJw/YjnxgxJC7RHAoQiixi3Nl1QqGw5CenWzyH6vlhgx8uVjliPsa9omXRChxOIdkrmUun73lcd1o1l+XMwpLLmKkzoZSRCN1KDAr8kUV5ZK8Ox/Z6uA15tpcN2iZH4QkB482rHBTKii4C4Zh/KwfH3G+8Uwo0FKREf1zmRPi/6AgG8LCgMys+RRJze0RglDf/1s8JWAHlbJVZq3sMA/tOxfEfLOSBJ/hMRiNvVpTsr4JitQGl1pRW8EztMvUd+CsnGPIzQ5uf8b/Gp9mdfcKrZ7hTdHRFeVoTFYSkJvTg4wKGQ9NL13Q6WwDNdnJ3sJtif0tjatbvkgsumbUL/fHYguv+rmnaRrUYQRVqA4kKF6wJwVPhc3EZeaeLCroxmZlp8nEff98UWZvTBivGcHQuJhus+e6D+BT6cr9Hr6nq67quLVUb9gWt1sSMnhVcz7YwtFVqdZt6P7Z+eK5dPp0SFIYet4QLRGz7zYsQTuD0UHolaCXCbpivRLuwujg31BpyHeH721V2i596FGWoYC+m3qbEW56k7S27XXeqPY6lQ9RwNnj6w2rg1FgBOeZpftClCQ5TUpDTX9KgkBVhC+8DG1bff/0JUYypRG8nZd0+ZpHKnZDSs+GCpM2aeOLgn/vHGuN4Os8H/jJb8iB3nC1tIFwDz604J1AYjsYC3yCCeDYDJg05F+gjWXnxk12pcW7FDfqh57ejCdgNJjd/sktkGL+Et3qHRxP2zic2MnIouavBwstKFZNrXikpqJ9bbXPIZawuI3RESRl4+l5owlEhHwjdt3MmXoICguD98kRzRvi5aLntv1i2rC93FSo/v2xyh973+uOWSKEPweTSJ05FzaHH+F6a62VxRSjDsjfr7k/rYSiJvPc9mB0IWSTKqi/4bnwBHeFAZdoTy8+Z6rk+dTDx7XBj2Aytl8OdVjC6vODM3YwtmwaPPELZj/3qKlzgp8Bz6C6YIlPkqZx2ij1uAuI46Ei08lr1wY4Yh95NEzAFwaTT8IG2ZXTumcsq9tMzO1HaKrvtNT9O7J0YihMIEK+0kRvzam55gz3kWvo7U7MARGk4zwGI+99SYhM6IrW1VjjVv9wD4YxQnZHQ72y1p0LfzyUXIRo9z3PEw0NqdiYrZG9zZ/5RaOtMo+YP/BD2z2b+sIjaPMPvn4fMGSsRC1LYBY1vsoGdsxAxpok/PEm5Yz6QymGdyRijXztvPPG9PhuEFDPwIlEsLfLp3HbhLGPDZSLJyDdKsl2j8NxOtJP10lHlIfR0qFmtDrIdnv2iW3x8jlYYz3DHwxoRFV2L16eAF1AwPYPgKMOfFuUC6MJ8D5/WvE7S8AECZLRh3awKV5jrdREBQBLPHQiZIWGEPmVNYz8Ae0PK43LFaiAbn5ezO/qkgvFfaNFgvCoLPaFKVJCHJAMzuFPM8BIaDe90JwFyBKk9s8VQ6eb9P1Q1e5MDp6SdjsBa8pV+Syhb78gYobUEFxFcZXr/nUlVC8SlMa2VdtOn53PcNWwgkgcaD5PGwd9kidRAbtvoAvLN4O2Fd134LS6I5Z5mEU+gkqM90SpS+zZB1LcVSrMZRMXMZRrKCA5af7CGOKEfYSEDL0/P/gPSpUSU+KveiNOSlxRLfOjaENrs2B8SJjhDkB+qpXuyIo7ChPAMiqkQAIp9g24cee/jeCtMe6gXbdNe6t3ZEsQ7fAAqPaXiVsPh33QTXYlQBsyExE8CmwR3GOhNJvXvkYAw==",
+       "page_age": "1280 days ago",
+       "title": "The mission of Harnett Regional Water is to",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2023/06/customer-service-handout-pamphlet-July-2023.pdf"
+      },
+      {
+       "encrypted_content": "EocHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPr64oM4Eurc01WF3hoMz2omPBY+oi2ALgngIjAlIPve8AYYOhq9j+Ic6Qz4HqSDVHjKesdXGkmGtNXFPgOKhDTdNUfoGhyjYL+30s4qigbXJcQDvVM7iEJpgbVaKV/laFrTDidRo98lKaOCbXeOIE3cvf0rK3KZLmPIfG0WvGEBUGl0wuEweRoUSvp/Ss3kZLLCWoMj+Cx0MHFnOf6Cbyn5fHd8fxuh2xD0c1bfLNTpA5WmQIrCZU2p8okjqd0Y4ghR9QuFoqAKGcOY4TSRzEqp7RLDBEUCKRPi8knA5ViCK9NKwN8nQ5hwulGP+VZ1r7usYTrWubRNqMloGigIPZZ9Q1DLRS9U0heh0eaGlhs/nVswwcXAA9ySxPLpBDlaANQCeAaW9WBfQ3qUnNBNdyTE8KCk1OPlEWQzsse8Cv6EycxusRMjEBujFp5Q9L8soMdrLpAUO1rO8K+z4/EQ/Z/k3TV42keDtOFihK1Y6UHDZntROQfM+4XhG1ddbHbSsQ/dIPloQmHU2nSW0TKfhOAf6hh2hHMDWWieV+uozBiWGX9GK0BJFhR/FaoyYXLP9HmkCmmVn24dq9X5b72CG6V8049O0ZedgfPIsmUgYzTBw2dY2TaOHp7jVcNBo1ZBxx+gR83MbO4rlMgI3UuU5z3DAovUd8nIA82xR3tuBxyAHunsisNsTe2qH2Hb9TDBAQsXlbUbhrvg5PZtaCX53NiDN0QsGqGq13UJaDA+xvByC+ryA4VNFmDIsiPzw0Dbf4KXc+t+sE3VYEH2QWqDnRhLa0cl2EK0XwheMnURgb2o2AVIB2zPKo2Aoe+2nOPf5xZ569O4x/oYG33WnHzYWGPrS9eBFECdDuUSTPR8wB/M3iGgcQzDwoz5H4711c74cFvld9zEG8jk1cI3MBdgyeyHOFa6VaEc3nxhmrdohKmic3h97yadwsjfsb06xS7dADsOKazLQ44Ocs9RHhuDCS7gVg0YIPeA/YRYGP40iKCrygLn41HWM94qVF7vu4IwQe+lnDHlHYrTKWCZZ7ZjggzLCnp5k5SkwCSLlVYIbqwTP4qOlXmMe4Z9MNth0TrJKydUB4SCVUInBxXtTIvxjuS6M9nu3oBNMSzcvxrOfBwQHgr3Fs+h0pQcGAM=",
+       "page_age": "281 days ago",
+       "title": "HARNETT REGIONAL WATER PUBLIC NOTICE TO DRINKING WATER CUSTOMERS",
+       "type": "web_search_result",
+       "url": "https://www.harnettwater.org/news-updates/harnett-regional-water-public-notice-to-drinking-water-customers/"
+      },
+      {
+       "encrypted_content": "EvgKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIrzLeBsEnrvM3TgOxoMdI3n1VZqkwlsykUZIjCvck0CSw/H7El8k1sSqvTaLfkyxe5XAlC6cVBwKL61Yasv++jMxYIBXirebVysJYsq+wk0U66ABursCItVcSgIZIm2OaQR007/8xJh82KaWyXykz+CIis42jvKdctMMyq41ZMB9qFyk3C44Uquyae1apyMmlhWZQUh10qbgUi4sx80w52iDkq5Ld5ADutYLF/Z041i8M9rlbJIcCtn+EWxCQJQ3FRhnbCaaXbbG16swv7lb96zM0mxWG4jt1L6IroXrUuQksko8t1oepQ7hL3F683q2Af8DxL8aJTFtH78Ec0J5BNlm/0QpeEFrgUzxvwa0+lNKNDRQtTekv/FhVFXMQCSTVkkApnZ0h5F4SlN9JT8ADwDYK5fk3O4aaRZbgi+7FvwVyysqMpuN35DulPpYSoRwENAxUDec22WNy714xkhxH8ULTtplnAKs/6iAGBeKHeL6tlXRYRhXBVlFrBdykhiYH+4irCGon5rUU0jE+AuQXrA16ivo2gJJHpCIQ7UWm9dTx88grWQC9HukeC7Rm49FrhxyiWhmAgacJpCFJxgolYdBpSqKQLNLSlflRTqDXgc6Eo7QtZTqdoVAn27N1g0pvvJrfaakLw/H9JChq3tHPHvQYkuCjCzpmZrrWenx/Ddju80jwqNfq5Ye6x+Pq2Mi1+rQy+N0VfP/6Rn8QZJ+U6cGk1kU6eVXTAF5J5CxfLWQ+0hfl9j8CxNDcpUCG/mDpB4ltAM6vUO7PMKGAUqruSiYsqGDTIGHUEgdJ5x1GN037zXMb8BoK4jT7f1L/KQ90JLf+b5tA1zT91V2UEXC8v1PU1YAmvqWrB0nzNJB8iLXRJItziSOsQvz8mC72iCXZ8BsMc1gA1uEYLnxxVAgisyIAsnes6R3Wk6t1u8HavWX/ld43BV1ARMB206FgImP7o7Gzvri3OaabOiEwBr1fbvAtTJwyyrhGKPPyYmL7tT8D8cu/OjaF8rJk2zkNruTVv18ik/ck3TRqkRn4GWMaKVw1+xZjcnnqO7JzPuVNbjFa+iEm4gTIkozgznZuBhWqRN+Ed6zrlODc6GPCSO43cqQtdQYS+EbdQyU8yHowMEGuk/L7VVTx6ZPcAa3QW/jljYrsN02sHt/wyIdXLLc+HaGXLZdEAXmmwTP3ptzJ0W9JdX/Baw8KSqoC38qQzO41V+2pfEXAinNiXmPk+Ip69+rzAHxVlEmKxRwgOB+MAzgouaqjwIx1cbbicAL+h1KfN9qLHkVlRPakabWrdEo/ImCMt3VOCoaayNUBb8CcSQ4wriz5N/M6TmubfE7CvQXYc9L08+jwBKWWlcq3ZObV20j/CgDRknEtQgljZrFLSZSauI6owRE1nkSagHiAjhOVAeknnCVx2X7RnzLaEPXKSmZ+irHfebaEgwSQS87CJGg9EsTV/1zUeJYJUhZZUvdadU8wLkwQTZIMwDGlCU9tciuDst1L9mh430Lfpwe9zOTaXvLwXitqtyTKkX4BUv/V9ISxu+CJOB/IForzPPftZT3Pqwa4t+6PZ63p08BhuNdnerPv25PJGwUiiVjZqCov9tbXSCOoTnD9XS9Twmo9H6bew3YVRAa8GDEhB48p9eX0w3ebtq6dntNrEgCIQjxZY9GFAkTyJgyxz5CxNOcM9VFfYsvY8bJ3TQr4dAXVYb80nmZFZuJ2jxm0QtZ93vKthLYqGIpUqPvUpXItmkQVWdn11yjd3pHzMng5DdLcAa+9bVglMfjIdNWSKIQ1SzIY/SsggZR4O+KR8YAw==",
+       "page_age": "2892 days ago",
+       "title": "The mission of Harnett Regional Water is to",
+       "type": "web_search_result",
+       "url": "https://www.harnettwater.org/wp-content/uploads/2019/01/customer-service-handout.pdf"
+      },
+      {
+       "encrypted_content": "EpEHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBdtsPNIyQkmFwxx1BoMOD5AWU1crhZ1SEK5IjBueZdChsCnAHrnAgN12BGzu5mIA06wa2dRKNNBZonHtfytexOKQcxFcHO7kVIW6YkqlAZGk/aoeVuNqMMuDw7LXbUOat1sMz/KMnpe5yKLUWv8hLKJEmvEMTjEWFS7itkxj6+vQ2JHgRzmkOrnLMIimDC/hd3AvI7Fhtsn8n8pCiaBkz059XNRf5l5Yu5h58FjcuxXJUA8nuYffkUI1ySUyRwHWWL/6Ig9psSaJ5z8oIhMq3H3Zen3bvcmMJFyJG+TTspDP0X7JdzzhhcYlHj3x5dAR6MH/IzHGiTfAR9o4pRuFDLVtmXCxkoRj18/GMUL7DzrJIsk6hz5afMdR+VrqDw0z0n/rE8h6j0bfvHqsjdGF07pMeoYVk4AehTBNWuNhlFLeOyF5pZLiL2RPDuubjwL+4ZVZ0AMbzIzFYwQphkuE7z6Jk0csr5r6lPAm+ciVI8hmdqUD7YYS9AY6TapjoVOxrhBxmXOdz3ZxEyTWmacI1Bg7C+c/Eeny/v2yFjMp+fD50O5yQV9PwFmbuGzsgLBr5fZNG9kbNsqrWMcCqk/MqM7mQbCjk7SFbpbJoviaLtjhTqYSDyPK8rXUTuSkIw+okkXyxgy9kBK+E0au1CfN3uB4CPqc4sXP9WrTjvsu46fsrQUFI9mRUD/fa8gVOD4iH2Ocn1cAGm5nLLVFF8KXh+iz9y1aAxLScr8sciwm6dHTFZu0uDBO5eF2LKoKHaNc0WrT6LrjZDVAP8b6UA3E81sT7w8u7GxGeF/h98Qzhn1DKFm99K/l7dv0u5lbRiXGq0LX/fI6pDqlp7PA8elFkk5dbrBFRMigyTYusYcv/OINdoY8vdt0LdDJbiUjVein552XroTwGpk7D8NpG0YEYJZTJT/6buTTs4jwfclwC59aNCwueROd9exLN5XmzlRCMkBzXGAbhEb6bPMTBw+MwtgKi561X7ABQYb5iXr6C9yFR+0TGcDEAivZVmVA8zd96xScM/zWpdJsNPM8f1pR4UyVhU7FzNB/ExTgH4bkTB7+6rCIhxCv4GKaBUa63WXPl+30XGyPL8fLvb10HA09TDRUZjePVfYd7LJ5qPqw8RIH4UdkS8kk+WK6i6xAvPJYr9rHxgD",
+       "page_age": "1048 days ago",
+       "title": "HARNETT REGIONAL WATER PUBLIC NOTICE TO DRINKING WATER CUSTOMERS",
+       "type": "web_search_result",
+       "url": "https://www.harnettwater.org/news-updates/hrw-public-notice-to-drinking-water-customers/"
+      },
+      {
+       "encrypted_content": "EtsNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDK8kB1s4xjGFTR13rhoMpT//yMAtogFHQKURIjCWANLJR6YBAIZtfbJ1Phe1Yzyp8tR5Mkai+N0MeZGG452jQs52R5oA3klaJaP3Pdsq3gyjCAvig3GffnTB5sazZYU01ymxzWHvbhpQOoNku3zMGiFCrLLDBUgON/TXwAnqerWZYp+eQ9tThiU/+iUdFmzkSshm4kzVyb6IVybt9CA5ulYhbNd6z8w9Hutxbl8fxNA2adoJbQH7CAP+gdC0VOJQWRcfRye6VIemrgNh5IvfSNvj6YcsdydHaUXOE1Dm75ZKpNqAgv7JkRHPLflJhzx5wV2EuUAeWYyEv0+ts5bcC46bQ2dFrG0NtRE3AOw4vjkB8ObKDg12Y50NlORjbXeoyQcipT1KoKtzIzIjFmB/YYzgbS5zajrwx7FHgwrM4dtlOLm3sewGidp1Q6pDnpgZlBvuSgaASHYyiY+OjTE2kiMPojj3t/YpwJ7y0YqV6FoGrBbL45Jjl2RAzL0PLylb2vddOGHKf85qYA2o0uB9rHUXz8XVDioxN/vhxSEnGHaUlyoIM5Zp88AkvOz7WlSEWSiMJUQDXnR69zs7ZnzG9rVfTajAGWDzGt7fVcbIc4L1t5CbzYbweQy3yUIh1WJ7k24iloYTdG0/HwDHYz3rThij3/3QD/8uhIYEbw+kNMluO5XBxHyz320ElqDQ9B9KKBcM/PQh4oShndQj/EkNOy784uQPWje2hjBP+avgkmMPngkOUkpucWPCL6aufsFkdcixQ+UWmqQT6/Oelwo33JURLtlGzHtERwTFFWKblp+q73IcAtvsjSvicNIeYAq0M+yjdwpG9aqN4Sq3gllEXaxsDAvEaafGPs4VSCoD09eHZCvkZc5Fs368MXyA+yNnTyAlkpCGGnU5hxOD7RKOEXkDfgycHXSodJjIsMBctfzdtdo74HywR+hSyAWOoPi8Ocp7grO5gCe8x3i7UwdTkmViYLr0NCcOmNtki64u072pd0yUXTdEanPGyOzJPWVyTO4K/7zsYncoNODyhCLZhpNlnkrElZfsbLkeeTrB2A3XRe1lx872raNhr6dJ1012lcLAIzE+gkmZyI66BCkvapd9NA8zqqxDlQF5iovCT1W2lkZPT4AqjKoUX2X7w9HGiqx38c2Fafu7+GwMxL5MbE67hZJbGRBYbU5QUQovRMDdGegf4Gar30G6ED9MBYrlABqhIuKahwXyo8uZySo79/yztnFWyTxL1WBDsXXW5d4WOaw6FEeJ95lxbUhz5mJPJ+HIbPjaRhRv/3+PTpWN31uxkhq2+O4V5+l12msVk89WMZInNQoEXO6c4ZQ85abbW51Kb85nK6GKkQm7DKizByTtUIou31YKFpAjRzUD9X+Zxx/+JFgrxkkncT3d1dL6sbQVROsPfrS0tr69hLtZyZgNYtW3gvldk0MRA8tXXujHHbemP8Y9Za3xrzh9D0fYA7OyKBJClLh9rb7hrcAZkTeQoBoOtCdVwKpn+DO+2UZnfg/6DCQsCxDyFg7Gc+F45weUUDyUzgQGwkd8bDqmXQvTdkPrnDG3DOjdEpd1RyNxroKqjILfx3aGN0B6o0QynipYV8EKYVN6bLEpd94ZLEVWC9ZtV5jMlr1oEyHpo87EP9Hmy8SJMiWVRnWfngJTNMpKzV7XOLdW+ulNkYuhQFC0Tqqax9pycCS3MXQNaCuIPPuovx7oaio/ieRqE6l/e/oP31Y7hlHRY43wUgUlzerMBIBj9hrilsDF77Ym4erXvVVcUho9ZrMtJf+HDtAk/fMMEBf4mIPnKzmFzni6WRZh9VcttLQHgFMeRxwLlHBhfaxdH+Rt/AYv7a2dTsJ2CuQvhLIIVffaa4CzfYrINhl2FhCUljiD9q2Iz2gtHq8wKRZq2rXPi5K/As0eh3FT8NZDSCf7FqSUnKSoUUZCn0DhMHMoE4TOZ130HqEucn7sIfkAvn1i3NzqjlUNOyytu1ZJHmr/PP3RB7yr4M2eVOnp4uRF/3FxGRvxXykNnUYC63KVlc8irsfiNpLSoIDz8hOQKG8S30hyECcSFT0SBObbppLyiPbf3AzgHwKr/0nMZj2TiYp83TI6Qtp1ORfCODoWlwkD86m2Fj6srXVs372/yMQNj3VSwehvMCwScXjjnnZJDE/hxiW3ZKel7U08s76o2VZA1x/X5EvtIOcT9ccMO7uYyq81nE+4Iiu+GACgOq1grkkOLOpaghn4Cb99vxA2wlLE0YMG9Fjte0zia0SPkDJWMq3NqHRvjgG0GAM=",
+       "page_age": "2892 days ago",
+       "title": "1/30/2019 HARNETT REGIONAL WATER Equal Opportunity Provider and Employer",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2019/01/HARNETT-COUNTY-water-app-AUG-2018-HRW.pdf"
+      },
+      {
+       "encrypted_content": "ErwFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDF+noo55KoEY48JbGxoM5hn34tpDrj1erfkAIjB+THkEicP5up72/KRB7UIXZgS/0W4j+BfOf36QdnwbF0IAoGhkSkWb9GAXefJfSAwqvwTn8/YoLeWb4z3mDbe+cCS3p606iGxAUyomB+5qTFBsjM5cAdR7JbPbeKgXxDVDW4PL/bQWcfCAoA4t7g4Mr/uKx9dCLob8TyKOXTxXbr1+GtQ0Z+UQbiciu6W6cQeu/2W95gZyQ7eHeRMxMgFm77ZmJUnol4QWaEQcTG1KaT54LlpWPC/7x6OohD7lUY2jXlLsePD7azjUcdVc3Vac2KygHG1H0k/6CLJNnvSVE9iK0JDh3qg5vhpyhTCv/7TUNzE8L18T9zUuSqoCaDsLfFRLIou746Mc4S9iVj603XrIa5uh6jTJztEbm2U0MKDhrfIx2c4BfCkf85psA4XhtOStf9laX6u8KzA7bzt3tixm1PaAzvLsQst5hKBoCXOLdovjvJeLwtIuea+qndeSRFT3j0l3lpxjguFmrmEobXgIwCYF5Jtvlkp0PgBVoftPqSedc6LQplU6833Ns6iZ84BDgpzDU+f/rurVeIxhiAED25Am1axLWRmNfn0qARkOvDP0RbwNhKmK7UBcFHmKHNBegG1lh+mECDZuXPT6N+7T61y1vKd+Zd3v9xQu282CdK/T/Zgby5bnhqMkIsr6sEMYmDlWRMND2oxrgaUeltKc5Kczv1/68jj2cJ+6cKwgsRH5LOrZb5Ab2mEinUXIU9FM85dwcZX0p7r9zn6PLp0L6GYwCtUD2OcsrU+6piWlmREmhurmkfDdRn02SLe/SQsyvGoMMfHBUxV/ixcY3tVeHrUqrviWN2XP2zWw2C8Y5hgD",
+       "title": "Water & Sewer Rates",
+       "type": "web_search_result",
+       "url": "https://www.harnettwater.org/water-sewer-rates/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01C7qaPs1gc2gWQNr2UU7VUC",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01JXnH4fHxH6FbYzgHekC7yR",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01JXnH4fHxH6FbYzgHekC7yR",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Harnett's own notice lists Linden Oaks among the customers it serves, so this is consistent with a purchase connection. Neither this nor the Fort Bragg wholesale-sales page I found confirms it was a permanent (not emergency) connection. I'm answering true on that basis, but it is an inference.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

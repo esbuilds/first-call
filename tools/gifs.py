@@ -1,0 +1,228 @@
+"""The Devpost gallery GIFs: four short loops recorded from the page with tools/film.py's machinery.
+
+    /usr/bin/python3 tools/gifs.py [--out DIR] [--port N] [--only g1,g3]
+    python3 tools/gifs.py --dry-run          # the GIFs and the text each one asserts; no browser, no ffmpeg
+
+film.py records each beat by screencast, frames it with its camera and checks every number it asserts; here the frame
+is 3:2 at 1200x800 (Devpost recommends 3:2; gallery files are 5 MB at most), the viewport 1200x800 so the page's own
+text lands large in the crop, and there are no lower-thirds: each frame's numbers are the page's own, asserted.
+Each clip then becomes a GIF (ffmpeg palettegen/paletteuse, 12 fps, looping, the last frame held 2 s), with three
+stills pulled from it (start, middle, end) and a contact sheet of the middles and ends, FOR-ERIC-gifs.png.
+
+g1-river: Asheboro's story, within a radius, down the river, through water sales, to 77 systems and 1,322,885 people.
+g2-strike: one sale record away (Harnett Regional to Johnston Co-West), 77 to 61, and the 16 that leave.
+g3-ranthis: the any-graph page's "Relate ran this" on NC: one statement, 77 rows, the walk's 157; the Cypher; the plan.
+g4-fixes: the race page (tools/race/), the four reported shapes on 1.5.0 and on the build at --race-engine (or
+RACE_ENGINE); film.py's race beat. Without a build it is skipped with a message. Film only: the build is not released.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import film  # noqa: E402
+
+GW, GH, LIMIT = 1200, 800, 5_000_000  # Devpost: 5 MB at most; decimal, to be safe
+READY = "document.body.dataset.ready === 'true'"
+
+
+def park(ctx, x=40, y=None):
+    """Where the pointer rests before a beat: off every card, so no hover shade sits in the frame."""
+    ctx.mouse = (x, film.H - 40 if y is None else y)
+
+
+def setup_strike(ctx):
+    film.setup_asheboro(ctx)
+    park(ctx)
+
+
+def run_strike(ctx, ok):
+    """film.py's strike, paced for a loop: the cut, 77 to 61, then the grey rows of the 16 that leave."""
+    page = ctx.page
+    film.cam(ctx, "#caption", 0, text="#caption .line", pad=40, minw=560, within=".right")
+    film.hold(ctx, 0.5)
+    film.glide(ctx, "#caption [data-cut]", freeze=True)
+    page.wait_for_function("document.getElementById('answer-head').textContent.startsWith('61 ')", timeout=30000)
+    ok(0)
+    ok(1)
+    page.wait_for_timeout(200)
+    film.cam(ctx, "#caption", 0.9, text="#caption .cutline", pad=24, within=".right")
+    film.hold(ctx, 1.8)
+    film.glide(ctx, "#caption [data-show-struck]", freeze=True)  # the page scrolls the first grey row to the middle
+    page.wait_for_timeout(150)
+    film.cam(ctx, "#sheet li.struck > .buyer", 0, text="#sheet li.struck > .buyer", n=4, pad=30, minw=640, within=".right")
+    film.hold(ctx, 1.4)
+
+
+def setup_story(ctx):
+    park(ctx)
+    ctx.page.goto(ctx.base)  # the story's own pace: three steps, then the finished list
+    ctx.page.add_style_tag(content="#__cur, .__pulse { display: none !important; }")  # no clicks here, so no pointer
+    ctx.page.wait_for_function("document.body.dataset.stage === 'radius'", timeout=90000)
+
+
+def run_river(ctx, ok):
+    """The whole page while the story plays (1200x800 is already 3:2), then in on the finished caption."""
+    page = ctx.page
+    ok(0)
+    film.cam(ctx, (0, 0, film.W, film.H), 0)
+    page.wait_for_function(film.DONE, timeout=90000)
+    ok(1)
+    ok(2)
+    film.hold(ctx, 1.2)
+    film.cam(ctx, "#caption", 1.0, text="#caption .line", pad=28, within=".right")
+    film.hold(ctx, 2.2)  # the push lands, then the answer holds (the GIF adds 2 s more on the last frame)
+
+
+def setup_ranthis(ctx):
+    ctx.page.goto(ctx.base + "anygraph.html?graph=nc-water")
+    ctx.page.wait_for_function(READY, timeout=120000)
+    ctx.page.evaluate("document.getElementById('ran').scrollIntoView({ block: 'center' })")
+    ctx.page.wait_for_timeout(500)
+    park(ctx)
+
+
+def run_ranthis(ctx, ok):
+    page = ctx.page
+    ok(0)
+    ok(1)
+    film.cam(ctx, ["#cards", "#ran"], 0, text="#ran-sum", pad=18)
+    film.hold(ctx, 2.0)
+    film.glide(ctx, "#ran > summary", freeze=True)
+    page.wait_for_function("document.getElementById('ran').open")
+    page.evaluate("document.activeElement.blur()")  # the click came from the DOM: no keyboard ring in the frame
+    page.evaluate("document.getElementById('ran').scrollIntoView({ block: 'start' })")
+    page.wait_for_timeout(250)
+    px = page.evaluate("parseFloat(getComputedStyle(document.getElementById('ran-cypher')).fontSize)")
+    film.cam(ctx, ["#ran > summary", "#ran-cypher"], 0, text="#ran-cypher", top=True, pad=14, maxw=px * film.OW / film.MIN_TEXT, hsnap=False)
+    film.hold(ctx, 2.6)
+    page.evaluate("document.getElementById('ran-plan-box').scrollIntoView({ block: 'start' })")
+    film.glide(ctx, "#ran-plan-box > summary", freeze=True)  # the plan opens under this framing: hold until the cut
+    page.wait_for_function("/\\(\\d+ rows\\)/.test(document.getElementById('ran-plan').textContent)", timeout=30000)
+    page.evaluate("document.activeElement.blur()")
+    ok(2)
+    page.wait_for_timeout(150)
+    film.cam(ctx, ["#ran-plan-box > summary", "#ran-plan"], 0, text="#ran-plan", top=True, pad=14, maxw=px * film.OW / film.MIN_TEXT, hsnap=False)
+    film.hold(ctx, 2.0)
+
+
+BEATS = [
+    {"name": "g1-river", "secs": 13, "setup": setup_story, "run": run_river, "want": [
+        ("#caption", "The circle holds 2 of the 10 systems the notice named."),
+        ("#answer-head", "77 water systems · 1,322,885 people served"),
+        ("#caption", "The notice named 10 of these systems. The other 67 are reached through water sales.")]},
+    {"name": "g2-strike", "secs": 8, "setup": setup_strike, "run": run_strike, "want": [
+        ("#caption", "77 to 61 systems"),
+        ("#caption", "HARNETT REGIONAL WATER: 16 systems leave the list.")]},
+    {"name": "g3-ranthis", "secs": 11, "setup": setup_ranthis, "run": run_ranthis, "want": [
+        ("#ran-sum", "Relate ran this: one statement, 77 rows"),
+        ("#ran-sum", "Same 77 rows, each at the same depth, as the walk's 157 statements."),
+        ("#ran-plan", "ProduceResults (77 rows)")]},
+    {"name": "g4-fixes", "secs": 6, "setup": film.setup_race, "run": film.run_race, "want": film.RACE_WANT},
+]
+
+
+def probe(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                        "stream=width,height,nb_read_frames:format=duration", "-of", "json", path], capture_output=True, text=True, check=True)
+    j = json.loads(r.stdout)
+    s = j["streams"][0]
+    return {"bytes": os.path.getsize(path), "width": s["width"], "height": s["height"], "frames": int(s["nb_read_frames"]),
+            "seconds": round(float(j["format"]["duration"]), 2)}
+
+
+# No dither: the page is flat colour, and a dither's noise on the river map costs more bytes than it adds.
+# fps first, then width (the brief's order), with one rung of fewer colors before the last cut in width.
+# Widths with whole 3:2 heights (1110x740, 990x660, 900x600).
+LADDER = ((12, GW, 128), (10, GW, 128), (10, 1110, 128), (10, 990, 128), (10, 990, 96), (10, 900, 128))
+
+
+def to_gif(mp4, gif):
+    """Palette GIF, looping, the last frame held 2 s; down the ladder until it is 5 MB or less (Devpost's gallery cap)."""
+    for fps, width, colors in LADDER:
+        film.ffmpeg(["-i", mp4, "-vf", f"fps={fps},scale={width}:-1:flags=lanczos,tpad=stop_mode=clone:stop_duration=2,split[a][b];"
+                     f"[a]palettegen=max_colors={colors}:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
+                     "-loop", "0", gif])
+        if os.path.getsize(gif) <= LIMIT:
+            return fps, width, colors
+    raise RuntimeError(f"{gif}: {os.path.getsize(gif)} bytes even at {LADDER[-1][0]} fps and {LADDER[-1][1]} px")
+
+
+def stills(gif, info):
+    """start, middle and end frames as PNGs beside the GIF."""
+    base = gif[:-4]
+    out = []
+    for name, t in (("start", 0.1), ("middle", info["seconds"] / 2), ("end", max(0, info["seconds"] - 0.2))):
+        png = f"{base}-{name}.png"
+        film.ffmpeg(["-ss", f"{t:.2f}", "-i", gif, "-frames:v", "1", png])
+        out.append(png)
+    return out
+
+
+def contact(out, gifs):
+    from PIL import Image, ImageDraw, ImageFont
+    font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 24)
+    pad, lab, w, h = 24, 40, GW // 2, GH // 2
+    sheet = Image.new("RGB", (pad * 3 + w * 2, pad + len(gifs) * (lab + h + pad)), (30, 30, 30))
+    d = ImageDraw.Draw(sheet)
+    for i, gif in enumerate(gifs):
+        y = pad + i * (lab + h + pad)
+        for j, part in enumerate(("middle", "end")):
+            x = pad + j * (w + pad)
+            d.text((x, y), f"{os.path.basename(gif)}, {part}, at {w}x{h}", fill="white", font=font)
+            sheet.paste(Image.open(f"{gif[:-4]}-{part}.png").convert("RGB").resize((w, h), Image.LANCZOS), (x, y + lab))
+    path = os.path.join(out, "FOR-ERIC-gifs.png")
+    sheet.save(path)
+    return path
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--out", default=os.path.expanduser("~/Desktop/Projects/relate-hackathon/build-2026-12-05/gifs"))
+    ap.add_argument("--port", type=int, default=9030)
+    ap.add_argument("--only", help="comma-separated GIFs, e.g. g1,g3")
+    ap.add_argument("--race-engine", default=os.environ.get("RACE_ENGINE"), help="the second relate-wasm build for g4 (served on --port + 1)")
+    ap.add_argument("--dry-run", action="store_true", help="list the GIFs and what each asserts; record nothing")
+    args = ap.parse_args()
+    beats = [b for b in BEATS if not args.only or b["name"].split("-")[0] in args.only.split(",")]
+    if not args.dry_run and not args.race_engine and any(b["name"] == "g4-fixes" for b in beats):
+        print("g4-fixes: skipped, no --race-engine (or RACE_ENGINE)")
+        beats = [b for b in beats if b["name"] != "g4-fixes"]
+        if not beats:
+            return 0
+    if args.dry_run:
+        print(json.dumps([{"gif": f"gif-{b['name'][1]}-{b['name'].split('-')[1]}.gif", "secs": b["secs"],
+                           "asserts": [{"in": s, "text": t} for s, t in b["want"]]} for b in beats], indent=1, ensure_ascii=False))
+        return 0
+    # film.py's machinery at the gallery's shape: a 1200x800 page, frames at twice that, cropped 3:2 to 1200x800.
+    film.W, film.H, film.SCALE = GW, GH, 2
+    film.OW, film.OH, film.AR = GW, GH, GW / GH
+    film.MIN_TEXT = 26  # px tall in the 800 px frame: 13 px when the gallery shows it at 600x400
+    film.BEATS = beats
+    out = os.path.abspath(args.out)
+    os.makedirs(out, exist_ok=True)
+    rc = film.record(argparse.Namespace(out=out, port=args.port, only=",".join(b["name"].split("-")[0] for b in beats), voice=None, notice=None,
+                                         race_engine=args.race_engine))
+    if rc:
+        return rc
+    made = []
+    for b in beats:
+        mp4 = os.path.join(out, f"clip-{b['name']}.mp4")
+        gif = os.path.join(out, f"gif-{b['name'][1]}-{b['name'].split('-')[1]}.gif")
+        fps, width, colors = to_gif(mp4, gif)
+        info = probe(gif)
+        stills(gif, info)
+        made.append(gif)
+        print(f"{os.path.basename(gif)}: {info['bytes'] / 1048576:.2f} MB, {info['width']}x{info['height']}, {info['frames']} frames, "
+              f"{info['seconds']} s at {fps} fps, {colors} colors", flush=True)
+    if len(made) == len(BEATS):
+        print(f"contact sheet: {contact(out, made)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

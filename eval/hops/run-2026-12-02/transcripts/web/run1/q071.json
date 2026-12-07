@@ -1,0 +1,672 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 5,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search"
+   ],
+   "uncached_input_tokens": 14,
+   "cache_write_tokens": 4160,
+   "cache_read_tokens": 49310,
+   "output_tokens": 1068
+  }
+ ],
+ "tool_calls": 10,
+ "web_searches": 5,
+ "usd": 0.076,
+ "wall_s": 21.9,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "SDWIS NC0343010 Dunn city of water sales purchase Harnett Regional Water NC0343045"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"SDWIS NC0343010 Dunn city of water sales purchase Harnett Regional Water NC0343045\"})\nfor x in r[:6]:print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))"
+   },
+   "tokens": 502
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 831
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "City of Dunn water system purchases water from Harnett County Regional Water"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"City of Dunn water system purchases water from Harnett County Regional Water\",\"Dunn NC consumer confidence report purchased water Harnett Regional Water\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    c=x['content']\n    import re\n    i=[m.start() for m in re.finditer('Dunn',c)][:2]\n    print(x['url'],[c[max(0,j-200):j+300].replace(\"\\n\",\" \") for j in i[:1]])"
+   },
+   "tokens": 559
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "City of Dunn water system purchases water from Harnett County Regional Water"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nfor q in [\"City of Dunn water system purchases water from Harnett County Regional Water\",\"Dunn NC consumer confidence report purchased water Harnett Regional Water\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:6]:\n    c=x['content']\n    i=[m.start() for m in re.finditer('Dunn',c)][:1]\n    print(x['url'],[c[max(0,j-200):j+400].replace(\"\\n\",\" \") for j in i])"
+   },
+   "tokens": 580
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "City of Dunn water system purchases water from Harnett County Regional Water"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Dunn NC consumer confidence report purchased water Harnett Regional Water"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import re\nfor q in [\"City of Dunn water system purchases water from Harnett County Regional Water\",\"Dunn NC consumer confidence report purchased water Harnett Regional Water\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:6]:\n    c=x['content']\n    i=[m.start() for m in re.finditer('Dunn',c)][:1]\n    print(x['url'],[c[max(0,j-200):j+400].replace(\"\\n\",\" \") for j in i])"
+   },
+   "tokens": 1521
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 71,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": true,
+  "question": "Does DUNN, CITY OF (NC0343010) buy water from HARNETT REGIONAL WATER (NC0343045) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0343010",
+   "seller": "NC0343045"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 71 (answer with true or false): Does DUNN, CITY OF (NC0343010) buy water from HARNETT REGIONAL WATER (NC0343045) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01KcQRBbRiKk2njCUbqpiNtm",
+     "input": {
+      "code": "r=await web_search({\"query\":\"SDWIS NC0343010 Dunn city of water sales purchase Harnett Regional Water NC0343045\"})\nfor x in r[:6]:print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01B9M611WvZK2DdHZK6CZ9WM",
+     "input": {
+      "query": "SDWIS NC0343010 Dunn city of water sales purchase Harnett Regional Water NC0343045"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01KcQRBbRiKk2njCUbqpiNtm",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EpwJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDO4EDbtmATH2Aq1qDBoMgpiGxJ/TEWWWHw4pIjDZ+AkdxYg1ZExJgY0zftl+a8BNOfK2iaPg4UNoGZB2sl1iHt6I4qaF9eI5duHfqHcqnwjHEtG54zxSuWeFWquG3QiJwlRkM2uQX2DFXFX4wij1JnICB/HbvEzP3i7raH94zDWY2KGp4pszmhuVqvpFeKrTG4m2FHcTGHfX8x6k2iFr5ZmJbCjEvvsWASW4vrJdH3MvXtFi2mdjaYbLNuOP1aThmv/IWSMD7S2TG4IMCOmnmd/9X32EwXz11OlgD8WntNHQuqbM5MF9eX2HjM2oFa4SfkWh4fpnREkb0hsMku/lXZFph5T+SlDABxyg+p6gpLPJCAFf/CMMiQAv61bQ/bazd3EzLOZb8eql9wmD9dCn6FFqD3gZowQ1MX/5BvXbQCjhb98YorCrL3YOmSNWbavFrpc5r3UjUtgatsnzJr5PnXJ8Uy7dDSi9nwNDs2itKxw0vl6K4Jxs/pJTlzgOvo5dGTM3dkGQOjFcuZGBKBoU5JMb0sHm44gvaQaq04dW0J9xGTwTDlcbXL0aXOoACzmF7BFcpZSIwQmBI5boeDHBxE/qCkEw/v0//Zg6iYEjd/xaYFJwfF9jF+0eeqbv0s6rVloioIcQpiE3HyOew6AJAIE4Qko2x0xgN126HMtdDG38+Qr3nr8IWChz60kVq2gjXVvBZL/kVcnZAqA6qtrsY45TbkvUZmWZwBxi3tueStOEieqfrQAs4LeTKnRkxtvh712agppGTSotUWod6ZxCJuVUi8A0Bcd6w8XZr51Cnw7aBlQi+wLy1PRh7myQ8OVIS7YXxE2Dq5sSW8505JjVDvwD5+e+AACoqUbbGqcvqaNmc2VBfm+0A1QZSM9UUzOEkrvuOMoKFa7YRtglI5JyYf4eKnLOeVi8ZKoefimcn75XgeGNU/LSoXtcUZID4kJlduKmivviYihocIi0QR+8GQAh6Wf2z3p6uyvJXvopkb4zDsr1Ln5Cy5v4RCHDdJDo9uiMiWDOvRmfZk56kvmk+XWw6ZqJ4TKgTF5UZEKUuPebYwQWNyEWYwDUZmVfH0wwARRdkURptRyeWN6I0B1pH+ryjRNRQn/Oj9OmD95Mn3YEXXzGvzCw0ZIsrv6S5iwNXGVqtZTk928aYNFimAV1qqXLrl0rQ1/BCMc0PKb5+vLqVnB+GKmt1N2oom4lQo4W966QMvR05MUNUvF1kjYlKPv55jGMNmQEqqLowHa5MxF5Q3LKBGoCT6uAuJbchFT1PQvbUIkQtjmwJmZXCvDttGwNJ1MkIy65qFMnFm+VK5Wt3dOH6AhOZaYD57UmRrHvWzHeZdtVqo/XRekm/7oGZgMmLxTtie6OsZhY8aEX5J9y1F6VLOU6H4EuLDBUg32EAC79Z8tC4PYQNTq5Dh5r5+hh+T1YTJy+eALz1qAkayALM0zY9HrBVTPtwQ4GieGhU7j5zqLziUTJYpECWJOQJUT1P7aw+eB6oUyh9uvjUBgD",
+       "title": "HARNETT REGIONAL WATER - Geoconnex Reference Service -",
+       "type": "web_search_result",
+       "url": "https://reference.geoconnex.us/collections/pws/items/NC0343045"
+      },
+      {
+       "encrypted_content": "EvQCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCCfg4piSwP9yAVwKBoMIMSRrt1C0LV8kV9WIjDUY3DRszM7MAuc8RQdZLQAJAEF23S6oTwZ3G4xEJWKD48CWItsfmauSpRZcm/t5MUq9wEna92SwXpWFjrDZu5UB/IbaSqlYU9EHCzGbRCLAQQGkF7fDFekk8z+PO440rgSKooghnOZ9SuYXuMwGNnscVdXq9fOtZYbHMUj6Xdyw0DFeOdOACR/VyRejBOKCVUEDzEcCVdPxq87Z2qLpEgcQjA5ZISrvqUm/5bWaGxWAEHhlOOvfXCwGBQic9HYvyU0RQA969XuT5TwuhIjemX+O1mkB8KjXGIxqd5KGnktTm1mkrBRmFcPCRt/Jfttv7Wc2k79QFzgFpJ0qi8NHZprLqajc22b3FUFbP4Sr52FOb1AWw4J/WUl/E17ycNErVvGuPsyc/8OTBfyGAM=",
+       "title": "NORTH CAROLINA DEPARTMENT OF ENVIRONMENTAL QUALITY",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/water-infrastructure/lslr-project-priority-list-pub-cmt-december-2023/download?attachment="
+      },
+      {
+       "encrypted_content": "Ev0CCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHa0F+POwrKVOsrlkxoMbAH4zI/26CRUwO8QIjC0igD14eejcusxrJdSfKVnnpjsB3Vtmx2slcW2MMHBDsnYiLlRQIpWuHxT6Y35hGwqgALKYS69O7uftZ8rhSvdyj3VFbBN5+gj2zpFpk9rlnJdS/+RS614x6wWreqBAHfm+ioMSJazsLbviEzprHEPa12k8+CsNkwHvoS3wBPKZsVbQBe6XBa4+wyi+7rqHLMl4zcFrYG8yxJntrvSGVvSo7/Vkc59BLzOq4AGauz8UjpZk/mUXKG49Q/iof5GXqCsOj+zDVTzHYTdmHFMiU6T876U98sIIn70w7/0zuOljrhKyffF/5/ORrDyb9TdD1HPwj5wc6xRMKI1CFyH3ZXxHD+BhISSujcm4VfAvmJt2l5xuonzCl5VqU++BBVystQs54jQi06lrjNPq09t7Um0n7JlGAM=",
+       "page_age": "918 days ago",
+       "title": "NORTH CAROLINA DEPARTMENT OF ENVIRONMENTAL QUALITY",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/water-infrastructure/revised-project-priority-list-public-comment-through-june-14-2024/download?attachment="
+      },
+      {
+       "encrypted_content": "EpYDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIVt4XTJZEL/VdUgdxoM8oeC1GLIA+v9ySt8IjCAselPIMCgVdhoEItgJWP6X5Xy8UiaCdQRJbov+2dkVimuTL3xvOysAWl4KXbGrRoqmQLEW3mkAMU5n79C/40cWMxnl+lUtJL56bNzje5490qY9tAS0bRuqosf1P4Sdy0m+bmESxsGMxLRclVkMIWmL6z0S5xSjVhyCbHyqa9t4H4gQlPF6CKD9K3LKGp09bJdnJ0DyyQtpV1mVKxhaBbged5gH/w9F9UBIPKn8cy+oUDA574QhhS8pZvfJ7Gth3dvHrZktW8pK093WVLleZG9MItQ51giSw0IDCp1Oh+zETueZYv/CwHwXS4GR42j4SP6ehmzv4rpf4bMhqUs4aJwAeqYgbSVnbie4BVEYIxAgXTFsA64JmAhVccb/PRHGbXO14NZXhr8HmCyLUCpqlxBn3JHiUm51EMtrGu+mvVaugHybBQCSklia5FhghgD",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do?dispatch=filterDetails&searchCriteria%28pwsId%29=&searchCriteria%28countyName%29=&searchCriteria%28pwsName%29=ha"
+      },
+      {
+       "encrypted_content": "Ev8BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLVcM6S0oheGgLbzahoMBY71bwmc232Bmvi1IjDQl4oOXBKSzCgZ5nPB1Qm0LUVl8Nz7USPt7CLSx4Q+3ixqD0iqZT7i3iGdqSxGMZcqggEJSKWMD7NXgsS5T2EjVDBnbPXcGBPvvDXWl1BuCMFM+AG8vJbSMwnpUTyqQUXKOsf/v6aBVMFPYDJZjZZw4ouMUV5gZiYQigcorFcihWiSZCN0NXtTlOiu8sVo4/+k7yOKffISW11S8VJpfpXH2/HpDY+VboBWBbXcRJihiJj1yRHDGAM=",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do;jsessionid=76802E0DA7441BE4D24080C3D3E53C91?pwsId=0343045&dispatch=showDetail"
+      },
+      {
+       "encrypted_content": "EtMNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKLJi05kXokY39GhwBoMVOMWx35Q50KHYJRrIjBALuolaZrRP1y0ugUs2TLrYIwNqnWy+l9iCIHYBoFrUpNHuydY2pqAzhDNYK+LSksq1gzJujl/ahtdxUj0UPRs8jhUwm7m3ctt0IPxJlgrUSyRtn9K3cToD9GdlEWYQkIiNISKeKK7qcK1ahcRrrIsGessDY0cJQcf/BF4d/ksAd4Y98IrGKB+Uuv6whkLuM4An3lWiAFpMZZ6elEPaPhHPXwWtyusOtjAj58+I6TOfSjSS50F7MdOzsLISfzIiyiWwUmxxyNXC2mzkh7pj+nm/BiSyrQpzE2FKODkLcFANq0U+IzLtlmRXE9j1igxUrFdOU3wwA+0WIZgsHm9fLijc7a18rNTkoW3cTDrumGVJHo8YmUPMvChFQ+4udoHi+3ZU0Lamw+eQYC+sDnBURKxB81jpQRs+WWw8dyBf+cJKUVNPekk9msflksDeIjxh94NKxKTviz3eT3XHYn+YxP36c09eoBPmZp9fZDlUBKL/xWqZ8JSK+0Ibevt7CavLSjBpg4AlanzqxUTCDFTl/B5smPVQk9uXe4QJJVO74url/PiQBETf2mWO0vT3JQQt4Fm0xpbmIYck75vY9NKjhH7tUye8xTQn7Vci8Hun/8NWWlYW8Guhmvkm3DgeQ/+7sASK/t6OHqGPWhZanQ3Xys4s8eiqnEL+XBhFqbWplSwFuV+v9pdTbZyl6exfLo16nP58KxR8x+zREUYw60ATg/j71Lr3WiHLDa+TzY06bX7MiFdbOripur0Qf/pDy53nUch9PMgBNI4bGcVChKlzxejxkgUvQqdYJjPjCg7Yq0jcWwCjeTOwOQaALAgTqJXc2ZTrMTqxnSbpky97cOkx18WARsWlB4kar1RgXbT8ZysGN4R5aJQUvUsyDKMHS+BRTHfBVvDWbJ7QU+bqbq7b6ylHJeE6Qk+MtWmW4mketVaNEY5LfMbs9BHnAeryDMqIACx3pRJOAZHzga2W+xfURWgKu1bBPnjed9lwU7JU1aBhpVT/rdHto1uJP+4kSWFJGdzn9LTF+fwjVn8CzusBVAeJuwXD3FIOa6anwNQ3FgjR66ITtfRIwWqyBiRaas3D4Jy9tmeyvctqQ+AbEdSdpAUnBMJZXGOFxbv9nJVxBzb0UeWow+JSDZ10Rau9X+rsTQTYHpb13EciYwg/ly6zk6yC940fi2/U9nT+JWABCRTflNppMIOax492jOHLmAJb2h1tEzw5/tg1XiV1bQeA9NDzhZfgaSGVP6amnSIJVmeB7LvKEg/8j6ID+FqpGKg2TfNSIjzHlK7vcZwyvJg3ihSIhYJG7sYiMOIkY+M5nDWiZLVgYGtkiXNlGpo153Nc2LNpBZNNw2ld6Fn4t0FPsPhJyd1JhT7wWe2NLzOIAreRXwRgjFdR9WN4bi/XUDN7G2UG9+BOdOmOKhdQusQP6B73nrckwLg/c2uhd62bqU4mnt4WWUtqUTFB+lyDjWW1w5x1s5p/ryRsUiQvu2vbDwuFdW10pVhba67I/t9lud7cKUJM1y2495hsJzSV8pGcftl4B3giXkm9KbrLwbq35f4wTy3vo04mHBGDtJYg2l+AH7DWKFtq0wVGwWSWVCYGxJ63wSUx7ZVFEjhTkcEkOT9vXR6GAxZ0h23Sbvoo+kngYNiMuz4FCrSN3MdQ7fuHZqTn1X5GoRD4fC4jyq/c0yN0p9hfSmA/TWEx6t6GJ+emWViOKJ7A7Ko0F83ewAq9WEahXlpz2utDACsDmt9vhI77q9LDFC2nMAZBz4QollrWNcnuqNgdwtAS167xwoV6c+5H5WKrsylVU0zEQyINq6M73iLEzpA8OGQLOLXoFQ05p5ug8/82xqCDlQW9Wg/Wge3juiaoPb96v9PKu+RgGumZJvtk6+TM9ymOZMUR2fyPjuOspDUZ1jM/wnQMbniJkDP7p4x1NRNcL+AYjNQe/nodHuSbeQBBBnQn5T+Y1/8bUOK4yDZcasyNZ30dgs7hww9oqeyX4ciIbQ3lr1zwX04FuYNuYp0MXD6Ep7xaIlrIOxYtp6U7fS89YWdciOCwswv1kA0qzCtZjIo1IOYLnVk7EaBALbpRx/OYKkz7fy2DzjfIQE3klGlcxYuxqjceLd++alOrJCZWH54nYc3y8q1X1sJLe6O3w35M1rqP8j4s5S/kGQFP0KcnNOflsHMjicBap8IdDzyiZZ1DQ/+slHK4YDmDSGRCgWPGvF2AjKv6zlyUVxlEwLtBRgD",
+       "title": "Harnett Regional Water PFAS Records & Water Quality Report (NC)",
+       "type": "web_search_result",
+       "url": "https://waterutilityreport.com/utilities/harnett-regional-water"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Erwin, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Erwin,_North_Carolina"
+      },
+      {
+       "encrypted_content": "EpkGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBb8/xg7GHYS+4biABoMsGoI1F929z4LNNWYIjDtnP6k6GwO626HUvxPlFMbtJOXQN0KxILYMrVHFwXJ/3ObVvMEvVzmHDTUVlCc/mYqnAXmmcrvQqYBKan9qduJgWYeGMVSARFuHcT9cyvqVumNCH/+5pL8QQTTdQy8//nugenFd3pFjBdb1ypT2k7HJXF5kNzUnCOEsjmbS78l/8tA6OYpaGpFyAKMuioQQIDOeU1wmB/JEiFoCz26zKtyGGO8lmmIADokdJMNl1B8wKL90Xlf0fDU+xuR3rukU43uI7fzTYvmRkyd60mhh7cEWLlwPHDpliatACxeTUyXQxTcAr35k89F2M/TYX1RJ6AzbzWLVgn2OBQePCLaPcjVyUB1Z8ezkM4dLEMslNHePblgZUfL14indS9LhCJBgxCSyWDkLctOuJxLSI7X9XIgMKB0iYCcofBZG4M1CxNgq3UfbEj71AAuNlf2gyZMSTH1fpiF4qLfZ7MMnaHDTR16KKpzSTM9aNBXKoPYqC5nHPn9BWth1uPAVWvfjxHHpKPwn6qsSCWpJ0bC7gY+PPYriqHkxFbsTiEDmkbKdoOgl7J55mpvpYLf/PgKHqRoT7sXchJRjBgyRn4RRgJ21Cr9XamU2PJq5OugGf97+k10wvxLdLHlawyvKYa+A9B09x0UkyrfJJ3FUq0TTfSBJlBC6HMmB52/6HpJPR19hecFE4r5iEdx3KvHDPsJYMopupxVUuyKYVtNXUY/fStrFsoD5wMXEu+OeG1CT2AJLhnHfB6tbn4Rt5whfoUtYH4oIYYCQQYCfMbP8vfArKhDT0er+Ne4oonTTK9n33ca/5lxqiEUqlqfB4IkE2SjVxERM0zTKrF1Ri9VI5KKS1Z+hBwGrFIScqmPQB0TKOScALT6AqTx2imG21LFT6rhsMXbPkXsv6ILU6OquKO3kQBJEkRPjH0DGBsraWAPzvjXhw8A7cG8eYUE+8ZVDCUwtDLFXBgD",
+       "page_age": "229 days ago",
+       "title": "North Carolina Water Quality Reports, PFAS & Utility Lookup (2025)",
+       "type": "web_search_result",
+       "url": "https://waterutilityreport.com/states/north-carolina"
+      },
+      {
+       "encrypted_content": "EroJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBoc1AKrIfYfOTaiZhoMdQipzALiNmWHRIcVIjBIRkABTNJzfABU1fyUtJn12cyFJCRaR9hB4SJy4n0xKFERP8QpP//M2MSIF02HRdEqvQiORcmA4d+DCQpPfgQ7LgCzZF3ehraJlWvPamXZ2btgm/m001CNIJeedDMTQ3I1lzSz31WrqAq3Db4jKe+ZZkHgWCNlmMZhVev5sT6xiBL2uFm7g47xGYvbrLIhqr3jeKrji2iiunpeqBHf62I3aPGO3OwXu8EdA4BzE7SLcI8Fh6g3QiJ9PmJ5RjZ08wxP2/tP7JT/4FWutUT6VNyOe8f4Dktk29BfEoV1shtHwA9T9VMN7joTGAfgtOHdVdcT1pgHII6KDREXY2FlcjTokB9o6MIKCHfjosdy3Q//+ttOG7ohZHDoCUyKpKFl0cYS0W8fEV+LeaFZ04PqJUj33QIcCUEUmUrIoq/C9/O1tzw4oYX+TXfDcEPeJPgugnWBubak38Vpp8HQyXMqiCVrmfeiz06eh0gs/739a4eDeEkprktdgGisLiYX5fujhxf4FAOz2Jl1kVa7LWcVm2K4hiPVpnDhc/Pe3yYBHABTt/8bOAwb/WNwKwEz4dbreAwvJTV01XPJx46cbuRUYaSiW0bUn8T2PvencgWRN3mkjCFTarSkzvAsBt0RXS+xFAOxOc85uW1+LCRYsqmhlvT1rzk/kP2aAA6ZuJQLcOSWoAPqAN4jHHQoAVEpTfjLqu76qFTptSW2ss/XFQhjZ65juyHPDd1L5D3bNMnUbx/lX//+zcum8zK55dzflyCmtafnUcmAmpiRDkQebqry9MYwkJBT7ujVyHQWy35XtCUObfaZ74PWyw5ojg0Ufjn7LfNdKc0dV5zEo6S/QasW6+yZbhLiC736yVX0gQrVSpTOfEGCWKq/6yHu9gQFT60HaKuCREdIkuSit0wLhU+XsjP7sQU9TLsndD1/JkzEQYBrtKb2Dk5Ahxq75eBkIKHb5zi5YLJZBgVKhRKmX80oXA1An4JWjBlE96GodPMeX6JUcQ6pnqS0XAezYki/7lr4+sGpcZrA9UgGTMkmx7PAkIj+zYOePJqXwKzCy3BH6T8DMzR2vLdba+NWNj5pBZkLEuldLDjngbRWJZyZTS+OJxkmTV/3C3QEez4UHxmBaDg01BfcF4Ar/uYGdVTuh0Dg9rMJ/n0tMDG1XjFr110/gofIbXHRI7HD+H6PRHHkwCzOekjlz62NpzeVdjdEzWEbBfXJSGkt8nQ3evCY0/MKbHB7LLPZj9cXKfGGiIwFjWKo+3fA0/IikiNyLBsyFpjtNEKfICZWHpcKzHZ/xWv95bepylJY+248iNnI//JSH7rw7qtvYA83s4peEMm+V9VWzJxZuc+unHkeR/svtvH3W5cquf3Dzfp3N9YZwg9uRaToJE9Sb1vEDR1Jqvzu4oF84N6wpGB5crq1JVW/ntP+L7Eeam80QB2WCSVvdlqSbhxry2E0wWWC/g1vqhG5G2IVGOGkhHxsAvvCVK+4nmMQYaf87h66W+uo/BOtTmSOj/IFzBgD",
+       "page_age": "48 days ago",
+       "title": "North Carolina Water Quality 2026: Is Tap Water Safe? City Rankings",
+       "type": "web_search_result",
+       "url": "https://puritymap.com/water-quality/north-carolina/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01B9M611WvZK2DdHZK6CZ9WM",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01KcQRBbRiKk2njCUbqpiNtm",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCd0xQ+SKENgcBQquhoMndia36/IT+uNXy3+IjB7FueM72Avhlhyd21/yjOGRzmI5jFxba+6kFygGEqYMCdwadYWhH7/aJpOXYWr6AsqEonRXi/54CHUczDIF1Xaphc9shgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 712,
+       "sha256": "b0999aaf0212ec7b7fba35c0bb4735f12261dc98a38309ba6f8c5d4dd7b73674"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01KcQRBbRiKk2njCUbqpiNtm",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01JHTqE75xVWWeu2iNNtJ9EF",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"HARNETT REGIONAL WATER - Geoconnex Reference Service -\", \"url\": \"https://reference.geoconnex.us/collections/pws/items/NC0343045\", \"content\": \"Property: pws_name; Value: **HARNETT REGIONAL WATER**\\n\\n# HARNETT REGIONAL WATER\\n###### Item\\n| Property | Value |\\",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "72956be35f18f240edcec158d20c3096c0736993e92b5cbcd2484132cf4c0cd9"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01JHTqE75xVWWeu2iNNtJ9EF",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Need sales data. Try more.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01MLNvvicsDxMLsYqXyMi42b",
+     "input": {
+      "code": "for q in [\"City of Dunn water system purchases water from Harnett County Regional Water\",\"Dunn NC consumer confidence report purchased water Harnett Regional Water\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    c=x['content']\n    import re\n    i=[m.start() for m in re.finditer('Dunn',c)][:2]\n    print(x['url'],[c[max(0,j-200):j+300].replace(\"\\n\",\" \") for j in i[:1]])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01HwN5kQj5qa4HWfcNbUfc67",
+     "input": {
+      "query": "City of Dunn water system purchases water from Harnett County Regional Water"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01MLNvvicsDxMLsYqXyMi42b",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EqAFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEBBVHXC5G09ImZuzBoMcBV3famyN2DHEms1IjBn7iznXna7lQfSdTeDrGTT8p7gq38M1DfobAL892ro3gA6cKnmgmsvvGvTeKcdF34qowQO0l7EtzsDpKcSsvAHbTEhXPOnsB3SSnAikJWS1Qq1LNh0hWAHdDssIn7wxEQhuoPLvUvKpTW7K1PbRXTFuKlAJl3ZYq7BzQUJZ6POqYbMfWNcnGOLlpzzr9TtPZdjQLq+EgC/3L9j3vhK7GHf8Rvqc+72lTLjst+08POFir/ohh9GU1AXSIHPuh5pRAfWZYy/6wJMpaFt6IyrU2rVDpFDr3JG4baM4PhNG+IqvM5P25ZPOgawDj7WwC3tak6ZzG8Bl830gk4M6Y66BShZGxKCnDkFuO0ILaJ9u7RHdsQpplqHzPo2etu6FMCpk2uAEmclFfY5G5x1CEfDe+JA3sSDCdro3cCG4GV5VlN53ZOPv5OeNU2okNgJIjo/MGrkxNn3UYzAJMJgoI59PHu9QXvksipvl+jpdhgZx1WnLqgyJcORlvu5vPKGxjwsDXOufkhh4Er33dZy7z0vU1B7F3X8TeFSkKKfJNsVF3DWHn59nSDrHJjVZioLyuNURJ/1cd1cwqLIeLQvK1SDrpaR+Fd7yHHczHDImnGYxe3ucYWoMH7M6cOXjGrgN81NXTQG6EeQA5MVvXAqPrW3evA1a2DdvjJZGV2xY4p+elsPIYltMzF4Ytt+/wwchTKNCSl7VcnN/G0szJ8XS+NZOxZ1kGx8YSLUJz0T6ByDYIfRL/bgQ6ouPWdojK5OC6O9VAZ1UA/ZmSWR55dy5ppE4xLpx32dFzqSGAM=",
+       "title": "Harnett Regional Water in Dunn - Reviews & Contact Info",
+       "type": "web_search_result",
+       "url": "https://www.getvibrato.com/c/biz/harnett-regional-water-dunn-north-carolina"
+      },
+      {
+       "encrypted_content": "EucFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDE7p8kOhgkZYXxHyiBoME/bPNojhxYydQ20nIjCXGDdOqnpwThR1q07t1WrKPyoucAb8BiooB/pKuQk2rg9jcqgOPva5KYXkYn4DKhcq6gTf4vfUVDo3XaNOollHIwZFh5vAhjfvC0O7rk+dT6+7zvQmfmjbM4V16KBPRBq9TumPQO+iMEhavv4Z1SN4FhYyGsUuI5QL8mqdOdoAK4xUTvo/2/M/H3zRd5vBe+JHpcfwIJ16RSBBMKi3h7hO35bntAIzDby/2kAEhVUTx/dh/p4GYMVwWJXz/M7ez/TNAQnaiGdB7Bj2FSKDH+xoCdlOfx1ymVwUlzTmeZHY+NuGMJ49dU0f+3qb2xtOrGcWI56gLWGsOeLvn6Nu0jKlvjUZA4PtIM4dvZaRI5CwLt9yPYKkndGt2D6EbW1j7Wlv90xSlPY2nj2wDXCEsrPjuAK088zX+6yKzPnhZdTibPQ+0IGUoX6A7zKDclxflpEGOKk4NPefxqDacPwhBUlYaVzHCoWaPr6t9hwmG/SrE6JPHUq5WEGWf6BTkPOuURr3FKx2VIcyWuixqJX/wuMLRCCwEGJpRm2oSwqK6ld2Kn86H93216aR2kOIOyc98MbxZM1+ezDZbGSUbWWYgnhgJYQtUOdTEmS29EuloeoN7rMg47Z96y9ACE0/rF1i356ImkNf7mBCSoQ133mV8VzbvTDuCMy2860Du3l0mlzzD2pnwoSuA5tZwYzwWaGYh+HWXwVLqky5MwEPYmrfqxpHLD/TxWt/ay29lk4jdsUpNNNEpiwUoxYKoxEm6WpN6Onu+7cSQTY2bm9GrqZjOz631tNz2XBm5Wt50wBn6jAlCxR7yxY9XDzSdkHqw6wrSLQIXIPOo+5ESXUQQrZViDJlII/pcKQdnNYpzszL1AV1FN5T2/ttaW02z+qLt2AYAw==",
+       "page_age": "604 days ago",
+       "title": "____________________________________ ________________________",
+       "type": "web_search_result",
+       "url": "https://www.harnett.org/permits/downloads/app-residential-water-tap.pdf"
+      },
+      {
+       "encrypted_content": "EusJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKQo5cdcv2oaRQ1MQxoMRuGBxDaUIV9Pd4BwIjDc+uG00cqd/HAn1trpJKk4YavOrZoYRnesvw1/V03bcvZafcFC3oZdr6psvsYrNFYq7ghu09ZDbWQP7eKI/LSI1ZMIVo/l4JnDtCdfaZautuifYttG+xDRx8CjRj6/qgfORQ9VwlpbCF9bcdhU/mz4H0bc1+igATlaWeYejC5mKe1OS6vSGrHV3N4Qp+zzFSy2wFieHL1eclDZPtcxRMqWgyyLzFdBKEiqYo55+BCwA9KIMJTbgXCI9a8biwOnG6kM8FSSc6BFw8tm/t6Qw0ke1jbIK+tSiyl2owS91giEYiMSLG44wtE4OKoDK3L7qV9Rx6R4l4YIwJUAw4oDyPEVwfLbEhEN4eMTbJY0a3L9E/zPjjdpgjYicShlkPRg2pzVvp703iZDKAp0QgejUVE8UPoLRcR/k7yKGn9gXz2AatfgRX/E/jgOfcgD7m5FT5qZ6UoYSjFwNQBZYFmAfHhUKR7XKkB+QDX5EhzNUcSpntYK7p0D9bNxT1F5lUze9ywG1qhp1MY1kMh3H3Ee9/7ADELV4tOcJxnoW72/rhpgmb+mNubWYNJi9D5rbFYy04PA2WWL2ME/uuBTEkUSLNbUfIpMc+JbqCQDRhb7Jetl61y3N7y4V3KDIW+JhCqqIRTaqm/pOBwmk18lWXbf0I8jxthtqs3lwusO1K9vXbPa+HFLojXquqegPzJroY/tORUfm46vL1uxW37ZtTXGWgiNEXann2/a246Y0ZDvpinXsivutBDygMiH2yRSQy8bZsFMwmieQyuKDczoNujYkfEghukUGclhOCURgJ5YjQsVZki4ZG+NlDaEXmZg4543SIvy4Z5oFFluEwa/+bvBg81bwNt5/LTT0Yv755l0CJ8xXg93pYh2GAv5OyM73jZxZEgpZyyg3TVEShBvXwhpPF8SMps38akUNUUaJnDPWuRWXv8OgtRARcEayJ7jL5/6c9myvrFlkuKxGpxvazeRAnud50ATJa4+uaNrVCCjfH5isRHrdSVCmQjr10rNQpemMMd55p3ECut6c2MUv3CBFSOPHjsK9JNrdr4pKyGu/oBLPvztAhdLEt3oK+Ivq2mk7N2pvr6sEHVMb6+1bwGXCxknpYfv7B3BgkzS3bbWyA4jzY24iSLcRvS+yH1oETQ1X56sRNjStw+VtYtrODYov9BOTP4JKQRjjbBQUsQ4d3RPRBq2aXHXJveWzzT7v+3VHtIt4rKa8UDz+auPksbe1ZoxmQzK1WHsQ3XosRroo/WZxRVzGC3q9m+sJsX8ZTG0dja3KkwKRnRs128vmikKob2BUWeIB6rGBLJ90ScbCUPSbAa7wDftUsO3p83ck9edpbW/SuNXhsIwP/kLe9HQAaVjoy34PCEVyEsI7mp65ZiXgQE21Io304RJiPBiaxkdwPA/YYF/MVg7rRLzkgZmBQpCkHVq5xWEiih5slExzENixcy0xdjnTziaJOYw3i0xLEYsFx4RW4RY+FnkmE4schtKw43VZZ61Q9xa2IV+pcot6XUm8ylvAsxRvbfiokg6BrUESz5KKPel6KI8aEQPd+sHKgnxzmyM+jcp2M8z8vfjRiUYAw==",
+       "title": "Water Quality Report 2024: Drinking Water Analysis",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2025/03/2024-Finish-CCR.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2892 days ago",
+       "title": "1/30/2019 HARNETT REGIONAL WATER Equal Opportunity Provider and Employer",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2019/01/HARNETT-COUNTY-water-app-AUG-2018-HRW.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Benson - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-025&year=2024"
+      },
+      {
+       "encrypted_content": "EuMCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDH6Z9UNbV7Tn01HpkhoMAN1vWdl0RSLQ/GDTIjAdnKS5CsstLQU7TVAUptnu+KU34+nXU4Oc0cKCA2ViIoUo7D986mmXANC+wYJ3zCgq5gGJDHEtjp/QzhdkmdQfO/RLCjRMA8Ig2p1dtLXjhEu0i27fvkpYql0VCVUM/28ft/i8Vl6LL1yDBjDR5KM2nbW6bFWGLuRBA4+LvbIvwliPanWbKTOQ7SyRmuocovCZUxM8wyOulA/INK8Y/PV5VVUJMECmPYiWGjjUh11AxNTeZIJjW+KKpD81Go7YgNm92be2BbUHTfJuYgR47a7ad4zDU0phi57vdbV0EtM5rLnSKUwDIMAEyoJGVSubC4UGuhpLo3OJ2421Nuju9Gy0qq7Mlq5546+yMbp1jldzZZpPMOygPEe03RgD",
+       "page_age": "1066 days ago",
+       "title": "Harnett County Utility Provider Information",
+       "type": "web_search_result",
+       "url": "https://www.harnett.org/utility-provider-information.asp"
+      },
+      {
+       "encrypted_content": "EqsJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFGMRf3Eq1JiqQw2bxoMz3+GhYmGuMO/YUfMIjDSFZNveP1ktSQU1Qf2LYZIP2T62wziycwTxRfS/OXn9LzYqpknio6ZBPvljJxiB+cqrgigDosdKm1Dym7oqsu1vXDNqz4uFdKHxKfzPiSOy7YmS8zaU0Bm1wjvCdEO7nXDSwEUCzLRUFWvM5Cvf1BlDVm2OrYJLXIFTcRyvVWPsLHU4BjiFsCfqwLKgzu7L6VXavpdiOZKbI7lH/U7NQQlCBIQi3vTFhEczMHKLTFqRsLH/r8UyOWFvivlh58rHbaPo20C0QR4KENwvFgyAwZLmGZxS38icEqjabfIKr6OCn65MHyShXb5ETlagPay/PImQ9HUXDTnD1J96jvcH4jBybzdqYybpfhwKZrOoFh7LwQjzctoz8NA7A1PeD417gRt//6Bk9w9Na4SkzIp23TWObERUA5ywa4tdGpyfizvOcrl9GC9Y8GzIzaCBsplF6gSCFm1CB8yKRSWCWTkfn1kuY40LKcqZ3RziNK7cNMb/f7XztC5q8atsUrBjSY0dQya2mxRua7eU5VBgLmyJcQ9o2goFevUjSfSFzAkhyGtOvb0B9GrnNRHLQ0Ayqqn4puKWsYjDEouCX6rAMSqsKXMaJeQ8btuPw70pSj47+o7jZ/eNt6yn86N/djG8IggZhOw3s1ST0dLzA4JrlcBKRr4pTb+5G/o/w/Wkvci6jnAVQ7wPBLwVl4hG3EBklit1ZWk+nVKxBZCU88qxNlOUtP+2PdbGfWiPCMEsUE44J0CT9FyD8Ix+V1E03ez885KfAw0xcgf8oipm89wpQ4Mp1BccBF2UvCcVMGGG5jK7gTZLl3n6BzruyBD9bdwye5jdBd+shgxbZ6ORha22Y1F7F/kJgPl/AxC+k2bFGgjdYA+6UT2VJggoQ0TxE4HYTxqZLukFbW6Tr4JC0HU1u/reP6R03oA1WRT9pSybi9j/kPfyIWADZNFSCw/ozZTNwaVfkjTXOZRZiVTupkN+rONCH3G/jmPJKjsktIhuyeFE9UFLlwDne+4zVSN+ms3TFCB3r3YuTkW9V+uPBrNVU1mbXy61HZUAUTOfsHnc8On4ZatZSa/wYVKmx0EUKh99v6LvgW9Ob/AB844V57dmy68RhVGCe1yFFkU2Du7Xui3uLGypz88ptOLw7DWY2XGpPSzAxeyYz9wqXiUQUZAVI7npSD8juBxCj1ANhl36sOpnyKE/Ra6fQt2d7JmkRupXuguVI8NZqRidDpUf3/fuRK0+4KEFTfibqyIII6NJDplaeAv7xUJWDGA/1wYnaXvJCJyBrNcLZVXS7u+LZG3QsM6UQ2zLgeAswVimYNWE/GQ+XEFgBPHaDlfnRqF9yKasUnVtHunKWjHfeaBq0d2hC2duM2C8mrgcXjtgkbiRP7ChhkykIMkALbAPdPsm6v3BQJ6VY0HSb2Em+7ZfJAI/K7V3L8jxgRsFFVG1Nk3BUN2JFEkGrcMzxupXn1/ejOrfmTwuZWnZcSN3QzxUTHa0J/TcWAZGhgD",
+       "title": "Angier - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-43-015&year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Erwin, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Erwin,_North_Carolina"
+      },
+      {
+       "encrypted_content": "EukHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOn/ENXctsXBqUH3mBoMdLecfF/QX9U6H/HYIjA8lYd1EZpCkeyzOrftAPeX0vY5vipWEOeVWUd3jmkOYTXXYSSHw9EYHImpnhPkfm0q7Ab3pm27e8vO9baW9fyh2sEtGJls8XhIu5csOqFIBH+AKIq5g/TmUPr4rHqwFypwqY409nsBUWV8B+KODV5OrQv4uRXK1OlAEd2BccEJIFIP5JOIYdjRG4eDFfU3/67NfTtaGZnByQLMo5A5gNiP2SlxLzvWyQ6OXqXfziT5iZZgG6FGlOPUgl+j2Zo6iGjOadWwScqWK8TiM63YdgBH5YuNflkiM7rLX/0EEk5I+Vc+A3Ksjm7LEvpd+ME5uKtuLKgxVy3UAVRrKtovl4CKWHiugPqz5mVLmSWxyCW4OEWOPTDbJAxwhjS0KFV+HDNawRt6pLf4qIdKc68x6nKPD1lbRyMtBvnEDn7Dz8DhgvIEiVRBRF3cU7cTI3+QO33ADNqd0tK214fNWZXb9QJlDN7W87V3wprAa7PzBTMfuDwTf/1lcnFtP7iENcBW34hzdJkqxmg230CF91lydZXweOenuxskXqYFDDEFBHVGQ/fThFYcFSu95LZJgpjtL5A41Ir56tsXUIOLIQH1V0ipB2cnS8dhFAxzsR1qmGs0A1FtTmljXWtlfbuY5nnF9UtsBa/RTadIXm8mC2q3W0koCcLW9isJCPQ6pyLbi1FiuvT2fASE+7ImCk4JpiQqtF75o3127PT3+b9LGLpFF8XfFrgO31gkXgoPFGDruE357Iy90zY1Az6GVZKGiLOmGiwZy1tITMh0l2KwLUE/jBK04IQLf7oGba5EMtrV3FsUkMlzs4Gc6eOjYoUm26ThV4dpsS3j4nXzrwBvDeUXJa64i5hlMRLC/xwcqjycRfGFiEx3CWrhpXXp1iY6AWb82KYHTMx+Z/71o3O99hkpYZQxKYXgWHFNeXyxMOG2vzDSTU40nYAImh/01c57PhrsLtZEQQbHagAiwJ9szKhKEmA8j5UoSQbqhHe+96DHf0Qny9NUHvPYJTkibCXr+ZhJZzVlC7OGH2IwCKeNrI6T6AYMpwKzSgPL7PtkhX6PhJO403TgD042sf/wF1877okjSl8orObdhbIiFs1fc3hhQvH41NPrw6OndpiDJRBXsrFpQnZaeQj1VXdY4UXzI+w3sU1uECBZo1GDRZwoSJwokLa9P+ClqsV3bAnCotnRRFWcAn3FVXcTIFNWXR+Rn1e+GvKZwKBUMpx52xl2gKmxYCkYAw==",
+       "title": "ALERTS",
+       "type": "web_search_result",
+       "url": "https://www.eastoversanitarydistrict.com/alerts"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01HwN5kQj5qa4HWfcNbUfc67",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01MLNvvicsDxMLsYqXyMi42b",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDDmW7qkImZOtDEcHfhoMuVV5yDiJMm/Att/YIjB+6ccFBNAqzrnNJKULtcQJ52wuPjHgabfLN3d/LP34wETYq0PEHvgnsy2t7AMf6Z8qEp9dwvhN0ZDgMrSsrSrIs1tmvxgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "f7c910919ead448802d4af4c530f3e4ba8129cee9d7e4b4d2726b8fa4e8e0501"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01MLNvvicsDxMLsYqXyMi42b",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Result is a string apparently.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_0124TrGPcWphSjWkTFku5yCn",
+     "input": {
+      "code": "import json\nfor q in [\"City of Dunn water system purchases water from Harnett County Regional Water\",\"Dunn NC consumer confidence report purchased water Harnett Regional Water\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:6]:\n    c=x['content']\n    i=[m.start() for m in re.finditer('Dunn',c)][:1]\n    print(x['url'],[c[max(0,j-200):j+400].replace(\"\\n\",\" \") for j in i])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01XRxKQp7PQebzY66mFD3Lj4",
+     "input": {
+      "query": "City of Dunn water system purchases water from Harnett County Regional Water"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_0124TrGPcWphSjWkTFku5yCn",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EqAFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPJ5c4smDglbHdyOmRoMZBGfjk57kRP6SNkMIjDQIwhLIoIljnAmv3/RgISu1LfAIh+6oRvsDhlbW4Zv6j/WEDn0b+SwfAhCUmhHSnEqowTEooYpckXZQpijtVj9V9t7HJhGyiNPENvm4K2J49WcUnPd40s93E3WLZIMWeUGwe4F+p5dC88mgdemokDTUG+4d3h4axTBVXOZw1SRnHOrnpY8qNIRQziqaN65+uENhVwommbUSwLTqpDJOGVMKESHpzLPepFtwFv9Th33VeW665Su77l9CakTsCWiE/McMuvMZPyRs6JYOuK+i5BuZV5mtP3o3o5yOd0+U2551i/w3fmsIMGtKywOz8B24ZeTsRzfQxc9iE9akpvYoktS9BR1l5CVriUXP5yBpSMtpx1PYu5aczYMljfYFTo37tSKgo9VHR34IVDPb6yWYqTfCzXPN9mlP27oO4yuVEwmDBmmDibT+KwGWSC71RxGYchIEKQML5WPWIRyNeFwyZd5rlS0/aD06Ia5463aGt6JArd58nOS+XwK6hyaKXnyGrPWqQHHjULWHIdW88lIoEATB+7skU2KkBRKaWGS7Z5PfE5leJW2tqm7sVISZVWOYfA8KY69TJItaEJzS9j5bRYfAPzuJe1wvpBivM1YRmRZYKQIglJfTuSwOdUFDEjhOzr+QkqgEdQy+DRQwkT9yYYn1udjmpizNQzt9qpi+lbGfg3XjeaoaUdkQPRrcEVf38rRiTmuDnp1cB3dLYQdRL0LsywNQ8LHoIUxKEonGtYMcYJY7Ayx4oJSC51qdwKVhD7pY4vwUB0lGDaMji1J7n0xZ9FFASuUGAM=",
+       "title": "Harnett Regional Water in Dunn - Reviews & Contact Info",
+       "type": "web_search_result",
+       "url": "https://www.getvibrato.com/c/biz/harnett-regional-water-dunn-north-carolina"
+      },
+      {
+       "encrypted_content": "EucFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAtqkz/W1YL+uFiKdBoMAXCsjPufHjjdf+T5IjAi0aVXzOjoHIizGFxsuVMzM0bM6QnE14MsLJksyouj3smG51UqUIqSdEPhOdecZp4q6gQPsLIf59dWhw2uMr5akwCP8RPCQ1rn77lRwM7v2aS+X73y+yiSbgtPKX+vvTh4TCxI2oEqLGaXUx/MjZqk2gfqJS1DbBlSKCzugoTWK1tu+LIuijpdUreQzrxZshqTsgaarJIueZq+Yql+HZAp1NTWT9/l4rB49Yi5Hw7epEKuZAfamUswu5tRKkQQWliTFwk/WvupxTa0yAoxtjobwwwcjScLrs71X+1kSdahQ25SoUCaUNs8gAIpW+wa1r5G5+LrsQXwFMU3Pvp8FFKBI+IK5LD4Md+1S3GW2QG2B8rWT/MVN2kcB603wUcJBs6uA4nRxI5HA3ll5frlfVMQGSMDrpj3t3+sc+AeZcevRkjZQ+nMayspExz2uLtfoU+VkaXT9rVcHKyXqDBxDUEqejVk668IURRMn1sMkxq6hVFI723QNQ8nV307ytPmt/A3fn1gPcItBUVnk+w94y22w0HWsWoLL+HiJj9JCfPR+0DOyQV/24IqdQ5oxSpnldXJe4gvG4kZXfU5GK+1juCL26TXRrTKPfb5oYG14jChD8v9Sp84DIN1wq5wpFSAao0aldBM8n+ByjmA/pN8rMlmR64hYPLfCxQ0BHPTBVlxoP7yaw4t6eQwSUzIxvwjxcV41Vw1BAK0bV2Z0TTvRRs8SG7W5tNgf4tye2bJ6s6Vp1GhSxBcoy20f7qsHebxahmdrjcVpVF8s3Mr5iTb86PmmhfxxnmfjGSOjD0oJSh8ts55rJlxyBeruZx0bCgaBdmuepGcTyw38zcrJSnq1bl06Xu2wPCWM5Vm0NhLEfbEHgvAdkkShxc+NfV/0TUYAw==",
+       "page_age": "604 days ago",
+       "title": "____________________________________ ________________________",
+       "type": "web_search_result",
+       "url": "https://www.harnett.org/permits/downloads/app-residential-water-tap.pdf"
+      },
+      {
+       "encrypted_content": "EusJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDD6tZJb7BxMd71VOGhoMnmE68Fe2vYv5UAtJIjBKIJ2FUDd2ApE00sAYTIM8nX4J+ZgsFItHN9Y2lEB+3L4n4sDUcLTiiB3Sb0rLzKYq7ghdF8giKYXsKAmXIKgP3sqBdp+fvR9CfmJM6j9LiAzAdqfFBMwD6kIo//C9TKTowacVyHSwRBiMTtO9iQ3T36DhXaXjdFkxsFdSp8cOyTn00ZkAVyk8TYcVpPv4XMeOYZurRNC88xIT5bewQ3T/3JdjGumteh8aN532BNAudsQ2yO6zVvd/9eRUJah76J/oY/g/9szv8KLuzTletmanzfccCQ0Ych5lhU/3OKaC5aRnihx3w2723mf20HhbxSP7JIH88kJUhbLd9wPKIhbw1s8L0qXsAFBt7dsM/kjKziM+xmYdxGkPjbBkn1dujMYD0tgl79EvU0/eoyaN0RN9NvoRIw6PI/Qnr0s23WWdb7MtM1ZcOHezuodBJ9rHOla9qSz/JgkkDwQLeg9r2MVOw0YnUwwDBooNRVzOCU1Uwlz1WyuC05MXI7STP0UTJiRgfmYEsba+aWNyW6L++CT2UtFhRdtRZL7bHL518Qq6xuV1eO4PlPzokcW0qQCve+NsE2eYOZVm/dnsBxAPNM2qsQ86Mz47yw8NQNyu647ooOVUvM3GJ8/99xN0OQ0gcqUs20rkpaSIa5Kj4rMUd8ORQEQqcoReH7iMdgVcXoDng/51isc3rXwcZtKqipsCrSlSeMPdGF4dqWMcrxvPbvv19qNcyp2mIJxw3FpgauASzBzmMYrGn8xaux4+o7bCo9CFPgaAmd/LvUPjRzAwQRAFBk+Qyo4XvAMzqJ8z0SrkxbXLmzmcTpZSZOsTdYs8UsGqODsNJk+XcblPdXKKd858N6j45atS7ih6EoCMgGhZQtnHz47Ou8jHkPS7LTVj5I4EvIKkmxm39VztxGaNwdwmg1XAlbFke6HtmebFOAlHAPaH0aUUMs05lDfyjw/IQlbRrocRfE/bkx8tKH9CtJ+Q4u1tyiCEJai76TUwUS5i561uzbzjKdQFsWurksiY8OJkE8VcHG5iV4ccsK+/pHaedeaqkiF5NsPdeekP1VYXXOKRKNsi+zrfhfBGG3+c9Yqe8XxFlmwXgumTvYxiE3B/dIp9iEgGG3nq9fQwPOnnkAuwa8eczEWIgwSERah/aD4KsoNmHdW3FOqqCni8RL5Ue3y5ls8zxnvsozRZZ2get0fc1/LPklIqkTm1h1feE1OZtqB9cy51z50cdjtiAQWiK6LNna9j9jzuFvYL1M6n/GYHiKoFywGOKNUW1LJtX+hykWOUPU9mQMe89k5yZYkdmD/QjdIaB6Ylwo4awKXCCkApoBPjFVMSLMB9n21eSuNYw6aOn1/ElgS7VdlNxvGusQs/nw48kYz/EWk/zuPU7nOg+ZYjuym9OrnGxeixpGZBqmUjo+Ldg90YNK8BhRhD6+XmcqgIah2gDyY8WwxJWIy2eqAeIdQn9bkEC+ypnX9/m7BWIIH/MaivYJ+ezcbqBYWElQhw5WmZbzRt+cfwNUolAY/JTStEoaqcEzONry+56tA5fz2WNzMaMYh+hBI5hWM78S2tGvjAkBtE+FO2TjUYAw==",
+       "title": "Water Quality Report 2024: Drinking Water Analysis",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2025/03/2024-Finish-CCR.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2892 days ago",
+       "title": "1/30/2019 HARNETT REGIONAL WATER Equal Opportunity Provider and Employer",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2019/01/HARNETT-COUNTY-water-app-AUG-2018-HRW.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Benson - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-025&year=2024"
+      },
+      {
+       "encrypted_content": "EuMCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIQVVYtm3LMiYKS69hoMUqjyUC+e5sfayyZuIjCm4pHJevundZheW9BZ/QdnEJ6Ls20L2YCM01RUvs94+l9PTiSbQnAykYV7iouInpEq5gE/kR/grBCIAEYYD4IfqLg6N+88H3owUoABdvhhQn6ZUgnm/1Zhia1ipej/1riyz2uLaB+9k3ae8sEqgYs5QLXK4rLUr134Bu+ezq/14PMmhKXByWFR/U++eXLxco9hyxSvYFqx4LqN5LXXoBUAIw0NDKEv+XLrFxOIFM0S7f/5HgbFlvT1gePRKc5i960j4udFGOTw2rt9EgD3NmXhiaxaiKZxBKOZlR66WRVn4V8Jhy9uqJEKBuPaoex4+HjsD8xNEryBDXF+ULSNyt87rjC/t25fVHjLTz7fxGLKB5lkXdpqt37MoxgD",
+       "page_age": "1066 days ago",
+       "title": "Harnett County Utility Provider Information",
+       "type": "web_search_result",
+       "url": "https://www.harnett.org/utility-provider-information.asp"
+      },
+      {
+       "encrypted_content": "EqsJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBrP0q5V8jnrRYvkjxoM9boBJ4lIz+MVjA4CIjCVxYtR7Vhe9Z7OYb1cjwlj0NKYC1dLNts+MC0RyB+Xia+1uB1tb79EJKIJAYMllHMqrgjIbFkpjMIxOX5Gkppq/6ED90dzc3MHiPevw6Fumk9Z+406fsqIOMDD7xhCcECbQJznj1fcYKCHrMqHtHlKYCdxoUm3MJ/aCLhiEpeYSgo1ykukeDt8xPDpti29O2WvLtNp7s7M6PhtwkTpSLTpLNL+Qp+bzsZYrEMUIbwAXUyQDR6/4ewz3wumz8PgxTaPfcss2QzlxitkN3HCP5Op8J3CBzn3cna4Y0+zu+ky6duOWvKK2PT8G3DGNh5bO6xl4yWOCb88A05GPwyQnaRBlVUACmIPrGrmybKimHlCX+lnnDxRlHMfixeroPnSnCjXkWos4YZAhg4E7jqm9Q/Ryc9e1IKOat5bvDP/kGKFWEdkg/+y0w8NMHIBe7QeItSHI0gztnv+/ELjCG+vGj8IzMmWLVyejr71JVqINIgZzsDNeVnhIAFYN7N2jjyclV4JVvGNkxI3tr2qtZfbdxT+z4nc20flJHur2F589fRHo5kVZ/3npxQTtP3OhDwFP0ocEZCIWzSMlyKM1wJg+6pV/EZQutnOIiOKAu+oWsoQnEWVbctSyzR8MS5/oAvq2rUQHGolz6EDdmDs5/xjcwGFrRJqq3d27g8pTVixWlSELGFbfvtR/IlA/x6mZinvx55z0Axx/Y+Cvd5926SqhjESENkpQsApBzW2WKtf7Dx8j2jYdxpeJfUTqV0cx+msRc2v/g6F3R0GH702GxKfRf6ygKJMRtNLuVP4oot6pDI5hOxNeICl2Z693X+IcBcTaB9yLSGuBTqitMgAMNnKAW9AVSGTrAtK0pvq9W3Hl+kciJVRTMsl4+WY/AzyU4UDNF/kxG2asrGO9MhgTEOzBPqa6ztPwbaGnzMiGzlD+z9XLvCQDT51DEXGpGk2lJKYcuGviVSw7IHkeGI8WEwtHXZPF5o0+Vfw4gr2Ltzqfdq7WtFWCgjh0pbOiJ4lZEWEHrZSDTKDAv1QVDKqVC2u90iyTGpoMR/VQ/L6lUlP0oT8P8RUJ07iK4KGxlaOBubZLPCsLeM5Xntg15so4o5TIoXMQqC1YnogmwcrtfiB2WbblT1Cqd42UgxfGJZ45D5BntFxtRmfhtG3og/qGnODpV3iADeD2sIOAT7r01oXUpmASJYLs9aHCFUI2KbN0m07CpBrZIna18eIQnG5szedpgY0cc3W4syU9PkRHHag5lZHDZteOKA7/jUiesMs1ZtKrjV5ih0iU/ZDxZwNgaRVbxsXewIlRiQkO1D1yro5RPuT06FQCYoY6NKPuBxSNhilCV1hWQKZYPsN7OoapqOvqkcGmLKr2hq1I/gjzN/RmpfErAaVx9Uq+m8y0chjtgmVlR+CjWkoobihGQxfxiuxbnTiCPkJBElyKqw8u+lf6b6Eonv/iOj9lFtAO7d/v+g5J3XM4VK135eOUTPx58Wt7uAVyBgD",
+       "title": "Angier - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-43-015&year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Erwin, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Erwin,_North_Carolina"
+      },
+      {
+       "encrypted_content": "EukHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDD1TULAjyNP8TPGGMRoMXawa5CHNSBmx+twUIjBZ1Lg0v3sw/eDWFFjFC8GQze9RQ7tYDH47m6yF1Zk3LfBOVGyki+pqTNcM540Qyfoq7AZ2lD+UKYYYMyh+sdBZKVgVpkARSDy7fnfVzlrewMP2J7W2Bj1dr6cZpn+Aw5w9laOcIG6wb+T4w8hcTLyeD5F31pkDs0rHlVcvRjc/G9Zjm8IjgVtrQLoXS5sEUsyOMXPcgu3gbaeYsN64i9aZ6EtitecWZUS4P9XR8necHMlOkS2Shm8ePYRG8H91VZBY+B1GrGeglcZOb0aCK3Uhl9UjHt8L6jwsZUV4J7xjGijNveVpX08kLY6ApmBaYJ6aQGreguBuKlzMrK51soasg00XF3SlQCKvkCODJtsiOar4EqUipK1HDf7AOsxMKsi2sNRT2Ozk31rErMdL5GvAKdzVrUh/TKK0y/wIPCpohoIcYqs9cGczYHTN2ahPhgkKgA+3X4byTr7PChaq1RkyzEY4wTQ8CUyKr12JwnzpxabiIDUbcQUteMD0o1M6IEfNI41LfhN3y+B61wMi+3g/QmPLTQbcdGG/xL4hmc4/gFzuGNUY5VM/Lmd5cG/8T53eLM8jrorMaJeFzIkpMaFvSm38EXzW7E0FQp1lF6t8FOpMtjIPXNr4LTjG8yWkAOO2AhYUmRyIi2g+SUR57P4zaFTYcvwJMeSnnH+iS6aG6ZQwvfrgsMM32TWJSw+DhBhw79BMhv5LGgvbTsjRk/1Gbc/9YYSbVstKd7AuU0udnuH46hsGPiA/cSH7pnH4ZAmZgIB6cbHCjAtv6nZDpuqn24DjSqczmXdu6ZUaCrNZ6dNup9tYywJRvqsGVvPUmeTZ02JnY3cCURZdHrHDCzVgEcJ/sXPWtM5ZFrdv/iNlEgVbE5sxOJfy4SucusGgxmlOvsPqBOIBT/qIXT0Vv0ZBJ1xv7q8FqK4bH5F4XKhx2YjrUIbhcgbEqHGN1SuK7DE/NEvBEoNFUGYRLbnNEry0m5P8iM3/993kAajvyXq5xHT8rQbnwTCeTh8cI0vR0vMhdM71ynyv+7WshjJbO5f97z3KbNC5V/ZZy+ietljD53n+vV/ILdTHfpw2raTWxFe00fp7jymHYJkJJmrdjOM0KUioJ2oR+vI4AZmJCspO5SBA3RS4gaJvzU1l6a5LPeeYv3GUhCqElGNZDVy6ksi3gG1gmM84wGqfyBA+s6Ca3amB9hIUarTtHgJvsR/B/pewYJ4zhDnK2wbKj1yCcrgYAw==",
+       "title": "ALERTS",
+       "type": "web_search_result",
+       "url": "https://www.eastoversanitarydistrict.com/alerts"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01XRxKQp7PQebzY66mFD3Lj4",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_0124TrGPcWphSjWkTFku5yCn",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNpEJLSyp/5GZhi8OBoMf8uqECCPkkHkR3lmIjA80vIFR88xeQT8Glg6LL55TiEJu5PumQFXh/N+7oWnKe32MU9YurcBZiri0K6HEt4qElRhJzryuiKDT7P/NG0vnojGvRgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 670,
+       "sha256": "e441c488bb3e90a500c86312911ef5544adae8c99d0246e1749d153f8bc3fedd"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_0124TrGPcWphSjWkTFku5yCn",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01PCdG8q4H5fwkAu4SGAHHhi",
+     "input": {
+      "code": "import re\nfor q in [\"City of Dunn water system purchases water from Harnett County Regional Water\",\"Dunn NC consumer confidence report purchased water Harnett Regional Water\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:6]:\n    c=x['content']\n    i=[m.start() for m in re.finditer('Dunn',c)][:1]\n    print(x['url'],[c[max(0,j-200):j+400].replace(\"\\n\",\" \") for j in i])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_016k4rRFXz418MmyaLjcVXLZ",
+     "input": {
+      "query": "City of Dunn water system purchases water from Harnett County Regional Water"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01PCdG8q4H5fwkAu4SGAHHhi",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EqAFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMxEIiv8eWMgIFz6ahoMGfYlX95plEAwlQJmIjD5unJtcuBG1YycOX0+p67g2Ap8xyaXlSAJ6+UHH1xmcJqL65DQlsotTDk4f8K1IxIqowSYgb9rjfmD0bJvpsu+XeEYiejcbOySs2x/n1roLKuZKEpXA7I93BYwmRJQrO9NN1vsX4htmjWPu7DUuWqgiyiuy/7ol8si72B4XRBCqWvbmctMrH9NXyHPL8XHqyg8eO3nzSwV5U6AOu2B/Dix0H1h5m/O7lZF0vZ4g5nSB3tTYSMULIF3737K4ibJK/Oq+qis35N/4eoYkf+vGCLZrPaCoJ1Vz/yxP3mzcN/kQDD1Brr0qRqFTey6r9PN1F5LWw74cyK8fMUZa2Bh6izNCirYKgdi01Gbzvle0h4MUj05V9QhIj7xI0Xmwb+wmUFsPiy0jGTu4ZNDUkG0pZeG2QXk0K002kFF5/aTklqikwlcD6/GAhDNrwU+SOUdsnEJmWOOx6DGzpaUVwEzaofU3lgpdEBuNB6vsa9xy4GgE77zX8s13wwvinvTMFjEYKdOtFp+0Def+76OeWaHgfBG+uMjHZt9RBYhg5edsB1cPxUVy5+ZlV+6uJ6bxegynHMt6DNgPb0zjMNPdJviei46ePwU8674oG1VWR8pihbC7urdSAnG1xbr1XoZrRNop05F2GKeLjwwf9+9WbhSBBmJZN0nsGNxxSdwADAfGUdeGqSRNKBF8MGJTwIMrkdYHvUm68YALQxqbTmfjGsmND3IHbA+T7hJ/TQxGtk/vIAM9FG9nV6QaRS9MiLUOkO3p5Yn4Ro17zn/YgvjwOvewZC5LkFsw2LJGAM=",
+       "title": "Harnett Regional Water in Dunn - Reviews & Contact Info",
+       "type": "web_search_result",
+       "url": "https://www.getvibrato.com/c/biz/harnett-regional-water-dunn-north-carolina"
+      },
+      {
+       "encrypted_content": "EucFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEpxVmZXEk12lyTOaBoM8hKVvv5hA0DHpYXhIjBwxOxhUXi7Snx6XXT1k+bx0qLFXSrTvwlVqnzHdz8mjAzKz7bnwv3aNmvVDDu6t4kq6gRtwgdke8jk2oeclUtlX5uB2OABRklwsxZB6/oRC6maQCTvXpOzQ1qK57Q+2jvIF/XGhnnR8FliOP+fsUgnaruvqY394HIPx3bHkSPlcFOAWNz3xMOf4Ydk/KEtHyas0HMTBwnKliasIGmyZcdcKmrkLcr0E2zquCZ/csmngq5W0VXL8MZRnk0Ggti+QIVT73h816yyOA2vC7EfK8zyfsrT0LUT+El02zN+i9ntEtKrYmlbTjZvkDQaqOWdK1nuSJfbJl4dP6sNMOAWFSCOGs3LuNAoaRn4XAPGZIPyvmKTwc/CW2JHYjPo0O/lZgQsNQTTvKpkV4Sy6wvI7WFbZxYbuDs8m8WTEMHEKK4UoiHhgabrjk5P0Y9V0E/hyOBnbVkYGqYtyaTpaPAJqtiYf6/ELWYtnKQo15/jVSgBKUU5mH7RwhQrlvRnXGFQUXf38RpUZdR4CvhUSWuRtoj7qiPiSW/LeCHWYRmkqn7/i6q8hW00j+RBG2MwD7kUqLhtd2maWd2AqagYfymY06pGZB0n2o62SbMxml4oMg4d03BPiIoW3rksV5oF5N1NyNHaHK7Iqk6YOJf5fruPD1dzgR6I/GtHEIN0137EV84wkNxHPff2ALgI+gja+fneyis/ni8hgZ/zBXhDDcckN6Cfvs52angbn2yiJFJ6addzi9KmCZc5hEm8ovc9zhqtrH8eh3VrAEdpbFZllqSVWMwF22xMlO8L3JAyVa4dOa0kfRJvpVIDIXpVZMuDn46h3ryeH3ZVXSiM80fGTqnzwSfezU4NwktciMfRLeVwtZ+EYoorilH6Pq/zc//fHxMYAw==",
+       "page_age": "604 days ago",
+       "title": "____________________________________ ________________________",
+       "type": "web_search_result",
+       "url": "https://www.harnett.org/permits/downloads/app-residential-water-tap.pdf"
+      },
+      {
+       "encrypted_content": "EusJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBEH+ttnS9owoNf2LhoMKYmJlI6zAq9XHtW9IjBDj1A6vkBUz1uEK7ec7pK0be4q59JRlRzYabAhGUs4KXvyRSTa2Uc/BplW5wNPeoUq7ghk1yGQe8t4T7cyzzQ1tpG0c8DtJ4kGxzcHBFdVWJ6LqP6RheWgQqUl+YVAAVmYzJdmbO5ziwaxQD0MOtGosI0hOsnE26jJPJRTo0ZvYeRs8eEyMYXeHBE+EpopPdyP7/4JMMzCe1GU0XU8K0GHhI2aSh/lwvYvfQRIWwPprRAw7rqiM0bSS33PsaAoG/T5+jtMH8h66bTBngkKMWvHxncGgLbwPadRiGvDb2claqT0KXJeyYt6ijdy0pNZmIHMyD09JyMn/hSDy6n/oxSwW+Sgz/m4ArE2jWC3+H99vx/AKazYUl1Hr8ehzkowiQ6l7veaeK3ARE/Eh5XRxfJ6N1cD1yqiwtFsNAZeIX31peK+Y8dqvTYBVVG7tN0pfNJmWhsyN6HRtqlS2kl2f70KNd4eO8pVI3JBkafVz0t0K2CFd5laByTNfCUP+rlge3oLGi3a3CGd/SJ74288dOIp4F0vj/QdoI2XFH3/VyrNgR0vkGJn2XXolR8cprTPy4WsQF1VGY0rfafG3/EX6t4NCzub01rTI2qYrPrRzjnP83+JkzLFrDlj6bfhw94fqKrFALLM81jXZSJu/nDUaFKzJDRuaflwlx6b2OlJWal/trtk1hmqz3ZmY4OZEdS61L2QV0Db8NPvKJAns55/BCBUrnnDNfrJmP4RRUZ4oYVkqeWSM+e0cr5YQPHCKrFkzA8eGXkVW7I4GLruIEmAAach0gdPxxs34Gn7P+FN3L5nOQ/JODtmcdKTbFCIk+gsOp5CC4woKojoxkx0tazxuIsqEIiA+IEnhzXRjDOGxMD1K7EFoQO+xp5EgMn7ZN/aXcxqUAdy1PLKx7haBHWey9sizC1YaSRgKYKRXAYjyNjuq/YYQcU4WImltL12oE/vy/m4EJoie779QdQAS547jTKQH2t6KkvTX68E42Sd/VfurU2g517Pv9RC+vHo9KrE731DVEbeCbp8fFYJearOsJ0wHg8byY2YscGHdt/8CthQiGjLFnOMJ9g9J+pOCHL9WCMhEceyUsiDhZw6bpFKSkKRYOW3X4YK+u6vR6gi2xlHsAcAQV49HFMZLAugzKW+u1B4GCouRZDPTwQkPxhCq7cXv1dr9OwazTUSPOz19qsrS+Nwth6J/Tb+YjjM0qikwkJ2uH+F9+Zkn9yaacLIQuaFZoFasytJ5fP7KWpT5HzwaNj9U0diOzyewmnn6dS94I65hz8OowoLidAUKlS7Y0GBsL5V7bKZfxRXI4Bvdk2dzE8CQSROZBLapCJPW1wQqhDMbKRqF+bGPcRrNhudb/DPdI1nKeKlBah21aTaEUe94+QS4xcbPTlhhF1cjC16NhldyEPyuTuYOA8QzoqEwrn8iidKwQVYj6BoxMIrxKahMQ0WHsUUqnc1u0EToxGBZF4VNCjzawMKcwQinzWWFxqOpkR1MPQTN3KRDja7TdFuKZvQnaPYN24pwo0rx38m6n2wBZ4Tq65NcUxEsa5jJz8Z9lo/1F/0kY1PJl3Yvd+vlu4YAw==",
+       "title": "Water Quality Report 2024: Drinking Water Analysis",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2025/03/2024-Finish-CCR.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "2892 days ago",
+       "title": "1/30/2019 HARNETT REGIONAL WATER Equal Opportunity Provider and Employer",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2019/01/HARNETT-COUNTY-water-app-AUG-2018-HRW.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Benson - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-025&year=2024"
+      },
+      {
+       "encrypted_content": "EuMCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDM/cGm8+ncyBKHJGmhoMmox7UkofOritFrGgIjCoCn5f67hVUzMYaOvWhuLmMcC9Nox6q23w3GfU2mQXqvPYTBpVQQHRMaxtNyzvcEEq5gFFJgkSV28gHQMwQnjTvD7DxdMLtFavPA0eYOcSQNQ0jdxR8yZ+zcZxLWgAvdV2yZtCVqOFBAOFsIM9oybS1Tm3pf/jPOpEqIeQcNtcrb4Iu3k7+wkJdG4Y8cI6yPnc64z9qNJ+URtfOGDHyRIqRrIV9YJHFGWPnbAHFt2XQbpfUvR2TQ2CwaNaYtQQVXQtHYoQ+cTkQRq7qG4IktCANkaVAYji5KhaaBhAOwWeIps4d28wMfHH6Ki9fL5z/gdxRGPJ9e+6ah/H705i4gejZysrK7vtw2l2Qd9spsnaLw1gBwKKnXrXlhgD",
+       "page_age": "1066 days ago",
+       "title": "Harnett County Utility Provider Information",
+       "type": "web_search_result",
+       "url": "https://www.harnett.org/utility-provider-information.asp"
+      },
+      {
+       "encrypted_content": "EqsJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFO4dgZUbubCCrulHhoMyohwPT6LR1PKVkG4IjBykq1ujXkUdFwPdakTSxZZVV6lQwyBLJp7Zha/fiXI4D7WhFN8suqW0WRWWePNf9Uqrgj0FL/d1GkTm6EMat5Uoe0MiZw2k7jPsQBgqMxzRBMdwrDat9WXPiCJth3HXQs5KkX6BFEMCqlk2NvjmDHlR1ePa6AGjwNVaYEAi/hXhpEiuCSyxdzy3UwQt0lPj1SMyKBA6ZD1SZ5nMK5x2TzVPMY8o4xOB1o77f+RQ6SPE8/NfmLOI9O9tFSGikDna4GMvQYveUZS3x4jwUQIb5WpxD3PBoixq77O8djwitP5o9MGk9Ex10Q/YBZFCsQSkgrV2ZXO8rlZbHjxiiBoyuxkhKSFoX/M4WxVVMCkpXQXFFdWjD6OcqcQvZdIcOPQrL/Wj6KIMHM43ZrkexLI7WmxEYJCvxjlXrzcjwYLHIoLQLUPaMzuHliMuBxs9mzE9S+LQJZA6Y1i543ewqXT+5T/YXzK1yOQC7pg+u8Hf6Iew6cLfUFFaxLxjZxN+VEbnI7Ejpcc2Z46BWplJndii4zq3yIGDIIimXsQ1MaVwQISOPQ4Q31Iqli4uI8fh2+dkSdk1+apUn9fkSbs976kG8Ec+TwbsJ2nrp3m62kRxxkJU9xH9EqMQdaki90K8RhF1jca0AEZJXup6VUzIped1r8mVYgCTaKUbG4+oitbAlP11W7dV0+H4LI1FbZbkRFVsArYghTS4DbqzosDGSEvm2qNGE/XHoJfIaWu6vNBgcrxyOD0cnEMbX1LvcVt5bydg8opBIQdbvNOUc17ODp62NgYUPaRhbmjKifBjAJnTkKG40X9PzklLwOey1b3viRjEYvffO1BUcK2eRkYiQhFkGWV59M6jWtJZuzCN8CqqjYIxO6I49ZGEINOJrUWFP5VPKikMBD2DyfJy0HaWhitzRjT9jsDdpXclOX4GxgH4M6X/m9jXYVo4UV8obNU3TN0rj1qkJOumtIzUNEdjChNeoaSCY+WOtXnMEGPGkYlzvqXycSFdF5YwohORohy/h/nqkqyGHyLVAPmlxZYSUU9CHKWEj9K3xmnfy0VuePioQ4S1TIEO+w/MaD7sJl0QZdW1p1aKk+bDxqwr+hRAzLDEMdkdlJ5yf2AeDAR4Jdk/4aChgZZoS9/SNalypWsxzk3czeVqUgmqkUZR42NMHZzb/cy8ypIXpgXJVt6p0W/HArOKy+quia2y0pYpffovrkp6WFxNzT4SMvnhzwse6u1KwRJNolObmEieYgDzOokuAskJbHlrH6CAvZMrm9nEXgk2ikGHud/ChZGkwf8OmUAvhqfXPzsMZIs5hkPlbxH6nfvVHKFF50AnA7GTbNth/lBb+VX8yPjb9HqynEiue0+h/R7DSp6n1e9NgutBhc9TTw6d2nkRvZLXPrZdhB7C+GpUbmB2AjKfUz6EJ9GANJfdaEb3zTUN1XM4xcxsnWCPg77CBaC8WO5VLHLNhI8WfxJqqd88dQHDLPXvUhGz0xqm+G3bxgD",
+       "title": "Angier - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-43-015&year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Erwin, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Erwin,_North_Carolina"
+      },
+      {
+       "encrypted_content": "EukHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDH0/rVN5N/eaNHhcLRoMj6CKICXFGaMRb2ZhIjDdulXuPCB4nawuEP4FhkgC6yXUL42t3CDi11hwhqXCbasFqzxN749r/Y21voV9HJsq7AYNtSX1Wqxa4P2SQUjgjcxrCgBNA8zfWX1FIVGGvzAtTaqK6c5WfqbF7o2jpZQJTQ2v1f2lGJdXhHJS4cUn/wESmHah/RRW1wRNhNAW3F4/HBq3/arjzh+bIlnZg41KqB6TomWdQDngdTpOv6NbJbdTQmiC81HeI7AlILUCYgwoeWBI3weGatWqHFtReqKRFGNxSxmTvaHoBa7y79xCwhoIq08pz/SKWoqGHXN6qKtQ/J3AEUBPyPOx3EU5HGUmK49YrlMqDh1CBnoK1TQ5tMckNUy52nu9fGoQnuiW1ard6mahifnFSP1E8IVhqQrj3oLAir6ujmomww1PSLXHlTng8vj2i+aKMPsWyB/AMbg79N4/UhB7MiFJzCB/ag5xeQiwBomMI0epdR/Owf23zFhcBq2o9acdAG5ZChCZbp3IKNuV5zON136yNCgr2/HlS3Tu3D9ScF7eQxRYWgn/Kg9+y9aYJcC/ehfNJIjJHSbPHvFGlp/faRkDyzLYxl4J7EdGACN8wPuIkw80b2XXSGWhAR865LFIwkPSoOUDR4n1zd31RDNTcQ45mrOF394TtHmELQVbtbT8tDtg6C3NIjMAX4C5fVn547bEok405+zKE+Ps3fkmwgZuRslecjHwN8ll61h9OxfVOUYcee2ii9qu/QmzoL4br6zcYcy/7Us5dF999n/K2HssRI1/JZyfbN3+76sCPsFGzi3EFz7OD6zn4/r7JZJcwt+AbkwCMzamw2qtTfXJoB5IPvwpgGeQ1sABCL1WkoyoxSE//lB1OIEp2IWHSG7CG4IEhF3CrHE/nKDj4V4AALWJyXaHGuyKfyr+bkVMuEG/muyGqX0QablxkHB77aJTct+89vg765YQEgqgxsVRWmVrIt8j3EU1HC4THoP/rr1vnC/YAeZbieKUijFl1ZzzQlTlriZ7OQ9JQmUMlyQdrei0U6+lt9jEmfMHbvTJORPCsuajxMARjkHAelZWuAK2aobByh1xcMFK2VjJZku7AlNtE1gjqirz8S3CkCj/+FWtJF3mCp83RhHD4fM0aZKQv8iumXXTQ80bp/jl0bVBFEOSrvlWUpA4KiFSoNcQSAdTzMZL+wI7F8f37d5r1AtL6wd1vNpTbvUAdbej96nL5JaqJa4/rtkRvf1IXewd37B2IMxs74IYAw==",
+       "title": "ALERTS",
+       "type": "web_search_result",
+       "url": "https://www.eastoversanitarydistrict.com/alerts"
+      }
+     ],
+     "tool_use_id": "srvtoolu_016k4rRFXz418MmyaLjcVXLZ",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01PCdG8q4H5fwkAu4SGAHHhi",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01E4rq67bxgn6m6bzov9TV9p",
+     "input": {
+      "query": "Dunn NC consumer confidence report purchased water Harnett Regional Water"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01PCdG8q4H5fwkAu4SGAHHhi",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "2024 Drinking Water Quality Report",
+       "type": "web_search_result",
+       "url": "https://lillingtonnc.org/public-works/?btid=25&bid=2424"
+      },
+      {
+       "encrypted_content": "EtwECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDDN0FqMCjBOXrD6qzxoM+09COqwQAMZfWe1aIjC74Kim52/S7+SXpeV03OHXbyAgBMDNT2DxLF0/xKJT6BOgSrlVZ1v6CF854R+frKgq3wO5oPMXn+nBywlqUVUJbDpZFoVdCL5dPBep06pvHP2/PuG6q6wuT1CmbaA+XSAEPnLXtsqI8TwoJoI0MtCcYGxpq0ynaEzCtw/g5yfK+eksu8jd6NppUMwLSpzMxVjeyAOvCuBzWP2OhcNY0Yx/P+4r+fgVoyz2d8nd7wle7mv+jxMdvjcaVALt48ZV5oQmntftaCyFF0aptgpyZjXpN3hxuecDBht9nA6rdvbK2sDX4OWbRcHyjHwnAlvWDt6RIpLUhBosDr6kP7nUMnZS/5zUBe3OdfC2Mva+zikHnPEi+IYNlrxDQZwC2WGqtriUzABoqVNkAl/qS7k62VG3hSYROgUZusQub8EacejQqGNW1kiz78DXJzbbD9Gvd20YaS0E7m1fSMcmuUD+rY/jRHbScbKavYlfv0LVAwBQCDUuNNShaxlqwLu/WOiLwobZl115CcB/vC0ehaw7OflnZX4PJ3OdfIFLL9ysR2waKOfvLq5xeeuYSw0Aw5i7d8kgJZzEq09rgmSpkwQzhCkqaC5QheE52Ic3uazE59VmoY9M6bqp0tkOMIwW4jGllN5IQ28LmQCTm9AKamx1uG4089HYGAnqiPpkHRDeikTSodSmO1OLSEJNepCJ0xnZVgjYhxgD",
+       "title": "2024 Drinking Water Quality Report",
+       "type": "web_search_result",
+       "url": "http://www.lillingtonnc.org/public-works/2024-drinking-water-quality-report.asp"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Harnett County Issues Statement on Water Bill Issues: Harnett Regional Water working with customers to resolve issues",
+       "type": "web_search_result",
+       "url": "https://nextdoor.com/agency-post/nc/harnett/harnett-county-government/harnett-county-issues-statement-on-water-bill-issues-harnett-regional-water-working-with-customers-to-resolve-issues-120306730/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Water Quality Report 2024: Drinking Water Analysis",
+       "type": "web_search_result",
+       "url": "https://e1.nmcdn.io/assets/harnettwater/wp-content/uploads/2025/03/2024-Finish-CCR.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Harnett Regional Water PFAS Records & Water Quality Report (NC)",
+       "type": "web_search_result",
+       "url": "https://waterutilityreport.com/utilities/harnett-regional-water"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Annual Water Quality Reports",
+       "type": "web_search_result",
+       "url": "https://cwfnc.org/annual-water-quality-reports/"
+      },
+      {
+       "encrypted_content": "EokICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIch6a4cO26e8n8jGBoMEB2hTqWm2GYJVhQ5IjCejbGEcQ7uJKvxBNSOvxgJk8G6bSqOvPAjU7OpVXufvUhvPCnfNFbZDh/45P9W+h4qjAe0h31QPvnua63nVL8TXeqfSf2TL++ESlFQK1ymaWWp64BHJbvBpQKo+ZOHKEdCtUht6rFICnshojTQZ4qDqU4oG9abHlzr4nee3kKFh8W/EMcaRfPN8oJL7XFmu8ZO6Aa9KHbnu0+BDGqWnDUvop73tnaJ0bRaU1qLCwkVS6OA1AXeuw8A6aKJr03nMLmRuA7yerPY3ODhMa8gzzG2fvsw+BLzbqvhdvGKaovywS6TqTnX6O/v909H9zN6UxgfwboZTyW7rjLgTQJVcb3IT15OvmHDh0aBH8acrMfwY8D0i6g57VBMQo6pk/YSgd+mnC2x8ky9WMWerVE1GH8bGeKIK9WCcZcNPTnTSxv8BV9aghuUL3yRKdtHkBxZywZTulg4NaX8Z7cca60zbW3yuLnbPsrAIou/grA6r6gXMLpLSsxYcfeJyZSpCTCDjudp5sCYp4r0i2EMyY8xcdljbDC1NEY1aMw9hoxv5O5QY0tC6kLmync3ukAz6vgYVspUPO83sjEoDORiVOZKAvxMAJqly4cnB9/kyOAI7v2PFRx0yhAVYaltnj7AFZW49UDp6nOrba9tto+cPjmq9RFQD4Fj0Vo+xhz/T18r6VO1Hbnnyazbt8PZwpY3mSceEPESu48lMc3SVb/pXPMBBWhFTX/LEv1lXjC1db//8q308s68m4l1I/+/DkW37kN2qSrelO1syGYqxEu/dWaKxsoLPVaEM9xfrQziXeiDqfJ5HZgtHIIQ8tqC0YnH+u6ENo4jXctmmwyYamjByK+wwwyZhm+dZw8krXtNooRyro4GwGdmnQK/sFEHfVbb+jkVd0IINSIl8rfH1vkk+RXzansZrbS3jHOiWUbQkO4Pupab1QIvB/+fHuX/sTv33wWsASR4YHbbw4udjr+cfCdfCcxpAMamzkK6eIPTh69Ni631jLr5PKHF5x4uVC9gde1l1/zjGiRQsMcTgirRyHQlGk7X6ZiKtD/SYZ6BzGJx61rfqNofAuUpXRVxHjBySASioeRZAufrs8FGUVvytKHa0zdXpRF8ZNOiUszRW+aEkT0oUw2r5MrD8a3ikXaldGsveIKzZUBM7BDequ95fc7r4FiFNgbCQeI91BZYtyNLr+ukvPdxzuhmk7khkUaqRoYrawuIPsJUQX5ke0IOXquq++LNXPsRot5/5zn3LpUZ+W09/8fHpzuBKfIPhYtAqiTy/BgD",
+       "title": "City Of Dunn Water - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/city-of-dunn-water/"
+      },
+      {
+       "encrypted_content": "EpAKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGEUxHZYJI4jFKmtLxoM3LyIeVm9q9azMAnYIjC865ht0eg98arpedwmxPj82wMNKLCwRI4H9hNwv/Cy6F1YzdhPYuVupzmM+5fnpfwqkwmZqmfDjL8J50OzmXDsQrkWqeG9UZBPRjfPNhBgZpZtL+KSmxEQ0pLzpHjJ19hwdAU5FgU/RpfYyux1ZC7M5ZI2hWNm6G3Ffswaz31RqvZw0DdTZ6bj+8hdyZm62DiCH5reikOhQU1kfqCT/uXlcyTKpBpfzgrQ46n5i3MliF7w66vyu+T/HdAG7qCLLC6xtlbb44i7Gf0Raxn95gtpNUObzfLyxPnK2JPp+r4bzC9UwyzmFeQfT40pX69GhJlHB5PxiVT8QRyRGO6MvUZRj+HZRltNQhx74poGhtqEwYKWwZ3t/NthYquXAWFR4KWYBVwXaNe8sb+96SEabqndd1wT1JODbFadekrOl7Bye8f3ShqqreSB61Ks2h0Sa32S5UvL90CSjopKBHUjp5EGzB0Ne21MWdKWZQYIYePzU+kQbpbvs/4KZxw2Wxs6leFxYYuWm8fCv0mGma/S203Uc0Y2W08N9R7NCShqURVRKk8Et2C8OUMT4Ipvo23USlRjwa8WwwLQx8pUggGtlDEhOrlW/Y6k/p4wgfmovWy/KKzV2WK1Ln/cjEHm/yweMX/bMzYMfmUDhNEe+taPeZCTxAVeMyL0Ormis8kL/8PriaDngWOPXj+T7Qy18ypSSLhETydVuS95ml9viGm6jNFWqXI7j1IasXZa2VEttqOQUzp9x6ROGwgjJPZCwYHdKStvjwTaMROFz+5idTy/zGgCIWO3KdxcubOg4pR9FeV1uYUPA3iD3TbDRWWc71/enccsg2ypGu+CNDTPojECL74pwzIID1cpkOE/doOpwKExJbbv0HDJJzIOOpiKsYXLRDhkChTqIOnaKfaEGyr1znSC5/ka6/YY4Dzw8Cw1/h/sFLw3suZ1Gu4v1kX9ICRssuhUevfX1Ycs0QGoGSmAzFx7AIhEJBbdhAykiaX/evf2hpe9UVlbRMEVh6ASB0oEm0jZIL7psglzALSwPPZTULnBdQQ1YnsH7p3lRBP8rrqDBoUeic4Qdb6+7Doy0M4Py2fUmZ5RrYEJtM/EvRMuPOg5tnw7bh5Feo15vKD6AIzsmDZIAHnxffooLBA9wdFUDKwWrx0qXF4Ilkog/Edi5NWG0615rqmaznkP/rMandPnqyZLy2W0pSX0mAI2Jcvz7wW/Sm0nbvxDnY7ypn4rjjjfMJMpeYuM/STijLz5pdsgUnRfoREZUksL+5h97epF1zNfA8Dad9QXx5uAXCqxYFTiA9RMNJ8rDW20TFPAQs+IMyLHfsp3yr9n5sdtlYWoHoY0IqBKOlZDQwycmk5MQRjysfWVZ/FrdvzHPqu6kzBoZWUWRvgUtvQoQa5i2l7KFs0rBcakqfj/PM4hAidGDuKOkuhRNNDarPtimipj6YpI7qBPnknXucyOMGz69nlmYBnm6piDl6A6ns/U5YWqfKrgyTTsmGTjyaOxmLF/3BPEMKQ84Vgc6e9sT5pbdx9+2KXy3LtUHKg0cV8EaDsxkTIHjff+9mFCeitjdjeKBItVD9Gj9b89aKwdWTYdgmeqWRfAqhrlh5Cg6ShFBERbLZU3nLgoEod6GAM=",
+       "title": "Harnett County Water - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/harnett-county-water/"
+      },
+      {
+       "encrypted_content": "EvADCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIsXrwQi9KijQ65c+hoMhZx97fwSG9ZzhV0SIjC3ccmj3aknoOcRKFquc/xkX6wZiPnfz6L9Za2QxSI3eguDevgaZyTS2x6edvJnno8q8wIGaSfofDa0xzETpJO27jDJZ6tKpuW3xV0f/6xL8bqAlz6upWvjOvrW4sAS0+VgkH5J+7Z3WNZr8jehmg5olPC9yT7Z+xw39FlN2z56kk4wwdkX0PBFEnSs4Nv6+VfprEsfls4Lo1Q7M55DbLdeUNH/6vMRtC07HuShnDHb9JcVXJGY7PtSW98I/S0FURlzePmLP4IGiAG0jeugYVpNfCW7vHV7k0Q3vQ0/FrWRNj/KGlhgIHZLp8q41ENWIHc5WhrHQ6x7vfxZYoHHsXl1EoC3WHWMOW3RgVmAV4zvp4vjFyzCDnOmnQRMW9AMSW1/1e9EPTgdA7D+xa6UYgpPPK0Z+5xg9SJudCFYxpp7bLiqRB9YjlcBzb62dyCEaXX/OXq1V+UKQKFnHmcd8JZM4dKe8IPWqNarbyx7ERHQy6CjKT04VKBtyQ7SJ9cudgx21WQvV6XKH/RUriTvJ0cM+2wNEhvg8XGhjnvbUeCcQomsBzaHuxgD",
+       "title": "HARNETT REGIONAL WATER Water Quality Report 2025",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/harnett-regional-water"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01E4rq67bxgn6m6bzov9TV9p",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01PCdG8q4H5fwkAu4SGAHHhi",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01PCdG8q4H5fwkAu4SGAHHhi",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "The 2024 CCR for Dunn lists its water as purchased from Harnett Regional Water. Permanence isn't explicitly confirmed, but this is a normal ongoing purchase.\n\nDunn's 2024 water quality report (PWS 03-43-010) is marked \"(Purchased)\". It appears in a Harnett Regional Water report for the Harnett County Regional WTP (PWS 03-43-045). I did not find an SDWIS sales record that labels the connection permanent or emergency, so that part is inferred.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

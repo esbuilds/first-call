@@ -49,3 +49,21 @@ def test_asheboro_ten_snap(intakes, reaches):
     assert snapped[NOTICE["Brunswick County"]] == snapped[NOTICE["CFPUA"]] == snapped[NOTICE["Pender County"]] == 8834930
     # nothing outside the Cape Fear coverage is invented: each snapped comid is a real reach
     assert set(snapped.values()) <= set(reaches)
+
+
+def test_every_permanent_basin_intake_draws_from_a_reach_or_has_a_reason(intakes):
+    """An intake is in the basin when the nearest bbox reach to it (within 2 km) is a basin reach."""
+    from pipeline.build_store import BBOX, CAPE_FEAR_MOUTH
+    from pipeline.intakes import UNSNAPPED, snap_distances
+    from pipeline.nhd import basin, bridge_gaps, downstream_edges
+
+    every = load_reaches(fetch_flowlines(BBOX))
+    edges = downstream_edges(every)
+    keep = basin(edges + bridge_gaps(every, edges), CAPE_FEAR_MOUTH)
+    nearest = snap_distances(intakes, every, 2.0, 2.0)
+    inside = {i["id"] for i in intakes if i["availability"] == "Permanent"
+              and i["id"] in nearest and nearest[i["id"]][0] in keep}
+    snapped = snap_intakes(intakes, {c: r for c, r in every.items() if c in keep})
+    assert sorted(inside - set(snapped)) == sorted(UNSNAPPED)
+    # Cary and Chatham Co-North draw from Jordan Lake, 0.31 and 0.36 km from the New Hope River reach
+    assert snapped["NC0392020-S01"] == snapped["NC0319126-S01"] == 8897966

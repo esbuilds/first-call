@@ -1,0 +1,680 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 5,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search",
+    "code_execution",
+    "web_search"
+   ],
+   "uncached_input_tokens": 14,
+   "cache_write_tokens": 3836,
+   "cache_read_tokens": 48721,
+   "output_tokens": 1218
+  }
+ ],
+ "tool_calls": 10,
+ "web_searches": 5,
+ "usd": 0.0767,
+ "wall_s": 24.1,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "FLOWERS PLANTATION NC0351195 SDWIS water system purchases water from Johnston County NC0351070"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"FLOWERS PLANTATION NC0351195 SDWIS water system purchases water from Johnston County NC0351070\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+   },
+   "tokens": 488
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 701
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection\",\"NC0351195 FLOWERS PLANTATION sdwis water system detail sells water buyer seller\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    i=c.find('0351070')\n    print(x['url'],c[max(0,i-300):i+300] if i>=0 else '-')"
+   },
+   "tokens": 542
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "NC0351195 FLOWERS PLANTATION water system buys water Johnston County"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection\",\"NC0351195 FLOWERS PLANTATION water system buys water Johnston County\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str):print(r[:200]);continue\n  for x in r:\n    c=x['content']\n    i=c.find('0351070')\n    print(x['url'],c[max(0,i-300):i+300] if i>=0 else '-')"
+   },
+   "tokens": 451
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nr=await web_search({\"query\":\"Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection\"})\nr=json.loads(r) if isinstance(r,str) else r\nfor x in r:\n  c=x['content']\n  print(x['url'])\n  import re\n  for m in re.finditer(r'(?i)flowers',c):\n    print('  ',c[max(0,m.start()-200):m.start()+250].replace('\\n',' '));break"
+   },
+   "tokens": 1477
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 90,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does FLOWERS PLANTATION (NC0351195) buy water from JOHNSTON CO-WEST (NC0351070) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0351195",
+   "seller": "NC0351070"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 90 (answer with true or false): Does FLOWERS PLANTATION (NC0351195) buy water from JOHNSTON CO-WEST (NC0351070) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01VLWHGYZ24V2zTtCKyUbQv7",
+     "input": {
+      "code": "r=await web_search({\"query\":\"FLOWERS PLANTATION NC0351195 SDWIS water system purchases water from Johnston County NC0351070\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_012153UbPknmN1EEJYBjv7DH",
+     "input": {
+      "query": "FLOWERS PLANTATION NC0351195 SDWIS water system purchases water from Johnston County NC0351070"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01VLWHGYZ24V2zTtCKyUbQv7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "ErwNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDG1MJFbS9ZZ//got8RoMo4g8fAfphBUewaCuIjDkFVMonxFcJjqWlWXCk/997+8hnJQA+OhZ5ut0KwdGXJvx3yfWoLhqYYAR7rmdQD0qvwz7bHHaSA2HfmMGFPClZN2ciVH9ZypJEWBOMQ3JAzmkypIcwWKTTIPK2QknDuP8aI/GyeuFwM5NLypzHq0/G+MQIKLy/ZgalEuyEbFfNfQHx8fNgtVYgZi4zBD4kVPusUzKAnLt4lmrNVnNkCRzqqdlih4ny/xdOgfVpIehfxFMbiaYQoRZ5lYBCAoQgiVMKtaVeTPBwTID1AuWAQa/4bhkvvg0ZOpbDAQ8zcukuXvdFOeM8i6SZsMpkco6iIeJQepb4DRJeVS8vUklTjzUZ4Zg2jH91hfYiFylHtBLvr/ploGN9uqafhWUQpbiBM0ZcuzphQ/jRLvAbWrFFj/kYUmXVkZBfALuifwfL+hkBZo30V+69gqnCnnR7Fi4TkgsGvneN5xLSmyy0KAjHd+Ik4MM3qqh7W9g31BIAE17dsYQaEZ285GcfzLXa5isymsvtdpBQJHgEU1wyNZbFFqDY5KDV9frvOKLLkUf5g0Gl6Imp+zUlIEv1eE+rkevT2XuPLW2N9qHL7YjL4LOKsrX4FkVVDYr6WH89tZ/bq3nm86JskeU74eRvwSb+9CQww5B62EbxBdOfNQTx++d8/ybRrhR2n6NPt0n390yCwSCCN8ljTm57KepLaMv75yWhCq0vZ/mo/ZheADanE4AA+cI3hBY9l39/Kd9QElLVaYIdSDhB2fhLMPLtKZUtg2XrXK2UunTet4JlYtBL++d3ohUvjOoKoK34KcTy/U3h43LoL3nL8aVT2QULieXzCrUFyCmmLKfTHxjhz/bYS7DDLYkM9qJWNAmC/2aVODee7HwL+DESrOCbsBESBRJK2AnELQK0nannWqeCFdxHBU6ov5O73MPEVGZr1u8wPwJVc3D0/jQ19AcSKBTmCuIzP/69R4CD0PwjKtysnGnELHVF4dOZ8sQnR9xYPChvNTF1a+h9KUMVS8YUL0WARhuJiGoc91ZrbUF7kIqUInFlzozSAz3wLxOsvT+KEiH9L/S/HsqROqRfODGJez3xg6ploVB+b4iQxAWXKVdmNmtDjScml3PDS81mxBv8ix2LTjCokOS8HIVlXvBqfAr4eN2lM1POMQuVGU9d0upsKo2bnz7Asb1Bo7/BmdrsU5J4uJMplFq9a86wdIXs1EanLM9tvZkTFvj/1ftBhx/a4PIooj9r0Lz5KVaDhxRVMZGC3rO2zHcOK+h052ama1QOH6lLmv9p68atQuxyMJ+EFWmXUA0xUqwIvtXmtSEtaj+gX4itynChTxZF0raJRM3Zr9tV/3VsgTLKhlkCrq5R4+Z/cy6ZHYCZdeGVvzGaIZ71JfJ/gtDUlceq9rjgdn1eL9K9/mFhu8H9728tm/OWTZxWv9LRZYhMb1QBvJcib4cyQfL6mst2qOrxVo5cMzQEjMs04T4fBAXHjh618uBB7NltZU40oBz6vrat+mIrRBkrqxm+bHP+ME9PFfMeBbLvCgXk3zokeN7viu2qY8obtLE/9iENSA2/7MVd2sHXJoHHwtENIkd2BM+5XhEspD/C8+gEG2jDudb7LhaHwaHmwrqjVj7iAS+n2LY/PfBj5XiW5Qg+0neOOctU806k1rkMNN99c62gjApspY9Dl7ebAWndDLJTFOpSGPZgbBlto8cisTXQ2UsCTgicrvQIfr7CjW/5oIvOjzuvyOWB/dZLxldFfY66oi8nNg4eTVDEr5k0bVNlz9G8OH7ZyaPzb9sfW+/5Xuaq2utaZUA2yrdfSNzjeGtXro3OqCPWyVtg0JFV7gb7vaH0dC7PFYZcgx+8U03+POZgRtFteNHgI5nb0jAHCotOnOMg8+0a70ZgcfQy9riotcHwtkZv0pzB1oY2FtWAMzCflbG7v/Udyk25eZh6qn1zegqSgBAqmJlBQYT9hxTfQmITUKgo0zZw04YH9VwN84YEjFCunxopk0+bQC6vorHK5oCXAQTVGH3sE8Ld/uox40RTNj86WqHW4FlkoQOgh/TNo6mZUVPdDz3OyG7jmHYYruzSmNZc9LL19aBqgkRRErw5Kki0o47oG3fEPLfp3oT2xe4faBfULEd5kc8iXlichudyXqWIOumdamj6RvBVEb3v+kX5H5m5hegx6HcqH85CJtaei0CrjEplHrzkq93UGPAqoUYAw==",
+       "title": "1 STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH STAFF CONFERENCE AGENDA",
+       "type": "web_search_result",
+       "url": "https://starw1.ncuc.gov/NCUC/ViewFile.aspx?Id=e7993774-b7be-4112-9732-096bd855fe1a"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-51-070&year=2019"
+      },
+      {
+       "encrypted_content": "EooDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFhp4qngkRD6d2xyohoMYg6oFKYkUM4oUxdzIjAxMLTExhYTWUg+14+2zDJjQrQsjO53XqOkXiJ5xJfAS3XQ6X8pP8jts8BbXPKWsVwqjQKkLiHBtYcaOBCiYln4eR4CSYxIAHFdSFgHjCmDblnzgMdXYPptQT/LfYCgdBiTP7qdKhzMM+LI/mQfTHxtbDlPSAYWF6Vp3ngZ5yXQ0Wg+SsVXRi4Ax7F2pD5uzLmOuQ3ecJFqjsu3BVa2bCrldfKu9EdvWSTLYIZQz9DS12DefDF99JAW2ZKEc6mNqF92fRD+74cQC5uLorQWF6iNdlwy9v5zizohN8yEiQMaXDFRk8RLMkgz3HZAMx25v27Eaf1KtV8/15pK49cZ/gNpsQg2H9HBwzmrjclAokueHyL2kktyEZsbK3fC+sGRF9auXzolpY07Q6RwntTIweDQg5gf/lzNxoi0RadONafHbRgD",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do?dispatch=filterDetails&searchCriteria%28pwsId%29=&searchCriteria%28countyName%29=&searchCriteria%28pwsName%29=at"
+      },
+      {
+       "encrypted_content": "EogICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEalNcgB2w3ICbQVmxoMpaZ4pthLcsMRAvWXIjAyziM5IOvra2S5dXEasOaQKkaVRb9Qv8YAegzYfYL89Sq81yXcWRi+FH1cWx3JbpIqiwcMEIcbnwZl1YbVQMdb8TbhauFJ/QLLuOyX8PsrHGsVwcRpZUeKlT1hC6sOAfo8i4YORUKXng4AG8I3yPIic8IUUnsYNMjf5ExFKb8HEVCBv+81lKJV5sjuH/fKN/WnFITXhGWNRN8M4vsVR4iYU+jMdeaWM+agX3aKYFefE36hQCXb/iIrb4DrfbWksv4YThERYgQTTAPVoNVsXJ22wU4LJ2d/YzP2cPpby7fBuMTy9/DYTBI3RjoNjuYDAenhSqmz6o6THLa0ZunF6FPjvVTLuSLvKnmMc7s3J5JINyuP6W5JSvleCKQxmFY6Mhy9TGTx7RhI+rN/q2R0RFLfC8RASpMbs2H1i5m33idsfU87aD1WyBq7w+VNhU5fmzsBlE7WBkg/snc4910gKwDeBNFHabY1u+f+/Qgv6yosy+VreYj/Hs0UA/EmfU2v3FkQ8Ew81jQVAdWRdjdJs+BqycrSSJmep4fWQLhZ5vTpiRPyWfYuBL6ylvUqXR3J5+snuProEdowwOxMNYhRtFdr7EX/TiDESNjpKbt8PQNiHgHgzwXNqOT9AruXWU1T5qrpXBbrRHwuyMFO/8QLWiNEK6tO+bERx+41f5V1qSxTuZWIJp80F1Du3AcLsZFen24YEneVMdohUd/BaAvYqQUEn0qFmK8rqRZdL9AhwN+11ECAn6RhYq0uoRfIMXbZROjwQzXBZvMLoXJWy8sBWsq5Z4EGtzzwbH5J+pa82oa5Ea0LFTr8G6cwxrzMUS9gE+UjFEN+spPrvyneVdoeh2oGTIB1PwRwJduuJE+Ygz5lR4VyJ/5sR2VFkauxHrYYU4SR4GakHrPHDWlODDis7RBxrdyLFuO3TMxVaNOKQVteuf1Cy4ZAbNq0iT3SYaRap+cWjmnk27GfHUXVDIPma6+oKHFHU+atewVVSoual75yxNjNHpXlIt7V8J6Ea0h4kI/S3jkj9ICWeYPCDEpe1L1rI9huxp/BUEfvFFnKVP3gGevVdpA8HzMe6+mAGWyfWoa8M0O3Rpn4tNEoYjW2VstU7j15OSpcF9z7cThthB6Qb9XZGwWnoWdM8EK5upPQhWQGXOYzpOLcBDw4KwOzjB6moYjCnfDf21PdnTex5CQsV40sCNcf0O759cVPbeC91rYfVw8x8d2cp9BTexQJwbCGb90rJGstBMm9BrWW/h20ZHLw3ee6xxUExsnjQClMGAM=",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/search.php"
+      },
+      {
+       "encrypted_content": "ErwICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOr3XNUtiKgM5TjighoMcjzfr7KqQHJcvjMeIjDwVo6W/nyf0nbuok+779btVX4zr+m5DHF6e3aNz3nt3LDLLnpXe9qCHSMsDBJlyrwqvwe/FmiFjqtuL7OFcaPcp/9Rf5DUemjNbREzu1qdu8ejiiTs8qJfF8f5TP7BfzHzT7r7X0oNKEV0aWKL5xWZv13/fQGauk8DOcvAd2eSpv86y75LeeqVaR2lYnHtOKL6hoeW/RSkd1Y6Q8eILV+J6aIeqlzarVzbm1oXNI8Vr2DuxQzPASYMV/hTG/bO5OzEQ4sUbaGowFqnIU4iv70wZd8LC5jpMIGY3QPQF5JR8p8kLv8LaSTBm8S95PMM9O98gdixs8dzvQHB7ymhDLgNgS2CX3egl0i/UZa4rAS9fXCdaQVQPxE9r8Bs89gz6O9z3lk6zSCJzvdTTQjMk+XFl0T584wamSY6511OlIYC+LPILPeKKa+uIuJNSn3LgCA8vt7AMYuYnqDanXCIKN4hCGRTqrTEKMbZ7g5xw8bkhWLxJWlob/MtEe7D7dUYMnHgB01bZYP//MBPdgYXvRaIvqy6qZpX4bEKC3tHB8avWtZW+JclzJ2uEseNIfl3PT/Bv5UuKBBoLpaelekIVZU+8PCuZgqdeMPcdkqNexy4IyKA58ZkWx9eKZ1ZIVmpkgDK673xQ0MItF90sgB4l4l+cFZWzGAUZN0EDTL+i1RGiT/V4FXQoTD1VXOd98nDOI7OkbE4JYW3vvA7dot6BIcDKlsDbBHFmqcercb0d71yOMBw4X5eISjz1qgZ97zT2J+TZ52zzaVV7ziFLsf+Hizp3TUV3V+L32dP/n0NVqen2qHt9SPKGk/QP2PAj5L4jJ/sTBG1bekW2n/R1agFxYDBSD6SsO1pbt48i6ArgkTvFAiQQ+egXHwTBZQGjV4sAXj7O1OKKIuUzSGfRTkVDUzxZlWFHZZAIBoXnVLy6mZkMx2ld8LXZsiEhDqYpcDqJm9Rrpx7qAa2bqk/TLFzykItIrwBWmlSNGgbIfDXg0nfd38H7nOYbVIJQZ5Ofs3QvGJNRMH+ViDS78xfGIXConbemmF4bw0q7X7Uum9EfLjRLOBqHH5RDqbc7ZKNBoxFG7PG5zWgWFFSE5gSKOoUHWKXTMOrcGegYbYiaLXnxMiw9kCoS5q3izCvpwCDQguqhHseWipagYly6jELQXyLFctSX8RuJIxl/O2AtXpTExlF9pllO7J+mpxHcQ0hbpLAdkuMN8QhVrKBm1W/Cm60FCXzWuCPSu53Ze8/G39X2KlA5HXAyIYVhNaObIeK160Ux6pYY0dOxZuzgWZgGqsLWbHW/j66Sw2PawV8bGWJJ8U4a0fteIZYqDc5pvaN2cuBt0kN0hgD",
+       "page_age": "1237 days ago",
+       "title": "Change coming to water in parts of Johnston",
+       "type": "web_search_result",
+       "url": "https://www.johnstoniannews.com/news/change-coming-to-water-in-parts-of-johnston-281770"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Aqua America - Flowers Plantation - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/aqua-america-flowers-plantation/"
+      },
+      {
+       "encrypted_content": "EugICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDDJ1uupbzouDPAdBNRoMjxFEhummGuBPz77vIjAZOu/keBEMUtq0idjnoL9n4MDmOSnBcV+ResFQ3VErEecMEVKB4vnaoa1Y8Oxbo5oq6weK83FhviwbOY19ChLAounD/yfjy5jYBY+YphK9uFD1wSWthTwdHUzk3oSFcaK73CG6U9aZfL1lD/TodNifvqCCDNPZMLZthsfNojDaImrwSoAlNi2ERrOI9TORgqhux7aHu+SNwLunYOXSLMgMRuis2do7fGgXVa32j0s52V4H0ESqz1Ff3i2R0mTw2UqHa8W3EZbHaUqL5s//7P0XIGgTVR7auTEkrL7hCpww/oFkfpX9hffhxUYJdx51deOklgmH8s/88AJPeBH08R1WkFtm6adLHKGVroqle0Pkm+8QE/E+NML1qwvUb1fmpdpaFWfW0fPtsDG9cRshNjKqSb0n5/ZgbsknSfwHJVv1mRFEkfThalBv+fvS8pxVAiOuzWaZfj7F+2AQ6lsaZLzxiLlo7M5oEbwUWE8m1fTmA8QNvdGCm+nXhdv0+eYrleH93INviEO9gZAyRgyA9FoDzHQYN1XkA6JeBc0zViCaTy+s01P8e7fHCceHVGuhPgEHQTmXL9mxPF+PsF0BAsLO+2s6A17K3T2gFitdCeACQ2MQrRlPdVF1/MprTTrq4ZKFtyWC8DF9UXdcwRekkKfpCMSx/QRlz+vBWSnPvqI8top9WfHjk4M38hcO4qOFtxHNWxwZ0Vk8ufOqghUFDmV/DqXEQHr9G6uepi/f0+q7HB2vrYlkn2QQ3qcqqVxpgnw3kWtNR/nBZXsjnlZ3US08fa1J4AVJdfQGvaS3lAOLct2O5hyDkq93hpZumFr/0H366MFST9B0yCuNfd5QY2Hno424DOMVZoweC1wsVuD1hOSoDV2aPKJpTSMN47z/HJZnRe94qITv3DDQhdFP7X9BEhHXcqFfkwTUvnnwB7Lskp/6j6q5QS/jlHLWNusmbo+cvIcBTGiMe607u8PhaRqRXktdVFA8uPyVmKRjSO7hAES2njc+2l1SUwW1o8X5C9HcV9cfKv22cORpzyKhVCeIjbUMeGcGlkusMYz0QLdRVLKR8D3Y403/btdiET5gMY4J9LBedRiTNoqLxp8pyQdFYJ2KnpWNOyaum7hOYz36nIEPhpqpWNresDDpfKuxL74ui1r8S59dbedPqlwQtBp8swxhl7/67NXfoPqIAPBBV6ueMyh0hk8pQqPDRU7Bo35nuXUF2at/kSUdLsFYOfBz3s/SrwlIBSbhT+HkeyzS/e9Hkel0RVPfXnfRhF7M69WRNdX6l0WQVolNjqKH5x8CrgAK6q8AWvsbKUfyQGzXtHy2AOuI83fM3By4run6UHKTHUROqpC/qj+yU4I5uBkVs4W9lXMa5vaCIjX3wGsbenX/yHL2L1niC7KywlDMGAM=",
+       "title": "Micro - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-045&year=2024"
+      },
+      {
+       "encrypted_content": "EosECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDERAoEqX0eue+em/fhoMsRlYba7GdgSlhMFmIjDVBHvehiE5GGjvQ4w6jDo8fc36U2+u1TO11ltKzU68egQA4DqeBTZMwbUbL54dqLkqjgPojXiy6rFkOq5CEZDfc3zUlq/g2oUWDZBZ6kyfO/raId75CW7dnGG7q/r9VmcAwwtycBgx10hbuy90ArR3GzldG0wr+r5Pv8Qc0VKQsqpvuye5UWX/eGGEfLOGAxJ4rDRgvPknSqgss5gNkLx4LJchP23E9BZApYflD+8O641N/NJxpPsNydFk+08HYaOZmpqacztcvi+5PmVSnUx7Kj9oUIIvHrBxTXeSLxqc11W6y9zG45I8A8pCL4zkuRFTGavZ4GHhhui2vAcE5U37V5MdQatuDreEdJ7qI4sEnn0NrINmvFt8bDXieQCQsQpYNNc1rLYNwd8IguR0Ctuy/foP2ZBvNTACw1KLKazB37BCwQriiDLnlVe/WgJx0Ira64UAp4f091deBxKt5yjC5OUxzczP96B7sbhh9fMyKdboB05BBs4ZyaN6pQ+o2znOeZyaEqVtxG2m0lZoY+LinZQcN5EJq5/FBO638OjfmrwT5uFd2ox9B3X0FPEGC4xlsIf25JhztBE+zX0PIE9oPxgD",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do;jsessionid=AFF8D1BE9A4A4CC4D967843A4A7B80F9?pwsId=0351070&dispatch=showDetail"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "342 days ago",
+       "title": "Flowers, North Carolina \u2014 Grokipedia",
+       "type": "web_search_result",
+       "url": "https://grokipedia.com/page/flowers_north_carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_012153UbPknmN1EEJYBjv7DH",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01VLWHGYZ24V2zTtCKyUbQv7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJCb/ws+ooKPeJ53AxoMyGCN8tCyWAn79H4IIjASPW9lxm+3U/W5x0NCefzAvf4XjQoivkLFJ7HiaJcuiEuzfZHVE9XKtZpto2/IaRAqEgFOdFvsVfbvsJmbt5NWTCuVCBgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "da27a46d4d531edcdd221e2b73fe16ff8280a273aa4b0b721b4322316d52af92"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01VLWHGYZ24V2zTtCKyUbQv7",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01QbhYzng8qJneJpVzCTjgWn",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"1 STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH STAFF CONFERENCE AGENDA\", \"url\": \"https://starw1.ncuc.gov/NCUC/ViewFile.aspx?Id=e7993774-b7be-4112-9732-096bd855fe1a\", \"content\": \"Regency at Flowers Plantation) in Johnston County, North Carolina. \\u2026",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "45b19c75842ad414b060475d38235bbaa8f17d58f9742e8ab8a2f4f0502221fb"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01QbhYzng8qJneJpVzCTjgWn",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Need SDWIS sales data; try one more search.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_017NcJe6sMnV4dyaDDn8b96v",
+     "input": {
+      "code": "for q in [\"Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection\",\"NC0351195 FLOWERS PLANTATION sdwis water system detail sells water buyer seller\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    i=c.find('0351070')\n    print(x['url'],c[max(0,i-300):i+300] if i>=0 else '-')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01D42qXVKnHeo7UudwsXHZqc",
+     "input": {
+      "query": "Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_017NcJe6sMnV4dyaDDn8b96v",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-51-070&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "1 STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH STAFF CONFERENCE AGENDA",
+       "type": "web_search_result",
+       "url": "https://starw1.ncuc.gov/NCUC/ViewFile.aspx?Id=e7993774-b7be-4112-9732-096bd855fe1a"
+      },
+      {
+       "encrypted_content": "ErMHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDA1JQbVCVRXa2BFL5hoM89s1BcfHXXPRXVWhIjD0u8J/9MGugfHDZc2KLaZ05GtPFjhdawdU6CzQXgd53Vl9sCvY+Yvu63mlQTDUAC8qtgZcLdqyhJReak+6UmoUy4pJ9wtnGHV1EqY2jFPLk1OcA8O4FF8t0dgrVRTZNu+R4nmKVorBzvx5YRh06/ck4bunWZmiyeCEkgPbZ1Dl2KYMH8u5TCTGDhsvmOi8pZO8ueXNfePnYXTNdkxxZZ4PKJS/6XQjV7FA91r9CWnadbbObb1b64IroevtSDYrBpv6jVhHxNch/+BUXKeISEUDi3TxTUCA7iLCwaLfB42bByZVcb5d0y7BmkXFgGJxPDPpqcN64apdA7zoJ2h06e6xax2bSW3SNJ1JNW22WZy4EyeoxiVv/I0tequRHvj4fHxY2luAuFV16gT7EAqNCAw805HET2Jbfn5kLTGSswhlV+mq6jE2dJOBv1GjWORA2EP94FIL+Y0twLrkO8AcsdX/nClMSgwABAAv0jn2jMxjQdN1iw8OFax8B7CVV/2aDl/MPpSXy3PKbmmiiOwjCGjRr5PwCs8McKpp8n0MTJAJmHJB5BVjMkucwSWzJ1R1CVIBRwerB0DAYLGcT4CExSiPFzuzokknz1pf5RyUpGsiPNI+1DUCCBQ4a1g4JFtME0mFN2J4CYVxPm0zs9zxQhKk55eDcNhsLRzXNdGz97HJWdwod8aMx0ZfuVJP7HtXQwk9JAwPo/aJ0CxJaNIYjElVAD5ocH16NbGTpEPUWUlp8RM9mmEK8PXdIvWYpREb01mhov0UaByXxex2ASi6qQu7gzSqZ3yDKM8L0/Bs0+7nIgGcovK2d68mxov3io0u7axMUk/TSk7vlFylMBPzPcUT1r4b5kiIHXRzOb+Emp+FSA7N/zAK/FEets4U3Lj/QXEqWZ10BBCOhFw59jsoh9brfDJ6SNj/uduNW2pyFOvZYdpo6w1WLfXls/u1OLTWgHmvDHSJWoHEtGgQwzrhRUtbvqQFvIw7AwYy+j+MRFWuQepbaLpy6E51oU0kOYorz5QrJobLzKD9i/SB0S+oWTSnXz44YjT1XMymQaRIiCn4VnoPmkxlZw+84oSPDYOwJlJ8V3o/s058qfG+GiuJFjgqhTMkBQRLKbp1Rmsproif3YmqERwqMS8rzlgOPLH4N6X1JsPH+wIX3woYAw==",
+       "page_age": "83 days ago",
+       "title": "PFAS in North Carolina Drinking Water",
+       "type": "web_search_result",
+       "url": "https://pfasestimator.org/states/north-carolina-pfas-drinking-water/"
+      },
+      {
+       "encrypted_content": "EooDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGKMbCsideZmh2gp0RoM5/dJPUdEciZuRsQdIjDj8PcleBNvy29r/2osdawF44YDnGhGy6M6zRY721RXn3Xlr1YeLSYj91ifpXkoIzEqjQLrWStLl/sInNZ8F9raaU4mmckZXImP1lWxh2TekAixOXcQkjZnolx/Z250apwt8ROXHU27sPq9HbsLGsTNmkwFXR5fGZPwYrU8T708pYVeMvhHV78suX9UFpZas0UJdKle4m7z1Z2WILvFnBEfpC12gFFeAMCEPoDBEl4xWcFdov38nbHskMrw9DRXaDZn+nHFRgTXcC/BYiQHWItLONzgpy9XOLlVGQ8dAF6KUS/JG1kpHz6xp5D9sqFQDe/PGeyqpdg4R45P6yQL83t2bA9idEYD6w4ddEDYIZ6S9D6E+Be+NI8+g/Ol3+myGCzdJFwV7e1fodRD6s58Rcqd4VBklZXx2tIgbmCHeaeo7hgD",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do?dispatch=filterDetails&searchCriteria%28pwsId%29=&searchCriteria%28countyName%29=&searchCriteria%28pwsName%29=at"
+      },
+      {
+       "encrypted_content": "EowFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNY2e690s1dWWKMbjhoM6Z38NTRbc1O8kqBlIjC1Z4NteULQw/EgseYiKppaSAnfH5a5o58IQNetrBD6Ej3UYigu+rwsZWyLCP60/iUqjwTxTfNjvvCptoDKUwl0GhQaklHdbHmzed3adkl37ueN2Q8sQuM/hTKv/7b25/pKReZjBCp0xEGhAH4w2TrlFEWqTPcyFxESis9zSjsLNR1sOcz/b0RVmUupl7uZY6zBnK3D1qkGZa2gjGcHkyHTpNtRWHFKwW8N0eQsvvJNkBpARaeRX9UN1R4TQ2ywUK7QBOvw6VsCptcU9+GHNtiRHHXiBk+Hcy2bJQy54doJaGTZDTwK4xPcaJKWCRSpREpkXcR+Qj23K3t0gwD9J3v1tEdwmzNhWhnJ/dmyAtn4WY57S0vfay2JBf8Ia1Yw8exJiJfEM8KyC4KtlDLX0XbOWr4GGQgBAhU3kpvLBMNsaXUOr/1GbOgtqStJg7EETQncBekbuU+iX8fbg0q2VbJnNTb8+rsmu8PPGAyC8CBzkovqbFg4UwUZhtxVc2CGsizVtjoRclfHDfHql9cas+bBAC42a1YbhqHL9dLrDqvNwxSc9az/3YgQprfwXI5Rvyyqx1aexTbe6eg7tlKnss909cP7eR3wE3liz90uF5WbQ0r/tqyY9b6hcwKZP9wcw04BvVrd3lr9eiwS5AArljc1iMY0lduNlPaYYtbrPhWI+IMRamVVeiIuVVjcNar3bfuj5GoFrPv2FRsLBewGV6trC+eQyn9M2mj/5gb2y47Styz4o1bLIlBEsjfB4+uliRcwuhgD",
+       "page_age": "1237 days ago",
+       "title": "Change coming to water in parts of Johnston",
+       "type": "web_search_result",
+       "url": "https://restorationnewsmedia.com/articles/local-news-johnstonian/change-coming-to-water-in-parts-of-johnston/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "453 days ago",
+       "title": "Archival document: Statistical Method Report for PWSID NC0351070 and PWSID NC4051018 owned by Johnston County Public Utilities - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3820"
+      },
+      {
+       "encrypted_content": "ErIECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNnRfVYA7uB+itBSRBoMLNVbb4BIAjFZxbg/IjDbqnSSwevJu0zeV5CQ8q+d3lE9Z0h/UNR77pQwhZOUNN61F+pXldnuTQzRJrVTfc0qtQP0SoZReCDE+QTLuVIln/je8kqcphKnrO6UcTcVyaoZ280YpbhibFNLYBofCV/u9XXLNQ/0Gmchjs3UwJPCad97Hl5jwB8HVSBWCkZ+noFAC944wGQHk+ZOPbcL/N7RweD7SQtF0glu3Y7pyJBj2tYWqwLfKp4u8rxXyqo1t5cH4hkOqZRQtp1uOYMxcCRAgngAUCnCmb1SKI81qiiB/X7Jw0Z/j162ktAItg5DTDrjmKqAYFpp2tbgkDpvaZ/h2tSQGW5bbjAKDi/xmUxHTms0XrAszDDDObtAW80KpsrWlIIU5YfDqYvVuhvXlOXeniouBHGo/K9+UOz8oWqQIFW26dcwIuuwHwsv8zSNqSguzwkCwXKX8rjWz83EGFL6dNy5r8OehT4JXlvuxdda/7EDpzO6Gl3bzfwa4X3uOnEIbFzxgHcXMpXuX96nw6/5zZw51m7kLKYGRlexbwkG1WVPXWOOHnNb31cIxZXln5rnXr9ZrAgYoIYsU5PGX/4k/aGqmb9XzEvDnq5ng4Baa7wFXenxUPvJdmW5WJdQOw/AhiGgLw/1hNI7X1s3agQgubhvApuZZxgD",
+       "page_age": "485 days ago",
+       "title": "STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH NOTICE TO CUSTOMERS DOCKET",
+       "type": "web_search_result",
+       "url": "https://www.aquawater.com/sites/default/files/2025-07/25-10489%20%20M1%20Aqua%20NC%20Rate%20Sheets%20V2%20crop%20(3).pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Aqua America - Flowers Plantation - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/aqua-america-flowers-plantation/"
+      },
+      {
+       "encrypted_content": "EuEGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNAoD/MQAyQj713wJBoMzvrtXLhRh6lrz20HIjD2BgItxG0L9GvinD0Y8DpBYIoFMI02tzKg9MPJ8Rm4CdgZqYAjrakQoC5p/uPWunIq5AWChWSa1s+eQJLFjSCvFBQ7J3gPDHjSPE/Mk1JhveRrfSfXM/3pewm4aF8xaRRqwUZmc37Cd/V4Ogkq/Y8roFj8QLuA/dx6bLFSNWfunSoR4zjfrNFSGnEJW2mvhG6HzhPiUzu490MLDUNL9WqFsFo1xtd1NzxLoqFsQ2+1bO6PX7yw3Qqx37TZESCpQsaspgerwIhoKbQapPGb85pn8HUL/EfmL4HOnPzZp5YYF7L1XQ4GhcFCX3sqiL86CvsdMlYvDG8TNkFTQA9RdV+YciJ36ca5Je2Bh+htFnejiShJ7pTUTFhJGPw6Lt8E4A2rkLJPah607dKfFOWIYijXtfP2pl1qNBw2Z3N6geZ+nNZ+uQaOeutZoqufdNxLfKqTozCxpdCZ//ikn0f6VfgBD3dSzIzftIKqZ5xZBsDk8XhlBJM6truf50xP72SkeEheT8X9BIGWhnz5gdOY7dpnapwqwejWNwOGM+vr5dUQf5GFb+9l9KqYt1aaAWb1OudujDQT6+feZPBCBm/ib6Y3tqshP5CfRexhCt0ESqsSxSmOieyxVMIbOCbnIg1ETO2N5ieDIsE3W1GjwqbxGvnmU3nt3kHsL55sR4lm7iEf+7zGcaXBkGvlT4zhH1CtjpXywClSj7B0Fu8aKAYXpmgUPkYBk7RtGFU5vz44AmfndRrAxzcZtquBF2y0iIdt5EPN1TMyOE4R7yeIQ3l0Rw2vzBzt1QjYBXHsXQuHjS6MmT/59oybLN8AoBKF9GZf3HNJcg55GYMA3TGNuTmbTQrHjmA7zVU5n7D9REPPX2apVdsQTSH6OpQtVyhuHWhmOuNpDbx4lryYZfuxWyab4STjgv3R9B9eTifBqLNj2DXLyhsuJj1cGvsd3l7lObwH1ddXgHqsgkuWKFpOBO3BjzXfxd/y16j6ZnGt+C+oNP5aLRrLJDVdM93A6TYlXg6mts7VEFZnF0VaSjjWEQhIveBrza/PYaZLTRgD",
+       "title": "Micro - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-045&year=2024"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01D42qXVKnHeo7UudwsXHZqc",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_017NcJe6sMnV4dyaDDn8b96v",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDABthsUb7X9+s8aCdRoMUyunzYw0ediZTMK2IjCyV/+OZOpasyQHZQnIg5DpI4srCOyeT1Boj+VTvjR0dfZ99hYzd3kQc8gts4mJXtwqEjn/ZTlylwe3z6usyFzTfvM1ghgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "c5fb757a234ef98644f5717a564ae9543f0d96ad921f0b99afce18c6c6f9ceee"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_017NcJe6sMnV4dyaDDn8b96v",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Search seems to return an error string at times.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01URDVZjaynTc9L3GNckg57X",
+     "input": {
+      "code": "for q in [\"Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection\",\"NC0351195 FLOWERS PLANTATION water system buys water Johnston County\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str):print(r[:200]);continue\n  for x in r:\n    c=x['content']\n    i=c.find('0351070')\n    print(x['url'],c[max(0,i-300):i+300] if i>=0 else '-')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_014rPmokdjfnm5yRdWqvvDTQ",
+     "input": {
+      "query": "Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01URDVZjaynTc9L3GNckg57X",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-51-070&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "1 STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH STAFF CONFERENCE AGENDA",
+       "type": "web_search_result",
+       "url": "https://starw1.ncuc.gov/NCUC/ViewFile.aspx?Id=e7993774-b7be-4112-9732-096bd855fe1a"
+      },
+      {
+       "encrypted_content": "ErMHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDG+s/Mgl2sZeBA4hHxoM3IEtjlUfBGyYQrP4IjBMClXcqUFI6ApHqDfCxR5OeC8oSP4TxZIXC3+GSZZOluNb/wdSwOj7DudRqueuEb4qtgZeMdmKPtJBGsg6K0aPE2mhwzfwDIpY99IVxWexiKz6lCRVY9Gggws6oypFsnAiI0Lb8JCzP3KaVIgKnDKnAK6P+DK0qn5axD8rpu1XHc5+GwF4vNIU9QJgevkBsJgMydkPMgDv4WwVL2uHqYHZqpK2XPAgIikBRfZYVL1L3ix03Z9JR6nmCLMzGDwYGz3XfOXjalsHNehM+a3+pI1QL43lCwLOyXR7i9IMAC9DLlrZCEpmcV2W1PakrJbiQhGC7pePSF9Q5p1Ufm40zfdogvftZazRV+7N7gu7FvqRBetnBF0wZrRrBCn69EFMivg20RaCxjdjrizQK064usxew+Iw3jqIdrl2fcNUwW27wpSLAMNDkyYW3MOVAQvzi3wkMSFMEJ6PgAxIMjSc+BlNns0l1R1DG87HDS1hW7EkD/G2GYXZJX0dSglX9aQ4NRkHWlzut8D0S5OStYqUBdOd+0imm7kQ+JUGM7zKBDUSjX/MyNondTQvceVWxkV5z18uz4kVbgLcmumT6qMZrdCdQLHY30OHtG5ki1b/cTcwbmnuCI8+Mkv8bw9HlAldYTAY6ZxMpvlO9S/XBH5BkCSOQEA90I0ukgmK03Vf01FoTyYHHYGYBbzOY+2BvH+StdUhBJk8kI7sAcUjj+eFwbJCrJ1Abh+q1I3d+pFaTER8KyqNHjEfnFvB5FGhJHNEEWqcMwVuwI2qe5Y1EcyRCs1iVdzq7Gh8XwRraQeYR14FPz0Qxn1TMboy6Mo00uozsUl+OLCHuvE1Va+mYw5pk4yED8UsHN7edgoxRLIqaFXgGHypmZI98onFGna1hLNph9IDEXR1k5rVkSNonIwP6RcvrXtLDo4yeOjRHsJfa7CQxJ2OMBnw3QMgpNVJ7Tv1FnnpTw4JSnAMAN8s9ENoJ7OjEdCfcqH8KalPImb0eLfAlN+n3Xmrl8z88bhIgX0ojvDtJ0T9xaFHJJdjL532XWiwNWq7shWLIrhuSb+HhJj3OYcDBJhu7li3335qUfcnF6m+ChZYBH9DrkQTHKzrtgwGLylTRw8At3OkVqbe7n/e6t0P5kVLVP4Q7VXpLjldt5nrU0zkBsMbxzMYAw==",
+       "page_age": "83 days ago",
+       "title": "PFAS in North Carolina Drinking Water",
+       "type": "web_search_result",
+       "url": "https://pfasestimator.org/states/north-carolina-pfas-drinking-water/"
+      },
+      {
+       "encrypted_content": "EooDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNjOLTVsz2gXfg3BaBoMXRKWhaIQgoZoQyk3IjC7lnxTBmEVfALp4VT9LTN8tGFY5sEwLBlh3FGvc5qCAnp/EwPlEGYi52gVke/nQ4wqjQI3OgNrH109fFjzSj70lPI/M/GYUSImBfHJ06PMM09vUNajv9ijK79im6JUtiW1v4p1gOoHbEOqvl/ngRe+Ttm/ORRmKlq6KgOC5DB1Apb391pofNQzgUNJontr3I+1wHBVlB+CpYr14pTzWjAetwzubyaMQrttge6B6pJGmkx8jGbU1R4v+3AxKQGVueAk0KUZxppc5klvum6W+S7iY13Qgoagd7fOV6zCYwfJdFM8olpveGdnqz0lV9OIe9fFYJGItVon1Q50Yoef+zOfzAc0Q/zAXJyOfZx7PnsNlNGjFaJSRaPORtqlvpBHmYLhLggrfzDk8RoWXZAf4SOMIPbIClPt42fc0PmyHkY9MxgD",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do?dispatch=filterDetails&searchCriteria%28pwsId%29=&searchCriteria%28countyName%29=&searchCriteria%28pwsName%29=at"
+      },
+      {
+       "encrypted_content": "EowFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPhBlqYubJsFJc88pBoMbhYw3+aavfFJJwCSIjC/f0oEMKurr/I1iNOC6edlDIYZiRjFpXTHeg+EzZyLnVa1bFQwzmW/dEkB/56nkYsqjwT5KiwBkrBA5alzE1QYowzI6DPTlikhgti2GCAX34oZ2dLYPi4Ta3jY4ycoJ86KZJ9Hb1wSMHSefqokWj8CyVRi7qYAmZS9RUYLOgWJBvQkDHWZvQBier+iTtLDRuAZKeuWD8wJNSYFSPJA1Ul2GPENpiaVCRNEqLqPEDTbk7oYpjtMIxT0a2exYoZd/8MBKDMUUJBCAAWmisecZhsorda9MDIt+RsehC54YMgKuljXkOwMXHyfmv2j4VN2j8yp/CqSkXRVOq9ZVf51kIJijreGlDgUlwsSiEmC38MfLiJCWGr8EMsx+CuSFNsOAc7uKSxPYzdnTkDu5Z0YNRzQxP8+6Bcb6Wyv1+aAba9guieIhj1b77pdjAZmI1fxvSnf4y9HElF2eSIW7+6cpEvZwyHFIPq+wvcqZyttdOzWrJ1UGBr5QrFz9w56dKlnBSetXlWyWOfymwebia3CWIExVbDmR6eEpaRy7LqIpv4EpDqjB6+wPvh7mAZLvTEYUH3GEwg5F7XHiGyoKe28AfCDXyvH/B9ZYEz9b0y2EKoga4+wU8iGObRr8/05B1Wiva2HtsGGiET7MPcxAy1YvlVhqwPPi4Zd1S+u2uXhM8Bkyqlll4RMODtuqSN2HwJ31LQAvtJ8J+xqVMMiW3nWrmgqksKxOwLMu6SWx1FO/jMJ1nN5CaPzrhf07JvA7JyyBmfWSRgD",
+       "page_age": "1237 days ago",
+       "title": "Change coming to water in parts of Johnston",
+       "type": "web_search_result",
+       "url": "https://restorationnewsmedia.com/articles/local-news-johnstonian/change-coming-to-water-in-parts-of-johnston/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "453 days ago",
+       "title": "Archival document: Statistical Method Report for PWSID NC0351070 and PWSID NC4051018 owned by Johnston County Public Utilities - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3820"
+      },
+      {
+       "encrypted_content": "ErIECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGj1VM/uuhe6H188QRoMr0dDtIRir4aEUJFJIjAuKpH24b7P59bbKRrQN0TOTN2GbptjbnpRBr6nSOo4WeeR+1xtsOvsJk7WLLYf8TUqtQNUwhrQ92LPJ/WZItuEVJv3HwPFO6ZlO+xo1wrRsrovtyTi4ZQ2SVW1buveM/qZoQxBPTW0h7AQM9HsEh2InBd0r34nu5UKklRng+AdY+Gimi1bsN2B5fLe9MQTWvfo2sd6mFYN3MqWWGiAy02+efd3mTCpGJ1YRedN3ud1x2JyYjrHRwci6RmH9q7BupQtT28PUD+NI10ZYgBruE5JVr/v9vvB70Kd+xL1iJEGF0/Q0k4VX4a6HBBQ6jmt6EUGE61XgD99Whf2jWXKS/OQwsaqDkJa3Ow6cl4TYAcnqikQW3nL5daRuCzDRUIOJBbXQmAymC7cV8cnty3+RamGNvoFsjVYn2QfGvks7vH93mRMWKL8MA3hswpRnTQCt3X/IlHYI66V+RU199G4fxj2jGjB8OpaLtOPhbb9aX8C7CMzn3IXjeZKbAp/+Da0FT4C+C/S8fsOgzIrUBb+BreTA9+y6qeRkGwYiVrbG3UkVQ6yaD0a2Pkt32IVj2c/qXbKEYUaSmeOu3V5YJJQk0bXf0axGSnEHiCXp3nlO+XsBxc7AsKf66MmAQoITNHlzGiGGG7uHx/C1RgD",
+       "page_age": "485 days ago",
+       "title": "STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH NOTICE TO CUSTOMERS DOCKET",
+       "type": "web_search_result",
+       "url": "https://www.aquawater.com/sites/default/files/2025-07/25-10489%20%20M1%20Aqua%20NC%20Rate%20Sheets%20V2%20crop%20(3).pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Aqua America - Flowers Plantation - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/aqua-america-flowers-plantation/"
+      },
+      {
+       "encrypted_content": "EuEGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLSgKlDWICTtnShTIhoMJS6pw9jSRkQLZqjeIjA+h93VQBXR71gZ1q2YmpxhT1xtCOQSUxjM3xNrpU/b5r+nHH+gdC4jIL4vSIdqSDoq5AU2mBZ4Q4qFxmAaacvLmxobA8YapKUqYbq75UQClMlIdl2s57eBdaw/Ic9umuvDBY/EMtqUYKuS40EnNg+FG+TrXE2L0aSLrcyWCkcI72kLQgpFpb2zMwJ7R1vokryU0uK09VmZo6oAe5hoDMBnzReAzpSRjUV1wWXMa9dwBdnaqM1cJ+WyIxh2TzuB5kUyZxWbTlrnaSjHdPytmuPMatedWxmkXbvlvu3twKUJUGAoZSW7Go9XOHDT93TuI0rVSJFEnY9GgWv3J0Qesq6tP4SaLmiE0hiiGXPDKqJFUSHfxq1sBiD3ePmVt3I++nnxE8wg+YDFwoqCp/WnQ13lDd14wbj+n7BhGVThDyDEjoiTsi+sY+meSmEF36mXlBUQow9+PIEiiUJ+kdaz4/zoGCn9tLlkI/y+A2Ne3uSwDF5qKw/709TKt+KUonz7MAK28dlpOU9X+wzwcbL3+d1gxFUxla5TL4vAX34qlkdCeEzSo9AvHKoBD9xxgRR2t/lzGXx+DYOSem5zSYRZVA3UZl8Kk5bQz4T0XQlTWsA0CJCZRjSI4w4wDnu/kKBnxfJPzODJfcf2tMmv1U6NbPAhl804c9G54BvQ2UhXQp10AgKjqcCvCySdsYGhK6QRwvyl+qpna7IhDxZAhRlZRmSBl3zMnJioTvjyruGHRMS0eqwSvFDKgiG4ukPsxt7sf6Po9f1UWROqEmWncX86wU9YU1ypPLGGVfFbIlld9FI+cZyxRGCMzAq4qPlGveot4HMoLJ1QfSCFvVPnaEZaRbTk+26Zp6lkkd8ECbnk7AqRKWM66ho7KJVgClND1tI2uT9PQvmZn1xZxv0k+h+59n1MdTSwRRB/CUXNZlYcsieEyeCXZKmeRlSoNQmVrJJaInJDcfOEfalvIBVu2p7YdId6m/rMs+EDwNFoRSTHZZZZuVoIYB31dFTX71UHTAJ4wJAOy4FHN9CBdmJJel342Ju5WXUSzYZhnBgD",
+       "title": "Micro - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-045&year=2024"
+      }
+     ],
+     "tool_use_id": "srvtoolu_014rPmokdjfnm5yRdWqvvDTQ",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01URDVZjaynTc9L3GNckg57X",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01U6dc2eJmmNBdT7mBYgqqBt",
+     "input": {
+      "query": "NC0351195 FLOWERS PLANTATION water system buys water Johnston County"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01URDVZjaynTc9L3GNckg57X",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "1 STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH STAFF CONFERENCE AGENDA",
+       "type": "web_search_result",
+       "url": "https://starw1.ncuc.gov/NCUC/ViewFile.aspx?Id=e7993774-b7be-4112-9732-096bd855fe1a"
+      },
+      {
+       "encrypted_content": "Et4KCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBCF1R6IHZniB5DwXhoMHSm/0AnI0jv1HTAPIjDYyYsmLdj1SQEqlA8AfG7guC5y18WFQdTW5DlAS4TGXWUeCq1LCqg57utv62y+6Bkq4QknLAxPJvsVZxwwqpiokcjuwVG8RvbMtI7CxMRkByg5zlZiACm8OZtNa/wVht8P8V379Dt37kPtbWdnUayJ48uc/1shOJp1PE0Js9Ts1i4Hz/KlYV8jOAkClX5vMGxh7YSq06SDvZbOjOEiIK3fS6e7v6plCvT8IUcX9wJGtealxxNA40L+njyAnjghT2TauqdKusSbsPrtj/WeM7vwBpW+DnMj6p0SBDoZiAvnYhTZz7WmSp+Oe+buGqoX/fu4izF6LPtjHPe+lhma76mEZi6pcWy5XZooKh7FheD6ZTnwXlzv+hPRet8kTbIMN02aG6JOd/eoaXdYClTZKzpxv4g3IZbcjo9wWHh2JLYrPn1h9dRZrRUodlpypO6pIYRWh9jETV3FcG9gXx4l13hOLcI6pipun1GUEKxcJJDOYf0EguwMB6aaGEej1tj3nKFeqSPfww/UmQA78sAItSkngZxNKjPv0zYuK7SzEU3qU8BEzIHP4HLNhbtZwzVPbsEcyemng9N0aabNa3hoqAlDO7kSjWGJqpWe7y0rxoZjqaDqOyxKehU/Qq2gNmzLlTLlq//vQYgZnmLtGIftkiDp4OWihpMxakPI1pyDlgr5NAtIt46IQVdgQ3TUSyf64TUG4gMjCi+EOG2gjh0jG4T5GyXl3f1ggxh9NtkNAT0NVzrXgXthKoF/+hLraRH3jIXbbhU2YlcxJx9qkvvGaEvVNuoNc//HdlP9DoJDZg1wBlqLnQPWZX7MZfeth0R+tBZb1etc/QIVsUrBYl+4vT9EFfwccbj+wB8abxpf7Z6GtiMqLmK9PYPs6SDiKJz9zgFaTWzhfOI6j5eb/55OHkiqNfzMJbwgp+4N2fe2BEZujUQoSs9Z3ehn1ObD93TbD01WJfphFQc9Y8Y82WvnxxIsxBxLO1ypkc+SGyh8XrsEoDffX/fqS6MOcHHeRBBYZbhfHOSQsqqbNCcbTR4uR50s76Q2yRPDV93haH9tJozO99Tnx2behrxRXqGZbFQ4I0kavqCF0LykeJZsStBio9h3LruxGWpvsiHQ4p35EfRSslVj/lDJtK24qAuqbsdVq54z7rsMeGwL9O8iUmGAuRGcWOX3cK1zIZDeJtyvHyUWml4CrHh8N8iH15ltan+FvE4a22UCLDBqHGTrbIRbXHLgqq7I5bG1+iA7JNLgAnDcA4A5ab9vIsADXlOVoIw6ZHiho+Sg1y0jLQPJIvcu0Y/P7+QdHXJifNZbdezzrRrL6sCNc5V2kJGyua8LWI8iJg/9VtHJw35iSUFU8G4L+SoOvjHfzYcc3CxX8/xRX+jBUHcBkEuVGcWaf/6M3tV1EZOVBIGcZibystLI5h28FcXwz86OZMO9Qh7ZcdIoi3jQ7vg1J3C04UcyuZEB3q7SoLJ7RsybrEF6pugNNEVGPGlx4p9cfylPtmJiQIgtCbz3aw3mk6vO+YCSahK+hH8A00AR8+xrsZ6QOsZtmOUyNzNmogOloHLtsLABPZUCUpUQc/U/biQ8JF0uZxtlSr3lLxpyEJKJoKfecLHH6OZIx5Og0+KGwdDzSqIZYUaXmSdYk1AfyKRys0tiJ8JMX4uUc/FHMcfvZm3kwlZCfJtpOZLWO5cd7ZzWXs2amb2CzrRovkTgxrrN4hilKkjgRuSnIIiAkNLVGAM=",
+       "page_age": "1363 days ago",
+       "title": "Archival document: Water and Sewer Policies - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3005"
+      },
+      {
+       "encrypted_content": "EuwICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLbt6HrluGrHvnNaJhoMI8rgzTdld5ESkFqlIjDD8pJgVbavDySzbHouF8KGdBc5k4Z/+AE5DNs7qC++sDI5fOcL+5cMc7mXeWcbFqEq7wc5j/pTjeuPAiqFM/Ar3q+Rph2hZoCd+cGpT2ZzpeBZjhgKUywB3Y1/crJs5MHIq8WpLPZJBBjrxyCSdmPWV2ygB+C20kR7/tJHV/iW8zCpTCL8aiaTfRqYmMfTK1G8iXbtsxQH3vezYYNjP5YTuVuJlnSBDBt39zKeWYNM2NTJcrlVU5wuGl3Set7yafaR2CYpsZMdYY1xo+O14brRZlAfa9gNoSQbYsWkl4vCjAwbA0yinMQCt6pfLVfcELq6Epmu79RhrB+dI0rloT//2mBj6/TcskckhOhM8AmTG9dAM6wkuXxGX7EEGO0msS61Q6M3N6IRZfj/kEoY+01mtUFpDJ5NREW3q9BbG86pQ4DBsJyOzTXknNyPmfgmvJ67VZld6at9683GsJzRf3ffYlPqMN8qr1GmodBNh1BpNzvLPw/s8jcEFejTjKeijXKmzpuDz0Bj3FWQ5+OSnPCtYrvH3+7hfGJKEIqF5BXkFtUrbEazkWSvp6h+TPctMQ67ZEPDYuDhF4MOvcoYKKwnIbZpSELC2NUsqVAnRDU/0ia4WhoFL0gbeyIbW4dXi+4EEGMw1gS9u36vwVhMR97jMhbZbxMeXIW/BBUBpkZ++VZcywq3QesGmOQYpUnbj5q8s1T9rszcdpNhH2di9mnCULSGNpUsdzkuXlin2A26tLD2jAiQiFJabV0H5ybODsUZIzSlgI+KYxqhZ5qu+0/woyzxb1sNu9DRCzYT1i2tGEgbQOseL7DwE1Rym+drAOGTZtZKbicUOeftnTtnB9S0z0Uq1VfvTFzrp9/dYFmjSXL/l9blJNfK9/dtxElt13g5bS2FNXcyWJ8auN99TeIR+CoVKdojkYXonmvqTDqXTapCtTlYoEwOGLNgZXxumCcelpR0asSEDTKPrIZBSpvt/S6XYt0z1PFGfRmEOVFiOgMHVNFJFdkuiUY59/pnQwbDCiZRCqL9z0Qbe5pk+YroiGSytE7kkLi83635Y7oTjVtvQ+8N/fegKU8bm4FlTg37ICX6x84MAXW1/gQu9vocScHXAiqE1r5GfJdnzJQLufW65yvoXZ/z1wC9FzX45OjJZtldaI4OM9OYIgLkM0scUnT5+5qY/t26hK5w2DocmWJU6Dop/Zjh0maTcLLhRSBrdZNnSG+VmbVXVCftHnOaqsEBf0rjhWjbbQY1uemgxt0qn7HDPdYQIr4FTCnc/o3h9u26nLYndHgpvklAu+OsLMiJBi9Qu9O4q0r8BiwLbuwHmelEZ41kPwF518bGcTsFQhf45M+OqZzBVlWb6upecDuH1OVOU0AaqDrmg+w0t4jpi77lg6B6HfnKNadT95FQBhgD",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-51-070&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1615 days ago",
+       "title": "Johnston County Water and Sewer Policies Revised July 1, 2022",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.com/FILES/UTILS/WaterSewerPolicy2022.pdf"
+      },
+      {
+       "encrypted_content": "EuQJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPX6HVYyfm576Y7TeBoMK3RtPLrPv3VPg6zmIjBDVXLUF5i+IZpg/ahzzYTawqcPRXoTRIDODtNdykDP1lUL4fBjTlFWwmNCRTREBhMq5wiHxDUDNhcA9V86etxp0KaEnEp7xE8juymf24UnxCafTWMZ17GyEvSyckxocwESK27iOCO2Sg0nEsXQsFN4EoewEn6diMRi6QQrRtGEyhBaB/p0EAgtrKTtxF1GeVv+zz2nLhdYpgTBs0Q3Khl2Q6O+jsSr8jr5abYeSTSg80raFfoXZfGkgSGrhiPmyeICihoH1R8m8rxTTTM6gUFF6XzNYZMHJvkGDzIWs8Knd5Bi0op00+tbhS1aZxk+b3WovghR7K/2UxGezwlnR+7lHRWs+4dMYAWW6n1Rq6x4RteHjyP+dlXPHdr9+bMtskzBImtTjzsHHIW2/oFF3I1Sh6/hFI+pWZpHCDqKopx5Id2L8fHnMoO4Ypa2YvtAziTl6cpUmPEx8w/b7Hw8izYpzFlWCH8C+6qLTqw/fdC9sZW7yPPo+Uia4qmmY2bIsNJZyjqslnX37CB0VTvY+aYmPgDuQiB4dPgoAFA/NZjl17GC3PjWfGK5DdzZlA4qilHFCXCXKQs+zOFNbAdZI9gww+c4BO/LFYQ+VijNIr5A1FB/4+cTqNEAtmrwXrC0GPyVHgJoWVmBnjVxgEDXz01ZxJKevXqs/xTt4TWagWK7ncYkWC3+etlZaWrCN+AA2zMwDjc17VH7TX/SxItFfHfBRiQHiszF+KEJ2ULLI6tCvWEiAzO7EJ/bhJaOs9AT44LjjnrWC6S8dJUg/DMcxHq/X75i3UpUVgP1feJn77nZJLInTSmukAocsqN7ILpQ9duTTPJYjS8lb3cp1N/ojcgyPVy6SpSzoU9n9EQfJcqbkWcgWMiPL77T6ojDMjToHDXtQzh73sbS6G8I/5WI8gzloQ7ggBXk6kXdlUnCOrDwU3e7O/F4RM6nyhjh4paOuTwMWQBPkDfnzd0bPWm05Rr/uXUFlxKjWLWJBi3M7c/EXdXk6CHafI/Ok+vUdvlQr0fC2ohcU20wtX9AYzmrY+6XYqt2YMBoOXxY5zHW6KVzkW1Agu2U/rIAthMk5n+qU6/sx4Nez2H1J+ywcMd68PuIEIkhtujGl9f92Ilkh1VEAd7emEz+ZAJBLIXyc4nZpUorYhKi81mkhnwXi9tUU8mvVSle9HVE4sfqzGaKipmO08hcfjKb+1ityldP2oJ7z5Y/33t0E86Wq5t65cT8Prqc16ZVObC9l2Dx4GhFcoZ7zZiP/ZTk6bmRHiqeLj+dhFF+QU5GiGBD40OF4qVOmgkWZZtb04AqEkKFmR7TRVnIuUjdGPg9iDbEbGSntCcchSGjGSgWEMgrrwE2HBgcQ7iGFbR0Wymmd/h1P++YYgEP83ztsyCnt7eKMN91EnbyWa+M7wbPg4xsNIpI0Hu2ebZiXC2AcNm7ixRA/dWW6cUGLVCRGCv5tlBkSOQjhyNkOl+XTs8ZZikvdVj2yfmdNqxQctt8HOVsKGjFRrm1q4AQB9FJfx0CG36GMcZm5u7bjY4jZsTJndSssqrlYzD5iY66E9FwJj5QeB/PfxgD",
+       "page_age": "457 days ago",
+       "title": "Johnston County, North Carolina Public Utilities Fee Schedule for FY 26-27",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/utilities/dPDFs/FeePagetActive1-9.cfm"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "495 days ago",
+       "title": "STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH NOTICE TO CUSTOMERS",
+       "type": "web_search_result",
+       "url": "https://www.aquawater.com/sites/default/files/2025-07/25-10489%20%20M1%20Aqua%20NC%20Rate%20Sheets%20V2%20crop%20(5).pdf"
+      },
+      {
+       "encrypted_content": "EooDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIaiZH3ZvqcFrV6C4hoMmDdtGvwOmHsjlrTTIjCeyz/nk45MguV3DcRvnCVvsQnFjBJyRT3achvoPiPtV/NaphMXqLs0+m6BXJfmCwcqjQKi5Ep7a6yV1zWg3JKHRSg/LOFKoE3TS+FJgP6ZeajNJReo9ONQpLd3TB5XUfKliJPebwcwL5Pzp8yeCW4vw/CgtQr8oTVUFFiYNPbqeh1BBSPU23Iffdg2GuAuIh8PxEJW1NN/T+KuQDsfAnL+Ng+lrjX0tQBLJHzfrdGus4aGwBECq82FPmmKg5+Wuic8tT3CfMfy+nMZXMtmy8BK7TUEFZyNWXyEnoHvJzkVGhsJ6YYK5CPG/m0xRZW4OsKFS2Bvu5rBoyRRqulJp0ug/XrS5f5rAvBQaaM9XwjrjByCGdn9Rg+MuSqb+zDG7bKpH3Mf/y/MEleadxcRpw+aXUfTGIbZseQ/jToZJwnt5xgD",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do?dispatch=filterDetails&searchCriteria%28pwsId%29=&searchCriteria%28countyName%29=&searchCriteria%28pwsName%29=at"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "485 days ago",
+       "title": "STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH NOTICE TO CUSTOMERS DOCKET",
+       "type": "web_search_result",
+       "url": "https://www.aquawater.com/sites/default/files/2025-07/25-10489%20%20M1%20Aqua%20NC%20Rate%20Sheets%20V2%20crop%20(3).pdf"
+      },
+      {
+       "encrypted_content": "ErsKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDB0UKfu4tqXUzJD7MBoMthX7zyW+JN4G9PJXIjCuQHZsmGzpvrlI0BWEfYQpQ0W1V/ZZilQJBvsmp1XLlOa/SQaq7idq3lpvt8mr3b4qvgkdLoheWfV2fOOufVLaIo8khdHqbW9GrA2EQ94UNX4f+SnmEJWeYXCtohJj+T+jgEAm3lzVYDHW6JLxX0GeYXLA62ZhnkfcSfbL2pvlsMaNFi/M/XcmicG9PlVD1ddfxwTmFkEhMXd3Dq4JiBImDmw8zFreHEDSHsNuNYo4vwppN6dR0WRwhhwQh9UEh0gOcWN3sm3vThwwslhFd/FRaqNiarXRCqeYOuSeI14D1dIIWp3HbKtJeYNh9PfrfsaYTYAjWKX2WOt5MnwFzNdHXRK1IbPKp0txUQjWnZNXB6xSSV3CG6Bv5lUv9KtBDnDVo+jbKRiv4pWA7Avd46eGHAs7T+m/9Mpyn7FbwRFedxaCUueAAKPffwkljXqgDRq8FZTX1/Wsljzc54nuw/Yrr8kHFj7NCn37h3AHnrYHwxYJn/b6AGpqgw15mVlKV+lyYsbZ+M6b7dV4eboP4ROq53rOatEKU65sTHp9wqX78FJsVkiXvnS+rrH5qmfNIvMao77kaQXAtLCvjycCLoJnv9L+/NGPX3gz7epYMjOcTLjyYInDJlC61pRv0LzKKE2cUsUaDV5Djtt6/NiofqCsmzZ7s7J4HOOK9FAFgAd9CeDYiaAzYkDbrL4L+Rf5vPFLKEumuTuAPONN8VUM3T8p4rG58g+cGzdhDPLIlYxQQ2GrdKgDT743Ttk+uo/DykmH+hP8YJphYDu5YjgseUErbKlnpJ6NEaKRaSN/ZM+TUv4oSDv+uUqn5b2E3UBeEId5t+DqK9AP5C3YAdgATZmpKXFBkWE2ACXAoRxxzaQcJHiamUQw1OGG+6GPAGeg1CfHcMTJnYY/cUyfzrW8fJCvEpxb8GIscifIk6DrhJ3NGWHNVqwUX+vcNi4Ya41QsGODQor4p+T+OVuc89iuE6odlaufFbwKHGkghi7+HkYkvTb2D8u2nV+/MCTM3rfnnVrpz3XAToRWDDOfkXtWV/SJeyNusYCn1jLUuJhTV6VCvg62pSnijIirW1zYcowYfDHG/aiP5Ffcqkavg5qff0og8Aw06RlbhNS42C+VwmWqO/dZDVFlWbmLjT4QbIi7rWUJk+E76d52FMAmo97sbc4G5jsQENpv5yPJQLsfYFIJV/1X4vDXjFB8GrnRvGBzhGXHPAhJgOTohAQ12WLY5vCtI2kdJNpkOoa+At3m/n5Q+czsTtgZq++wq2KR39yvw1geCXrYp3Df4KVdHB6z//Jus9Y2cKWKEKyfHQ0fXjAdtBJ7LVXCtqM3Sw1JSNxG3Hvz+GKBWyh+AplbSGfvtrS0sJZqRrBB5NyAsKzq/p95n76eQYoudEllR9xgQeCBkmFzfau+/HPJTXCgpSeBqFpsBuXUF69J2I3nVlgpO5EQDBNDF5i5xvP83ojVm80StSHQ2WlP6ZH0hrosbykA9voux8X+9o3ImD/aITM0v7fnvi/+ouUNHujbz1fDewLCsi4CdcN/vZWQdN/oRtq74zq82YacvoW/F91KMRIoinM8SBxtRyP7Y0zh50o0YQzWsnziSyMpN96KlSebPM7e0VCs1XxAKcNkZk4xD9hz38apMiG/kHLi5L7+XmclvnekNWitd7uvv6GAXF9vK+xYwOSznBgD",
+       "title": "Aqua America - Flowers Plantation - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/aqua-america-flowers-plantation/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01U6dc2eJmmNBdT7mBYgqqBt",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01URDVZjaynTc9L3GNckg57X",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "EqIECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJ9KzOnGKdDvuZp19BoMQ6vdCmlroY8ZRZZ1IjDY3l0LiVFSTyjwtHQ+4NEG3uwWo1T++6W6MXAAbp1iQ/perb5JBmrsl1YnsKgKya0qpQNCjbvTufZRZi6VH88tgagILEzwht0Wkd93Tkn3jU1jE9CWVgX16yr8Dg2IrLmxG/nkbLLne/FVHr35jfZ72RcM2Caeogv2ht6HInxELQxp1ZFQz9fa1UTaRFBQsMlkGDteAputXvg4U7J/aCFfhPoI5QX4dj0XJwL60H7SzsUQxwd4vMzlYj7RHdMApa4FM0j+P8GdDX8eXbyCZ0Vw1H8Z5LfL1xmYmm1D6L0zouiRb5O6N3B7dEaOzMdTIlH8U7kRa5HHyBYXAJNY0lEjcGQfZozgW25tmYkkQ+2VMwpvnlrcnHAt0qrGtZp2x5873hhmch1W2DnEHIf8UnkXUUfTYJiWrFXvMv7FPsLocklVbRpHa+iOgYU7cNLf/pEFv1KMUObZJzvUzX1xsijEZ5644TghjMna+iwh4DNHyCCdakbNY/ahzuUUtg8uLiO2W3E45PHoS2BMM+GtIybPsjgjcrp/urmj9U8FUY9Jpdte7s6LqWyTgXFwEKADTp9edAPyDIrlD0EgTTshM1gqznWMlWK9B5mX6QQt8J5nZxuQQWQ5Uh1fGAM=",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01URDVZjaynTc9L3GNckg57X",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01Fsnh6KngAAWMUqz1sYbAAY",
+     "input": {
+      "code": "import json\nr=await web_search({\"query\":\"Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection\"})\nr=json.loads(r) if isinstance(r,str) else r\nfor x in r:\n  c=x['content']\n  print(x['url'])\n  import re\n  for m in re.finditer(r'(?i)flowers',c):\n    print('  ',c[max(0,m.start()-200):m.start()+250].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01XicMoGAq8g3F9QyzkVfivz",
+     "input": {
+      "query": "Flowers Plantation NC0351195 purchases water from Johnston County West NC0351070 consecutive connection"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Fsnh6KngAAWMUqz1sYbAAY",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-51-070&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "1 STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH STAFF CONFERENCE AGENDA",
+       "type": "web_search_result",
+       "url": "https://starw1.ncuc.gov/NCUC/ViewFile.aspx?Id=e7993774-b7be-4112-9732-096bd855fe1a"
+      },
+      {
+       "encrypted_content": "ErMHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAU2AFDDSusySkYB6xoMvZw2piGRTnp+d4tTIjC13puZReaTzUMuc3VxROox5Z0nsnGdTVQm9BJLYeLyzI9vNXZT2lVgx2TkF60LNHgqtgYSuAflAylF4vPpwvFhnsM1hKHKjeHJXnhFJY9lZDCalYs2NDU1fBsEO/ZUgDd8or4HgbL6rW8B60taLMF4HhMgsdppBQG8AlIGtroh0bXdgExzHugvDxjgaSzQijMAxd6+aNXIS3bOKmBo09R4XYKh7S59DdkJNoHYXFvMKzAGnu30MpAlGqk3WruOZs3hsPXeOsyfjoRhsRvenm8AHGWwuaWrx2oGS54pUhe6sgkvgxXLR7QO0ZH6aVqCctAzfZEqL4ILOCRV+p5mwWYSmTRFftmsYKaDmiM0XdNBEzGEDwLwTaFJrl2j0LGfDHThjmksAN4x4mQsW4Pp55Qr4XZzTysLFBZuEzKpQxdzGpBv+MpXmWwzLrWNdi1kz+0Vy4/k1t7ZGlP7nhKFwIMFXQnNpLRJEQzx69YSxuCGIvehTTruJalgShxNBhyRl5O8LvcNlCJSJpjCsFX2hS00h8T50mGdRiSNYg6pnEmYWeN7BcKhSgJC1DAkRUS+InjAnnUthoO98AtB7am/AjOKqZ9C858B4sOkHau/Ufs4OWUcLHZdBhi9o8CzjayR2/cPH70FTWRXBK9xyHCL9+ZzGpkO+185os2ZuAuNuGbwGKEyWnaZc/bcGTS+3VIO8VRj/44pheaC9Dwicnj8s7IItYtm89WuVvJzrSe3HFo6FTbBDJUjzC2nwtW14AXz3IPxJMoIwyNFjGo2AXLl8ELmt10y4Trhtx/tY77s037s/vLRBK0OFrm26apfuL45/dQ231ewX3T9/SLUcecex5AFj3GleuGPrOw6bNJNCyQFO87QVVxai7Qi82HIz3ocM7PEFGws1vEocBtfY+jcl9bJWwmewOEbbwT35ojxmJGZeVV0AMmCR4f02xWy5DndM1A5t8OhZkHjkutaccyvvOfW65zkkVBmBKxQt0wvOmWYdiEdY6cFGmrh8FEoudU2wr5HO9pbX3OqWWxLfz6/DMSofZpS191mFwlIw/b6l1kvVdn7q+96vxFHp7geG5dvNQJZ2hECQsU/0l/4QHXq6zeeGi6mqSAfJw9gyhcEWmOrOt80tLSF9bGoD51rvHa3Hr56NVds3sAZ3esYAw==",
+       "page_age": "83 days ago",
+       "title": "PFAS in North Carolina Drinking Water",
+       "type": "web_search_result",
+       "url": "https://pfasestimator.org/states/north-carolina-pfas-drinking-water/"
+      },
+      {
+       "encrypted_content": "EooDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDM2nio9GDw8NIsuiIRoMn5u0alQ7To4xKTn3IjDE9X+YWepTjxwMcTZ4pIOhq47w3xEVx7UBTXJHBhKFXIlhXAaUxvrzIcxVzZouBHcqjQLjQ+HJvzFHbuo8uuZJ/MZPp1sDcJLIYqVv7latKg7NpK/b7uQVzyyg30WK9BGNPUJfUL9fAJXM9S+eV6EnVWECupSc6rJYiCfB1Bq94DJGpe5Wr3ofex+7Sfa0JKiLOsJMZzj7eahKRPeq4lzT+urI5dij4j57DdW9CKTJin1NAmiR13anD5nFVOgHqx0mx3yYg8cF0ZDr5h8/sBtk54skrvhM9OnvH7bT7W3Z84Rc3U6oEiO5P4lwesvSW1ElVqPAyWzfZtn0anF5CP2p9fLMOM4GMztN4gyXbwOQi6kJpdw/SHCiTJUoEcgS2M9IJnWVNCkJR5nBJ99afbE1+upCwRzykb9F504rrQBS4RgD",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do?dispatch=filterDetails&searchCriteria%28pwsId%29=&searchCriteria%28countyName%29=&searchCriteria%28pwsName%29=at"
+      },
+      {
+       "encrypted_content": "EowFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMwpXuFbYreQf6xOABoM3rVUY8EAIjsr5MbFIjBUHtHwG3o8xXtLEtoRwfxN/1HfFxmCN2gBRnfEgPSovToiJPMAc2nsoWCErFLx0P0qjwQC36vIieekC8NhhhwJXUR+t14BJw3PDRqQW0RqNAvyUDCRwS/RJrw06nnUV9LsTrxre2oJxpU+JlIqsCUma8ipwu+fQpcC7IJ2t4CZTW+3u6C6y0eGKFi33S5BJGE1ixwTN6PHb5A4n1hNudCKkCgFQAYZuW7sZsn9oqeEJIbKOCnBCbuzo747z1D1dWflVOWpuC7qCtPvbkKCPRjmEtY5+ASBW4MStJLqkbraiOKs1UOpRNeduRy0kkiN+qwChrK0m+RpnVW0/J8MooiKPeXzjGKTB5df726uUioLkSags364kuw5bteiRh6W8DYSTfmGWXCch7SLAFD2SqrS/qyZ/bi3yfw16DPCpcgDFx/lJWzfto9WZPJx79VwAuOv7cq0TGI13ZDFoHe0PWjC+8T4Uvm2ASw4LpidMa7g2Tv5f0FpSr4Gk9P2CKYUmZN6SyFM8auvfWWWjSNTTMUYMFcSLrux5iXQe6lT4CoTKJ7FmlppzoKirtLNuHhXL41sdaLSYekR9AHxSF/0vcffWdnyAOKMR7Dm5mmn6z7zYJOpvr5P2ZYEfX5gL6GVo08yzxhrTWv9LDEBAwn+Q8YQ4/256CPBu59XsfSf+ZAHlYuGmV5iNp4JG4bPrUzLBibAQuaV/8ceaOazHCgzg8YbiUT2HE4Ry14intiymT1A7QvC1ro1yzpdw3H0sWHO5SyuGxgD",
+       "page_age": "1237 days ago",
+       "title": "Change coming to water in parts of Johnston",
+       "type": "web_search_result",
+       "url": "https://restorationnewsmedia.com/articles/local-news-johnstonian/change-coming-to-water-in-parts-of-johnston/"
+      },
+      {
+       "encrypted_content": "ErkNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFkdVzWkZaepARrYbBoMdawd5yT6wgP5EuisIjBX+wDKNsDMC1UFZYOUdcgMY4iMVTtPAq4mLAhY1Jaqnc5ep5oF2h6Ym4e6sOfM3IAqvAyv1PQQ1GMXsYtHT/Pm6WYHTXG2iwHX5U2xGQc9TwN4vVkLtA4feb+3ABajXx0L9nLGRadtyootg9B09VvzQUUD9qBhuuWI/fMi8mf/o33FQPBprS3SzeCBZJwzKByzJw6uklsMJQAyg2Hhh/ZZU6CMjE8XSHYK2iOl3uj6EZDaidCUf0beIpUCks3CHwtXfRMMNpYzW7et6pCOf36NWj6hm/u58v/cNM8i+UF7Nc+lGQYROIvE9oMCZ5NyCfXJ+MHm90Hz+Z72xcp8VkavE82zcFXmg89Th69DN4Byqy3sZiAgwcXXZviezdM1dQUdJ0utC5kzWEJ+Xsbd+2MD+lkAFzGz9vnhrldQfBsNz+XEdXK2x3omYg09ejTc3ONnvK/MhNen+jXEBDTke0bCus1O75PHoueh0T/gHTbA2ENbzRf+w3rdlj5Xz6nC5P8sZ7DOZO+u5ejgNIntb0MpJ+Xtt6VdQeOWv/6k7sRsw/PFgwfTgz+2TukMxONCyZhm3hcPtCG1XmA0lWdSIcNfGasF4JVljRgDVT6ZbdK06DTSngcw5JEVH/dt41no2H+rb2m3mULB5fxCjlw7e14m33w/aacHv0rw7nV/41vYQ7a+IPkhITbrAl+g3uUOEFUN/dn4OasgF5hcxvkrmrOT6kyd1ebf4ik19j2An2VQjI9Tos0FaaNpQT6fT7ArLHDWZAwJgb6/DXBF787kiH568wlqSX89Xa+8jWZslbIq7PB5k8Pna2C2asGej38Dg9d4ighvBh6iy9zQQPu2ErjPlt7qohy2L58gwdPNTFxROamhAU6nAY2MaVbTqoh6TiN+yEnQge1omL/VjvyK+/GSYlFKwOfPwWUbJM22MH2PI4EUj6QJBrraiMLN2Uesh+Uv6kXpGbZtU/RAyayAwreKybg23O/7leqNy8uidb9AbPK7BmOvsCtMsRMXIjCswKTtNCxm6Isjr7OwrgmoqJp8bCKWknTmJ+GoQUBIatctBeN3ZFN+V7KogQw1rJ/uwhHlBIz9jMX2O8Np8dZpA4A+eGA9wh5Ohl/nowBD4oeBEi8wyA0Xy5Q8AX8+SEiCN32gGnqv+d8zhIW7jGq45zO5HYtMe6hpLyMr7gGNmyneKfWAzK6StY00rtpd014SG4JlUGUZ7UZsdhUAt09gmJ94uirJR2O5WqoE4E7SC3RTxlZ8TYoyGKS3doRQUP3MigiswLyuQVk9D3n7QV9oa4XAG79GIPDfhJT3kT61T+3H8X0zNV2PwHVixN253GDJC3UPy6zBkRq6EVTXYndbU51nXeZgHOyxF2t1cOmM7u/A6XrKGcAW+LIkLyYCYGTyr1qoz8/BBKgwn9IUJkRxiFRpuXZFTOKP5XOXu7vZkseoIKGC4KNhSy0f8V8MfoOoRslv3vhbnEGAXdp/N1E18EjMrXrtoP8coww1phCNDhvua9e7i/VgUrZ7ovppRj3OLPjCm4LlIl0fdtb/rmaLISuHbIIB79D/aFGGNh4JTtKJx1rXaU1bj0AXYBicKe4NnKFiJ+cAb8F32fAm5lon9OaenmnGBAuAO1lOEsAaHWSOQ5jjGEQG6OYzas0solH/3XfdYugCUvIdOyVAu0IPcp2uPqOO+DwLjoByu8/On9eX2WfTAUy2y6vDUXpcbktrcTg8ZqMDjoearjRhgwKDan2XyQEHOWh+7VAM4iNn1m35kjy+q4qBnJdnlHUc3Y/nrYCphT1LLTZc8mNAgxvTrssPE5klLuCdPmdEXgGpbOagZ8IPLkdgEToYRsXbeyxLJGWZ2FmHiBAlFLOc9cpfB0fFZV+RdH30ammyzXW8wtpuXpcsTuU7ds78uTNqw1kPK+AWDEmbhI2d0wRIEVlg8ju+xND0g/c1dqNQs45d4wbAzqCpfKiAvyi9RzQ41tKnybAO/AQIVz6FzibSofH0xC6mF+lVQXZ6oRYAC4KM4ZUBUjRnhhgTrOsDe4T56uB/0LQzO1u/djMWYYarFNd4W5y9r0iyppZsXKJauGf/5vl0HUSx7C3URY5kCF0BhpLDzNrWrrARjK+RJMERS9gdvfcoCVpLl3P9u2HAuNCVajwqLVkF36gljcLBXvhtCyJXMj06Bywuv4+FSirLhadExhwYAw==",
+       "page_age": "453 days ago",
+       "title": "Archival document: Statistical Method Report for PWSID NC0351070 and PWSID NC4051018 owned by Johnston County Public Utilities - Johnston County, NC",
+       "type": "web_search_result",
+       "url": "https://www.johnstonnc.gov/datarchivepdf/archival-document.cfm?id=3820"
+      },
+      {
+       "encrypted_content": "ErIECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDD4aW9m4Ss0zWaKHFRoMr45MJmWTV/RQw/PdIjDrFX6LM8fPT6LLyGChOj9masoff01kTelFuNWm7aKfhMOhyG6Tg045evVvq7w0lLsqtQOCxHM1yb7V0tt+YVWNTS3P/+Z7Q5w21QgwoyAzNOBVz+Ybtrf02YXNtCmiD9b1CBVz3aB8PAmYD/j2iSqDw03s48Zujue5P0BuCmdaXgdNvsTXRj79lWuELKn3v7JCo2v4QmpD45OEx9nRB98uo/1Cke2YtHKhJmEDfKmtvlS/4WgLA8XEaApQs/Ty940JO3sTKCI8kHwJXzVeXKzx4dHdpu5wIwfniceC0JdVFUhdj53jgOTzNYZ/kQEU71xCEfLhGF+ctn7T8UYWh/TkQP1PVbRO1zXgObufv6sIc7J/1+oyr19Q6RA/mLSt7AR+9PpwEbt1G6+ZwCwm0k+U7TnBYLFNgWSREZ65JW8+mJg9AW+xGUtjbnKbwQfd77jrGf0maQ0R6UxjscIkUv5d5MD4q5awnDhbkYoFgMFsBufWkCCtlrZnPv6YuWJ9qrnpywOYZuUsQhh49D/Jyzlf4WEuooNeB2RN0Vmi1KfO5l7BgYrRz2KQa98vaoHxJu79pIufUHWnZN/vQEWMNN09MjiLjWXfWKgCRzduPEEI7l5V8mBSXEQZytGnSMvlTzcfFaWRk7Q+6RgD",
+       "page_age": "485 days ago",
+       "title": "STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH NOTICE TO CUSTOMERS DOCKET",
+       "type": "web_search_result",
+       "url": "https://www.aquawater.com/sites/default/files/2025-07/25-10489%20%20M1%20Aqua%20NC%20Rate%20Sheets%20V2%20crop%20(3).pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Aqua America - Flowers Plantation - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/aqua-america-flowers-plantation/"
+      },
+      {
+       "encrypted_content": "EuEGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNpSKZfUTjh2muK9nBoMhBpDyN28ECKVBOoDIjAtWd0DIEhCWZA+MAudUKZ1u430zzDPfYZ1EbqcNgYI/RtaPi5j7TvF3Bqa3GTiRYEq5AXZaymx7rEBxeCfP0OEKOXTKPlGKHXzNztjE9oiQeGjaQqSwoX3f0XjPu0fEUUFIlG9yzYDnl5L79pXaUnYdSoBfK9o0u8Wt+IWgUYDG3F56FVmmjjl05CSg/KknWmdgSG98NFaktkivLa+/ADyd7+HylPmYiPc25dPntdLpYpL6g8TBXk31yPaxxadKf1hMu+UFhBSFKgnwUh2v/i7BtC+0oSqG4sqiEq6wR8CvFgkv5dlj43Cwr1vtdUOV2qI1qDMRW6PchvbYJhl+8QK4Kq2Y8ro/q1NJaIwbzPNu3YYhsKci3wxLSCmQqLyabIZy9DGL83kjhWsbrV/nu7YLySpb6i8Te7omnAhD5eKoSS6Gr1Gvp+YHCqsnz1bBdptBHo8psXMNuMH1+rNfyz3N44EtiiklgeQTiu9BFwvUpoFSBxSPoqvezUfCSjAO1r3L/2ggOwrASZZM5jT0zvW2Omj0StplLmp1468ocOUSdy42nnz5oWmds/iS5ZqTPM50wtbA5dYsxFyeQnXNKk0eZkbg62pQ2aJwwXuFv2Wd9ThSuVHIs8iDDZpVK33zm9Z/qjfrBagtf4I3JxoZjDGMzAT/cDT+ibRn7uHiwViqAh76nEuBFGlfRbZI/huAM4yfzapaDmpHwvomATR91ymxXpMzwPiGfsowuR2V20aiJno7GVLpuvEFVPft9ZrB5ck5qzU9bMdTDkgXfvsL7Asvs3Zu4KmE2SpP2K4gdILW6kldwV6m/+OwjjkTcQeQNt/DXOKb5ZpFF20FQiR9W7BnOBkvGLknMp1SeNpoXuolq4C7/NzFWcaFuSqGyEKNANiXeyJhbdEQhxnMi6Mt4n89XUCbVVFDfyeoCOaZ0KEj69zFt9veUjFmuTORSQ4+p0kQ8tXJM0klCwXZOfVDkROe48tx9MLv0sj5CAqYYhVw9NJG+b1q0dv+LuHPr5f7s95FqUw7AQ6H/ICQyWyFRxIAzW+FxubZRgD",
+       "title": "Micro - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-045&year=2024"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01XicMoGAq8g3F9QyzkVfivz",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Fsnh6KngAAWMUqz1sYbAAY",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "EuoWCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBOyj16zTtNzfk7J7hoMP0+h88R4J/Iv8kR0IjDhgGm+hum8d8IIi8NPvH4vL/0MkgZ6fqe1sf7mAlzapdCyJ5M7CVayAgfLAU8LU+8q7RWwwaNca94COns/t4T9Ncv/QmMLQn180nZdoQMZHJxFnNpE8hxahTW8VUM0js25EO7AlAfxi2qBQfVtbkPjsVlW4LlqCeM005oP/rWtGY0glPKc1RlfsOk3k0OzZBpVoOvZnxT0TYY2Ne2NuA3OKZ9tgPL/peji9t0rKlbA90HHDRlyrQaeS32RiPL6xNeyEnWvc7sgVyeQNjBdlyKqudVXNhIcQh2zHtXFxzd221dcUAZA/wlyYSJhx5SzIgEHZ9mCpzGvxRzVAtPdbf+A4xYenVChGzt3t9yMxph6IAOzMjQy9EY0Y7PHWYCNsG4aV2/ezmtSckPeOWxSAVI77CGIBpLOLIZHuXr3syJqyb6T+4y+79/hH4bVVmffkF3wqH/TUntarji+b7UWodyEecIaCsUv0Au6g2s84vxgI4yu0RRJgU66orQzFtOQTfJAMKhHR7U0zR7mi8L5yI/+7f/jJNEno/M8UUjaRelfJtONppZMlmuQCfdcozOgMQOHAFRiR+UUvMsasvPX9JqcTnjuUSaba2zionvWZjGEKa9esGIn2TuyS254uYxdPEJl8+go29v3SECAei4MgGjoFyheshYK6Q/zS2cT+Q6kzqF3TESMMAvvZ9oCc4fqyrrm3BYS2Lv2RN94yP/NtTleTrgqbGVa2iFP9cdDGeq8oET+ulnJoJ/y7zmaFviwFqNpC8hlt2SHRMADTOxHNJQvmge6aY/+IgC1ySp9dtRcHzbFKqkJn8086Wwvae4jXy/16mzHoYrEZ4Drn/x3qGdnv7PiDfGCmbDyirk9YkDiZXADjVVv6HFzH8AFAOkslhjp3eUVtTuUEqaRecdUYDlAzoPTSdDtFX6lIVJftX+mGdgQ4Au9ZkyjHJuYMro1n0/++BuJalEfZLFTt92q/hxGMU1+CnpywdAq+hqv+ZyGOt0/JvDmudnHCDYJRogBOzydB0m5HnA0Tu3Ugjd2pzQyZ/EWIFDY6omlpNuHi8Vg6JahKFQL4yOo3juwjVyc70WEQZ3dTlD+ityAANy3t8d9gO28jx4BxW/fUs9xsAvMVGf71dEDfR/IbZY3cRESYoqlv2ePGCjNwaVLDliFAQJGpkk9WM2jza1yQNVDJq9I0xS8Fr/VLv7RtEJvF7YZ7XpZc6QO6lkk7oyCqIZT21usDfw8eV9sSzAaa/qnlmUYq0eW+C6lalQxwekLihw608V9r647nN3t5Mqwx5IU6ok11v/Fx/xKN6n/69KSLvKPc7Vn8qUlTXh5j7X+79ynQ3IVAlJwn4NZ/XHcXhPsJqtZvl+R/+b+1QntoN4T8ozixasc3KqAtQjYdN3iwzzIiF5WtQM/eNexoKx0XlMSQnlekmWXMi9IOUJMy8YHREIZCnn9oPREg4XPUNBSZJvCfQe1Gc+HnpA0vAWuY/dGfr9C1lnGBojF2BWQY+IYU2RhxxQCFINC54eSfpvtRsKehwIwAlGH5Mt35N7rG8KflkupN+yXdZX61b2Z4KrhPmL6XUgtSqUJ18lBzgt2+UbzPb5d2M4Qoth8JckajLH6pYuOqf2Qt6SHAJDFeciMptsLGWUpBLnfqiZZx+VTMtyM4+frh5q6kppihA1QX/7RHkOXX6ZtGtPQO1Zz4daoCKQBkkYsZNKTEHbDr7jLfesGioLaJQFCfZvzujIAC1s9yO+hyHuBAehC83jvKzer79WLLxV6JaZ5kvLt9CAz5BwHFnv2kU7fK869jCgIMHM80vl4JLz+tlWniPBcGADBvJus5G7LULyI2oLF9Gxqc8o7tbSGOA9X2l5JoEqR+G7G0ayHFa73IPmQY3FvtQRTX1AZYl6uOms+a+ui45kDcGf7OkjFcVsJKq8y+wb/KQ3L2c3E0SPIYUNbuO9WADko/I3+yf8Pq0jZ0BmSWlZLqUP3Ndn5ujiIiwui0a+K9vq/PM+QmZfm6gGfe1/IDGlqnC0YR8Ep8tMHPu9ug3OQ/Z8/KerSmi2B1q0N3lQkl0N+Z+9Rv9ThRO118eLgN0VwUKmV0C9/1/4tjQ9G7Ck7RwyuyAp2x5pmW0GyOxRNDDuNfENHQI/YSPtI3JoGwedJRTsQIe2Yk0JxW0w56W9u9eI6jmWgnIqPCwNr/lQfZ++albFNFx9goWVvgDSmsLuiOBXStHlYXGTy3pUOt4xrpF2ZeFnMIVgWDO8uV1fqVVeVD1nQDGfD+r+nZog2mruvztbiMuALTOjxbs97VkYnF7Bn1u1rTtzPwDo8HJUysWmMyxFYlP2d0T/HO7OWNHlrAo08ZhOOBZcoFpSl0d3chpyA5WomPISuPnL02wzARgcvaDkLpUEEDwS7wcE2J0WfGBqVqNBA+jmV/0EYHDZfmLjsTcS5Uak9F5qh1yPezkcfAWMY0jCA0lQYqa5zf8ZM/JOsjCelRjZu2Wr4A5J2zlRBaLTFOcMqmt0kacTz/zOrKxlphxLIE+piHks/y4PMiMxA1yvJg6Yy26vSAAdHgg2FGgHRoQ+BNjbSc/0Tbgq+9FtgIRVWHighhNwnF4jio0RKTWryFLlq3buOqyDwZoc3nsvHCQIuYAS19pKdXdfKkxrEQTScNhplBvBugHvjNZZc4Z/t2RBg4aNT1I6ek1XT5JA1sGnUX58EuzfMBtZMjNZKHWBXNuAEIhys3NHZviHTGDwdIektx9ct+a5FYr4WejVVvBfSO0uIof3jAVPZIbzDQgIH27A58HiVQXrqJhe9XjNQNxlb0DbDRR97vteF0ipghmjYwP0a9GCp/o6793HmmPyIwvtDzZmr5YmHyZDIJY7qfZgjwx046V5D23N1mFNIBKbKcjK4DTrOTMVbDmeKS4bIfmOGr0U5wVcGuXfdSPhP5/03wDNE9u4HX87e83uVXl8vBg9Zc4KS0BWNGoZBW/zNrEFXGs0fTz5YJD32ED/vhhEcyJ6oRfJqXS8HCdCVySKHPhrWerPMaBq8ZSG24L7c9gMWKilknzin4gboc9iQsBeBBN2htP+RmQ2L3UTLoE2WbIjzCfI0Xpd9nPUs6Pti72oPzwPAdtyT9c/1/IM5ZO1X2g5eo25nJabvFihqPdWjNYnX2ut2AOL02OtbES5qHaAlNaoPGcoi2lKqZStyyR9d3rPXGOQHrqYcdGJ9ieUlVg7YtnplTQQgwwt5hNChYf5JhphzZylyJy8MRtVRHtIzmaPf2oQoB5oGCARhE+khcuUpi2qdxJwqWR7hULhNO6K88l0JqjE+AY+c+iWKc+Lz6KQCOgMmizZ4o3jCgnZ4f8g4taItFpfUodS70Pa5fWYUL2QyTB8q8TRXkfrekaOHolmysvcogJ3ZsMmve1z75a+v4Yrrp+4fAoT+f9qA4IAJfhyaKrD8ns0BcWWdHSvwUUgX+Mt2RdVIHMagxdskCpzIYZMIj5ebQEg+JP9VQ1ooYH0k1Q5x5AajybjcyTmIkFDr4vEggUeqADqn8CJRsABfDAW7izPKMEusS0puyiwoptNh5ZrrZ6xc0a2frvoS74r/c9q0GUCcSLmcRtXzNngxr82ISkamYSWR2tULXJyBKXMFTUwXd8MGJD6zhHGhR3kjD4DKWOBG7qH2arp/HWDSKMgFmMLysJtbMywGC3ogIycDppe8Rgfgma58vhWt4AoBceh1OkzFGJ6MncnZlQ3BVhl/QHDlhBhq6Pc0pmIuRPjmsuWA4CNWd9a9JTS38rbG/OZD7ncREJX+REoZQUL6hpHh7un5AcTaGAM=",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01Fsnh6KngAAWMUqz1sYbAAY",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSuAcKEAgUGAI4AUIIdGhpbmtpbmcSDHdCHSl3HKdtqTqSNxoMBOjZrunbES3+UsfxIjAq0GLa94H52KwMEv5MITntlW7dUegP4r9LhRfVnt7+dDdqSKRxmwr77SeagHAJdDMq1QbdmY6PE2ZQ9sTz8zzJCsQuVjZmjPQK8PtlJl0J6hfnkwXBUsQ8q2o+KRN9gBw8Vu/5aylP9u743S4RFxObUsUrOR3JAtXFDhmotFwg3RLAzzlhfkHR57M8EHT7ceYltiWrbakJ9+Xbr2a+yABG80MJFFHBxhfXzm0mXQU+HsUX89lfS6frskMW6wBVA7sot8HenkLfTo8JUYOepynfnIOhKXzEOsWrrC6YmsEKSNwl/rcykdeAFQVyNEYCU4KsBAeS8QjJKBfK5IJxqR3hoaQjP+GjKaOwqYzHx63MsUAIGWONx9LR3Mb4ABBIqMeEoDrDfFcbJsi/vEYlWISopJTtP7Wnv3hdS4nbom9aIUW4Ol4NqWhf6f2BqcASASRAAeYx8vJ/qZs50+0BQAAibxfsM15ncS+jEncJlH/HA4q9l7MCnJ6eEMlfMQl67KpkB21gNRCAv3uJ+hhVk/CjVthMYFkEl8GD5WKT7Ok4kPZi5OAC0E+rmvtqRZV6o1jjdEUFBL/1pf2HVzzjEpQBi8WpGlP/QsMU29wHH2KuEGipSdu0K1JyGOYa9LhRXSuQevxqyAhvJ4FQ5u9dJO9hurqNjX32Rc/oFlKlMTm+g2YlWwxRspmTv3XDPtMsWnvn4I0doqbvJrmgBGsLpMUunbJ4rNeG63OAc+cCc1lT73/PvmbahfwfUMSIEx+o09sTCjxtyoOag2ZGzxmEH3d9hVtq/ZGDQNO8wpKsD3cAXIdcoW1FzFe3GLbegROlC75zpj1xW90f4pO1+adF5w1JGqOEelCIz/9+wNB2et+Z9wtMHUbhakQ+kPcY1J8ZwFetoT8/Ud9JVzRKQk7ZCxfda86JEYIGiU2lkSP2iSxbN3tMTlUqFff5xAtQlvQZdMrtCzo1QWSUt96vAvvm0aEHea1TeEkIf864q/+FryduKorbi1xsLxaLF28jKtgYTGDoIFi25lnaersNMpDssnqGCvnhObiBc0lxrtLiJCGGh6xFneCbQdTu7TxhxnvZDK0sKCfgHu49vij/4uvCpsQw4EsmP37RHW6A7thYj6XqH/D6D/vuQvFux9ADycYovyFlqMAFBWaFDk7rs2sK6hpTGHHeT5Xm4MT1mj2GK9vCpUlsoqJL55lVGAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "The LWSP report for 03-51-070 (Johnston County West) lists Flowers Plantation (03-51-195) as a buyer. The entry is a regular sale, not an emergency one, with a contract running to 2072. Flowers Plantation is also reported as a surface-water purchaser, with 11,643 people served. A news item says Johnston County is moving parts of its system from the Johnston East zone to the Johnston West zone, and Flowers Plantation is among the affected areas.\n\nI did not confirm in SDWIS itself that the NC0351070 to NC0351195 connection is recorded as permanent. I also assumed the LWSP system 03-51-070 is the same system as SDWIS NC0351070, and I did not check whether both systems are active. The answer rests on the LWSP report, so it is true with some residual uncertainty.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

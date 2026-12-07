@@ -26,7 +26,7 @@ export const CLAIMS = [
   },
   {
     key: "named",
-    say: (set) => (set ? `The river-only ${set.length} are the ${set.length} systems NC DEQ's July 22 notice names` : "The river-only set and the notice's named set differ"),
+    say: (set) => (set ? `The river-only ${set.length} are the ${set.length} systems NC DEQ's July 22 notice named` : "The river-only set and the notice's named set differ"),
     ran: () => "call_list_one with max_sales 0, and (:Notice)-[:NAMED]->(:Utility)",
     run: async (c, ids) => {
       const river = (await c.one(ids, { max_sales: 0 })).map((r) => r.pwsid).sort();

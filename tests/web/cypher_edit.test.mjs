@@ -100,7 +100,7 @@ test("a syntax error comes back as an error, and the tab can run the next statem
   const r = await db.editRun("MATCH (u:Utility RETURN u", null);
   assert.equal(r.ok, false);
   assert.equal(r.refused, true, "EXPLAIN could not classify it");
-  assert.match(r.error, /syntax error/);
+  assert.match(r.error, /^Relate couldn't parse that: parse error: /);
   const after = await db.editRun("MATCH (u:Utility {pwsid: 'NC0410020'}) RETURN u.name", null);
   assert.equal(after.ok, true);
 });

@@ -134,7 +134,7 @@ def test_relate_walk_matches_the_reach_walk(elk):
         total += reaches[c]["length_km"]
         km[c] = total
     intakes = replay.load_ky_intakes(fetch.fetch_kentucky_intakes())
-    snapped = snap_intakes(intakes, {c: reaches[c] for c in order}, tol_km=replay.SNAP_KM)
+    snapped = snap_intakes(intakes, {c: reaches[c] for c in order}, tol_km=replay.SNAP_KM, lake_tol_km=replay.SNAP_KM)
     oracle = {}
     for i in intakes:
         if i["id"] in snapped:

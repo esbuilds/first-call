@@ -1,0 +1,668 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 4,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search",
+    "code_execution",
+    "web_fetch",
+    "code_execution"
+   ],
+   "uncached_input_tokens": 16,
+   "cache_write_tokens": 5293,
+   "cache_read_tokens": 62229,
+   "output_tokens": 1159
+  }
+ ],
+ "tool_calls": 11,
+ "web_searches": 4,
+ "usd": 0.0711,
+ "wall_s": 21.8,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "WOODLAND RUN MH S/D NC0326365 SDWIS purchases water from Town of Linden NC0326045"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"WOODLAND RUN MH S/D NC0326365 SDWIS purchases water from Town of Linden NC0326045\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+   },
+   "tokens": 489
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 711
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Woodland Run Mobile Home Park Linden NC water seller Town of Linden NC0326045"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Woodland Run Mobile Home Park Linden NC water seller Town of Linden NC0326045\",\"Town of Linden NC0326045 water system sells to purchased water consecutive\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    i=c.find('Woodland Run')\n    print(x['url'],c[max(0,i-200):i+300].replace('\\n',' ') if i>=0 else c[:150].replace('\\n',' '))"
+   },
+   "tokens": 551
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Woodland Run Mobile Home Park Linden NC water seller Town of Linden NC0326045"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Town of Linden NC0326045 water system sells to purchased water consecutive"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nfor q in [\"Woodland Run Mobile Home Park Linden NC water seller Town of Linden NC0326045\",\"Town of Linden NC0326045 water system sells to purchased water consecutive\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str):r=json.loads(r)\n  for x in r:\n    c=x['content']\n    i=c.find('Woodland Run')\n    print(x['url'],c[max(0,i-200):i+300].replace('\\n',' ') if i>=0 else c[:150].replace('\\n',' '))"
+   },
+   "tokens": 2074
+  },
+  {
+   "kind": "web_fetch",
+   "direct": false,
+   "input": {
+    "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-045&year=2023"
+   },
+   "chars": 7307,
+   "sha256": "f889a46c3af815fef4d056375d425a71b6430fee1a0afc1fee8c132419e99291",
+   "tokens": 2333,
+   "cut_likely": true
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_fetch({\"url\":\"https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-045&year=2023\"})\nif isinstance(r,str):r=json.loads(r)\nc=r[0]['content'] if isinstance(r,list) else str(r)\nimport re\nfor m in re.finditer(r'(?i)woodland|sell|sold|sales',c):print(c[max(0,m.start()-150):m.start()+250].replace('\\n',' '));print('--')"
+   },
+   "tokens": 601
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "i=c.find('Water Sales');print(c[i:i+1500])"
+   },
+   "tokens": 623
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 68,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does WOODLAND RUN MH S/D (NC0326365) buy water from LINDEN, TOWN OF (NC0326045) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0326365",
+   "seller": "NC0326045"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 68 (answer with true or false): Does WOODLAND RUN MH S/D (NC0326365) buy water from LINDEN, TOWN OF (NC0326045) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01QL3Cdk1TGzkgMwVYhonMfC",
+     "input": {
+      "code": "r=await web_search({\"query\":\"WOODLAND RUN MH S/D NC0326365 SDWIS purchases water from Town of Linden NC0326045\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01GKRYt2mghTFXU4wtdWM8FV",
+     "input": {
+      "query": "WOODLAND RUN MH S/D NC0326365 SDWIS purchases water from Town of Linden NC0326045"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01QL3Cdk1TGzkgMwVYhonMfC",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EtEHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEFZ1awwfTqG6XMfcBoMsPhLrIG3nB4JJtebIjAHpVwgx/VRO+BGlZpidkJvxZXzOXncS84eJQCXYUFm6h/nwSP8tFAYr0kxcoJyY9Aq1AYtC6yc8ss7W97iiMuLkCODI1SADDsBMl6ksX8K6Gm3avIevqqu5kJJbsjTr7AzAMTl4q6QSOwdZ6qEiVTK0kpy0XkEo5eixqkLy4b8MV0PIlO+ja4M9I+MRFgGdazDoSyrGx7D0w1yICv2XY4GOp1Um1kTxliHlrShYOHowYdpLGJ5DIqOcLZwWr5ptT0t1phx1gXH4/oIS1Qp/IJY3A21phiICgtuq9qQgqfQAjdhH5jbUEp0qtFbUNq6F+xATXWMy8c9CKa6UzKkSRupy4zQyDBPOC0FMP62yO3lWJQqDR5rpCmkpJmfz1Dle3sl4PBKqlqpQRIdk3h4J/QU6OHKwsuL89at3VAVW2cK6xif67jFGkBt8/WA4r3yLtsdLTXqlMTYJAduy7djKr2wBUCSbi/jZbZfe7Boz2KjUBmVkY3S9djj75oapgVTHlj/0/px6g+LAo/RTyeiKMJQN+K09egMLSJV0gBzHbWCVmUhaaO2puf75DIea/I2IDs17X01ikGV1RwfpX1nUjX9aFysPU2i+8x9rTiErDXyEPFR9IwX2ThFMHZOEALtY9hBsaoyd5kU+1rPcG8Ri2xs3NyJag0PevePe+CvLcBmaSuGvnXLHVcrAFgBGn7b0M3KMIdBzp6y7HYEP+IhBgHBhHYVzAVrzeJEAP6qaDxWNedb0tbgzB297Eb07etDPAvu6peSvFs1SzNeu/UU3hgUgCcp3BHneFsm8KWYU0TVL9LDkg4LvnjnewEjvQztLl5QSNlv5lsKqavf9QTvCfxe4z0C2TO/8Q5fzbKrtmFARcRDDj38OxnexAeM1Nw0AAN6bHkdSCmMAKGE6afF3b5VgLFVr2eWve4RN5+raRpIYE8xLgEdt5ZqZKP4TJViBznj5LEiHUrcqPErrx8hAj5fQ9+XSb/SCVdQ70nLBi1YeKm+jrDc3USOon/ZiDHgdKNqFqhxLexb8zXJIEWakBxpNBf+JEQSO83M1m0GyMrXD2Qqg5+74AphsFqEl0exP8wwn7lNtY99BiuEWPjjyFf8FvIQtoVEdifaGn/Q15Krr+QT1mvfw5DR2ThNEnr1nQqli1KEqB0ulwGMI91NFnjrdM3Gn+3k4QT1IUl++5FWSnzd6gMJVBkYAw==",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326365"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system-contaminant.php?pws=NC0326365&contamcode=2453"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326045"
+      },
+      {
+       "encrypted_content": "EsIKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIqe767mHhNmvV2L4xoM4TBY5v9S797TlgCIIjD0wJxTuawbCIQWDlsQ40p7KrVn/ZXHHNmd7hQQgIdDWXz4lV6+/UK5G4e89elAlVkqxQlZuuP1P20jKppDKfWz0oheiRJvDPy5x18194G+oVpQVOc8CvQ9AtmapVYDS5svaiZwEc/7awAAyujPjm58PaeAw58Ag9dthsHoK1YsWq0sZdDVVvVB1c5Fe9kOJmOK/xMmQmvv+lauXYRaJ++kgKQvyo3cV9H+U6xTLLRN7nVnjTqUwVAa1BjLvjxgFW/Smo3jaERpbxg2LnV4mKZTJPKlmNBW6yPmDdUMZPxMt6Hs3Nklu1qReCBI+wAT0V+MpBtinCM4uq9mO18ZOFJ4JJ5dEdK3fTeZgl5aaRcoryBARLSa7+0McYCdSzhmTNmnfpfwApBTORQftV9ApG8Ix4UMZjqmBy7/KlCKF39DAtnNEkag1AFoPNePWfry1w0UErn9s9Vqcde5jNMwhSn3ciEhoIIWNHXwkwRzvzGl4juQf3YRMHgPMPqgrsaxrJ0tJ46kMm38T1ILfdRgasYkTUEydQdw7RD3ACUhkhFYRISANx4kELlviqc1mRvO5du1sgvGcOnqvxG0nCftz+QAWRgvX/Ep5PN+Torvh84IReX1wmOuj3IF6Y5ooZcdzZSYXihkSTf+4w7RzVpDFdOD06wCP0NW2ahlg2RtSm7lIP4iJrPHaKRtFtcn7Gafh3+oYKATHc89V1ELA1ytWkUp2uz2OIPYptbulbnzfAW3AlDm43xGElZ1hhaNt+Nhj0sM2xzaFBkbFCNDuTE/TBJApZ7PHmsVgTxV1Jisv6ZltTpWMTW3NVn6rYl+vgG198T5ycSqsvJuPt01g89Ri8LQbjFnrInS1DKR3E3xky5WhJ/+Wo2O+HQH+tRZkVkSKquyxT6fQkYRLbpDEBGagQeONSlnj6t3CB1n0t73HtflBGyqzCvWhCIqE3KMv+ecLTWyAQvxdYpy3I9YYt9coBS8f9b5N/6LhzGsdzL7cqcrmooZzkuawkpxcLPuTVqJUrTIknaEiVgei3W4eHd9M4eGjpUVmtWT1RPxocgyL6Fq0SNtCP9ocxyRuoha6evvDpNPrnkMEkYn1TkkGoqAeR+qVefEm1SPyLVvgZi8PjxGjLvJNR54q8gjP2jBg7v/MqXOeoeDeEUND0QwBsOe9/wSxjkMo4tlUVOrpCW5p+sJJFPYfi5EfBv2kj04cc3G0QjC4QahLgwnTbhlzFeaDhrIrW6dXBY3dOvxkjbCg8OD7bpMxfVb1Q4RVZcLKnkbzSGWDRDQuQYnbFhGhHMxd6gmY6KzBMdQZzb1VN3JSkEE5CLfh72/0dl9opQdij1WL1/Dr+PtjSnOIUpWXMQtRYuztt3ZprpjFv/XeKLdMKBYOhnJSDL5oYtxTF2/G/akfvZKn6BW8vtbykcmG/IgtP05YRHPVfynNd/lf7Ugl9NBHP0FeX3DumaL7uh2zfZpcPIEY4WooPgZ8bCvnXvn7tTVt/Kpnc2LxDiGhpWLAWSuJPH89LLTlXN7TDh5WWOsoDbBxrMfwWx//p2QucYibJDEjSyK2nug1gsixGKaFCt0BVFx2C8QRoKBFi47V7DYIjpZp1M/zV6cI7rFMunlpOxyGIMCVjb513FUpo1RWVsaWCyWsKFMFekoPwboiE6KKmwBiyxddvVptDIdjB+XQD04UvLwNT20JZsYAw==",
+       "title": "Linden - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-045&year=2025"
+      },
+      {
+       "encrypted_content": "EucJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLfBvHialmpDhVinHBoM1OUoWSsXOLWnn009IjBGb9GGske/VNJYewHibeDTUWSMeMjvGGXgP335C3hJ1A9NA5SF7h6uDHwPLzrBuWAq6gjvPK78wzYy4MDEhxvusFC78Lp6ML0MwovkNt+rwSTCuU6sCQcDFquUGW7Uo+wWSx+7NH9C7IozJWunC0FN8QVh6I0ZtSxqLwSFz6hsmC6ZG9okc6MA9SoVTFt1MBUUNrAXJpEAqeeZBzgncVMwJw9m1U0w+fOQLPBCFGmJzeOgKWqtXNePy3pT91eI67mppePqRq9aHgDDtfNcNoREt7n9tl6UuHg4JNWerbi4+SOAVbF0iiZfuZOqU7/f2r+Sfj36xmyooGxShf+75WOAlHg+SulF3YtryZshXjR6apL8wiGA2bl3Nbo/Pzmb1QYrmRNI6h7rSKFOOdKYA/CBj270kwQfWdcdWo/wDkeQ6LKH4PGb102bZBcovg8fYtvQiJXlkwpMmx+ohxyUr9OZS+DCnMv0jmdR+p9swy9R1Bs5I64p6c7suwzIsOTGL0LNLleoFVPbaPHRJdgEaN/aOU/jjKVj66/mZTHPR0DHnzL+mDDg5vzrw5fs8QRraExSE+atFiadGwmIUHIfHx4+oVUeK7cl8lM0f/PiQCx1mHXQ7gtnktN0OOj2rrtKGm3GPGTIT8hVFYbptcfROvWO9wuVo05Y62yVT5JWyFtAQNBbwdbrBTC9zepEL1SRhIu4R6pvyWUpYbvhrilVN4Y3PSkRCtPxXOGqCIbJby02MKp7lF+nxRDzmY3URdws9QQefeCR5v/pd7Ba/nn0I2OydPSRlDh0GhoBcwsGN8JTsUByf1bMhYECLQVjPCThzTd8wJ7fUC2Hgz6Zq/aHHQTayxxT4fxTFmKxqPcns9ZgL8FlZP3FQDT3HZ5napIaEVHndgZptgE2Njnx7OAGT5eTzduEYBj6utLHvtbvqW3CgVoSkpz7eqe36IiL793roguwzUZVVPFQdwXNyZW/PmLT5sO8bLJ23Im5J6NBvBJqXj5Fk5tAcc9MYbwPYuTBuKz6gx09xWDkaJDlxH0K9kY/rYXC7DnLIEtEF2oonDsdLg2xQ7gFCPb9qHiwNfEiadXxfIpUI6n4KivRN0rirM/LYvbUacaiHZKFRxmwog8DD1JSyRDK+04PgjD2HVakp82quz4lrt1qY0dnCbnynzOgYu6l0Ecu5g1f+GqSweIYzgWCnyoa92WDPXmngnVAWZV8AQhGHiuRFcfY7ZMuEo/gZQcur+9SyW5xy3DxKgW1eQ9wWgSEpsPVVWCcfKjM+jk0R+5q315dJqeubLnqUNE16KjKOejsEyL1eM5CpIr+rouYsxrSyxU1YoagVdJys4HvDlPVl2JaH4+8Xkg4EVFUcEqdktrRFw04nOeq7bM88R4dP7hGqGc11P/ZcdwDsprncBwCmjNBY9yN0j1Je7UwhlTcONSUAoqSHemBT5PhYtozVsGTbxzxWQMot0FHgsjxrG9/IOkF1e2AzutXNWWFjds5la7wi6OuL9v2FbK688yygMAAiDeLs9pm+V8yDqew8Lsq85KBH/xmuV+suab4jswGl06F4R4/1m5O1RgD",
+       "title": "LINDEN, TOWN OF Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/linden-town-of"
+      },
+      {
+       "encrypted_content": "EvMCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDE+UzoJ1EX1iCk4YkxoM5jJc5vPTeMGCs1aVIjBE8xwvkISA1ZfwWhhS1UiqcqNHA5JWrI4T//CbstsFjU5vknyCMgZb9TH+AJOEdQ0q9gHvTRM8q0X+LY9kjAJM1OzHhVXOVFm7xEn+mmrTFDelaeqHlBHtf4w8uRFTwNCmSRFT8/BP0QfCuT+ut498UkcwAhEnCXW/4j9FDsZ9+pTCCli9ugE7xhjg+93hNsyA6MfFbhs45GHj6OBNi7XPw3aNF0FtofNGQ4nKmpF00gjhQOxg3e4ZrJmtaQqaQGssqXy9MnNEXlRfM8J7HcC6e4GRnTe+WC4XQtt0Q5TZwBl3zaGkdC9suu/SV1asJdk5smH6g9CP9wQAsQ7H5OiH/bj81JVCdI74IwAYiGCfUQ5Iats+69b2+I0WvS5Yglr1j+e76ArAHtcYAw==",
+       "page_age": "1285 days ago",
+       "title": "City seeks loan to pay for water project - Tri-County Times",
+       "type": "web_search_result",
+       "url": "https://tctimes.com/news/city-seeks-loan-to-pay-for-water-project/article_b869bdac-fc0f-11ed-b042-0b07c7615134.html"
+      },
+      {
+       "encrypted_content": "EugJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAkXvyK49TX6g2N2IRoMjPlvoLbgM4ocm/zYIjB81J4ZGRpdpv871XN9Ec/SR7VqCUiX8o734O5FPs/H801YZm1TzNT5JI+xeHrersMq6wjxNdOC642Zyl4iPsuEiAm7DsmP1Wfc2RvFaquAIAJxsRRgqHW0AGRjjUiU7WCJ8d5BE+ZVjo3X+kJG1U4Bv6BiBPfxI+yMMyoFuRbP11ZFSpp6dKOajkrQ8tJmRxZZkKQYpessHngkEzdUldPxPt3y6H/cJ8SLcqTIEdV6yHhEqVCTLabcq+DS5Ix9ZgQ96TV9aLrdulN2BV5yZwiYKoRJOLczAqOZZKvjB3nGNgdhFdOkSwYVjIKYXL68qh0ndw0/GnOLKz8lNTl6ov5ji6/mDubxct8bAXBKlRWyqoOb6gZtw7XVAuTqW8E6C+qDOzlP7cldZLr1hJ4QRNs0dCn0slj/pCunGVgyzN2QLHocUMtd5x5gUr2SDITHJyHiilIMcJOUFlFHI9ZTXkV6E4nraFroX7YGgRxLhAdviemeRfbUBLmXezkdf8nkKAr3IvPwuEFeZx6TLXVoBg1hsHxG80VADiNlm0lE6QZ4imglonGDgJItwdQfTITseaCABhpj9VnWcJy8FF0HuG+WylNbL+wjwCzYydV16AX7qNZTpOtjeDLnaEGDdEZyMjjGV/VuPlVMPrOgdb4WeyFHlhnEDd3Isoo+Xb1JNI0jzXmv9q4/vqWMD7NbR0CMg+7ei7Vmrt8KBQEf/toM8xJoWqfU5ALVpHu/0Ig8sa0FDIKHoj3XPgqKQ4Qkt1MWIW1n3H+TjMVwVnFO1t+PA9QtdwBO5pbwOWLrhHww6cvU3OStNZyYlYoJSytxinQ5Gu/e2NqAQUqCds5yGkZIPORUOJnk6yrnr9Z7W/4HGc78qe+F3PvkCn+40dOelSc7mOrzTAGb2G9oUnlkMoJUItPSalRNV894iK1FzrzMAsL3bYUgPAG5Nfoh4JoZj7auV5Q2NR7dvbeg1jB4Zo5310/PLnyewzkrOM46lAI9/akdAAMV+7YqSnNizxQRKt2NmcA4U4JEtS8HNTOz93CsdCo88KjklINKLNqwAKD6otvB4JbdNlb+yIBSA0JmiQb4dABFi7TtgqhPPZI8QWmA8PzwsMe8I0zjiJPwBSaU3uOuf/n2xqDFn/rrr9j5ZBibkZKA5XGuiicKRyovW55YBCTUtgy1KZNJRYxkqQq/eCsPsl1ajH7A/bXp5utn6uG/wyI8Esc/YScnvqMkPoeDB9wPRMNRbol/eEx9RqnL81gA4Y55tu9aF9gJCgW0xUMoDuERjelCr8/Jm8ScNcYbS5zn//1KrG3q/Qrk6oLTZIx8NmdxM1t/JC0LbkkQDtx6mutJxfDCV4iQj1HVJxlHCvySSo15WrjcJsqzeOe+ka1k0VPubGvILf5BtFqbCaTEdvlgG057NEW4j24dYpv9VbW+4L+C9rhPpBcedHczf8gJEnRCXubO2WpyOfQsEnXbQCMHK4sfzs5e8D6J/xRIsITtADlRWhTBUoUjK4ZAqbTU7vcA4Prq25nHNn/TDJKK+qHeAV9CNU8+1aCXFhuipgULQmnKPIYgaBTpwxQNsMcYAw==",
+       "page_age": "64 days ago",
+       "title": "Linden board approves well testing, surge protection and meter purchases",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/10507215/indiana/montgomery-county/linden/linden-board-approves-well-testing-surge-protection-and-meter-purchases"
+      },
+      {
+       "encrypted_content": "EuEGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJ9WIh47BrmT0oEhmBoM2R4pV+z3CjV1ifL9IjA78afly1AcArKmCPILH+8o/csx0nf8NAi/1IUvQBuPdXIpb19DwwnReVGDTntW8gYq5AVqS0x+Nkju9MJq5LS6ZerpshkkqEp3lmxDhPBEwyi1TFfHmBgJY9bqL6TPFO30npfT4PSnJDPl0NgyjDcyq7gLIdaVZvdZqydknIx9HdEB7mAdwszTK5tz9gGJM5yQWd4bsI24e6RkAEQo7jshR3tCS/4jH1b46KU9NVUIrpavMwsSQQghgiq1J1a3TOJyMZQdYuHluLZs9+pB4/iz7+ZkH/Si3E+u/Wg6n48Pk8GIspFbugXex9hIml5yEc065xBwdp0BM33OXDiRKp0dtSE0dnoXyl76073enu4TiM32txd/vukHna41F8wecTFTAuW5bbDl+IP7jahaGG/MpCh7mvZiXJHmGmHl0LCksjy7hTWvb06POpZ3tl4QPKWf2cyldy9b4sGhHJiHXvZwR9hCH7MZr6yIJL0b62WvCN+V6pM+MaNmrLewVnXIev+OZT6IS6OfWu2XT4JE9yeOspYjfqRcX+AgRQH/EIIxhg5ATwvnvEYlnQkCa+DNCVuTs9NFog4wYnRqtPq0XmtAGSZCK4j3cRGl4MALwvlktUVWMGAEOQBv2fS+NoPSj/cs+2thxqkxUa7h2m2+79vJR99oX8L61X7NUD1AhQjJru0PVw3ALXzj/D5L/Rf6JNq3BxLmp0MEOjAW+MYmUHngW9Dinf34LlFVZfXElW9YZNktwYu3KAw8ZG7flo86A+vKCPXnaT8riMtTJ0CUYcm2I8fXKOLMqULjMuPMN2o3t6nUHSRMTaXSSlx9UnCEHJya4yIkUsdBoUleFXHmMdOUbE2Pti3rVIOSiR9RqK3UcvWOLOh7F+AeAH+TipwdcDPzBgsyDwbThfHgA/UJfHW1yYmTgaVPPDsdFmVA1NefTm3hN+eC46+uFqNUOQo9O2ysBn48cJZpsChl5yFxzvDm1VCdv0ntrN0eDgGq2zOMkF7c7PklwMxWdIaV42ZNIymfG3yuMnuURnW1z3Iw242HAO+Ts1qU0BgD",
+       "title": "LINDEN COUNTY WATER DISTRICT Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/ca/linden-county-water-district"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "0 days ago",
+       "title": "Massachusetts town weighs buying water utility valued at minus-$31.3 million",
+       "type": "web_search_result",
+       "url": "https://yahoo.com/news/us/articles/massachusetts-town-weighs-buying-water-080900961.html"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01GKRYt2mghTFXU4wtdWM8FV",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01QL3Cdk1TGzkgMwVYhonMfC",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBs3N8JdnpVMkKwXjBoMtVFYiVNjBalaJ4lNIjDdKG5x3d7SkUqfMghRNNjWOCKzX9colY6V8lvn9qyzobxieAPw2V5TodUWIEek8QoqErPjYIJ0pa4HxhUY/FqLcfuftBgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "1cbd76f50944971c844ff5eb699b924710801dbdbdd257b16bed6afbd0ca6ae4"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01QL3Cdk1TGzkgMwVYhonMfC",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01AZpLA8nsYCEzr7RvoMwM3m",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"EWG Tap Water Database\", \"url\": \"https://www.ewg.org/tapwater/system.php?pws=NC0326365\", \"content\": \"From April 2019 to March 2021, Woodland Run Mobile Home S/d complied with health-based drinking water standards.\\n\\n# Woodland Run Mobile Home S/d\\n## Utility",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "d76b9beafcd123e0ac057d17af3ed6462a1e58b4e064a1c21a58d27238924928"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01AZpLA8nsYCEzr7RvoMwM3m",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSrwYKEAgUGAI4AUIIdGhpbmtpbmcSDMp72/t8cbpucgS1GBoM1vr7qeN3fPy+js2OIjAm5Eimvz+MCshEmbndmdYEjNRoKp0UPipMeRYRnVegCwVXBu9TYhhGgvF0F8YtAWwqzAW7JFQ2L6/NqXp1xfm1jbmcIV+C50M8eCChMyUhkbYpPmqEmOgIEvua3eh5qOCkUoRiu7QdlXaQ8N6WDU7lMbW+XhP49VCrCrn5EOkAlSNEu5lD05RjQqfopt+k7eCoqor9epkTWYy+wULPFjIssgolIYFpSoN/hyfQsUpUbHp0E/F3jP7bbiqrVpEzK6ftOSq/lcDYBe6ZfseSTwhTbb6nCJqIMkL2wxwGhH7stQki19Nj8bkj4r/sdyaEisY8BZS6Mw2Wg35RcdyS/FEIJn9Iqwu4MLH0drHBhoNoO7FENeNvbtvScDUxXXpKwBnc2DTsCRafN7BL4Y7IBASFC7evWB9+UGaH8J7JKwjZAZ28TZ4ro9wRoQ/mN7SzO+twqez3uyHBkJsHdQoGG7udkGNg0tcPeLaUdiR+HP2sHry11TJTojthKV9a04G6lyefP/AN/w0vJ7OoZx/j/ZENDczmPzpDLCJhPJS3LlusfIH+Gkr1u+xlAgnx68oiBrZnpxP9Rp0ReKxYhdg5aTp6cXTHGdmI6UZruk7ysrx0wIlV9KEBoF2YDdYwkcq9ozwY6XGuIUeKuP3cwCB+k7Q4ioMT633Pd8J3SdS4CPDDMUuin2girXCxiKumRURrPu7UpcRLrrZ0Zt5U8OMU+PFVkEaxxAXWNBRhpxbTsNZlOEowT1PRzk5hLW03ejTwi7AFpIsakYV7f2+Lqy3EoFdNJdIXpe9MZd4Ncj9Nw00b2oQ2QJLRFa/WCw12i3Gg6bTsEd7sZOOWWTiM/jsrfggGZfbWix02W02/S6cYV7iksLdiwbVwl1CvYJshPlE/UZU65J5HG4trBbcaEvf5N+EE+IbPYF8E8ZDEeYvZgxV1/o0Rvb4b9yT2F2s7AS328o1bU9GLbWNz/fXx3cXAN5obUXgd0N8/FRiqaXbLjCKo+DV7L9twfNui3f3KutjtshgB",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01RPQaWHu8j68txatWKgBDVg",
+     "input": {
+      "code": "for q in [\"Woodland Run Mobile Home Park Linden NC water seller Town of Linden NC0326045\",\"Town of Linden NC0326045 water system sells to purchased water consecutive\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    i=c.find('Woodland Run')\n    print(x['url'],c[max(0,i-200):i+300].replace('\\n',' ') if i>=0 else c[:150].replace('\\n',' '))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01GoBTYR2TzuKQ48PoW7gW7d",
+     "input": {
+      "query": "Woodland Run Mobile Home Park Linden NC water seller Town of Linden NC0326045"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01RPQaWHu8j68txatWKgBDVg",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EqkJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMI/EMsI8Qw16MH6jhoMUh3JzejblG6hf5hzIjBHoBXt+DQVlQjcMB/p2GUF61FynHRsB5Etm9pOZShUJfWrAKTVKwWzYiJOw8NVi0YqrAg3s2R/jxzrSQifjZIKVQuNk/sbz7XJtFtzTF5O/oo0pVjYXSwfcbXpSBubwyhPoHMoFLl0zKhVWP7D/fbipnvazsZzTpBQC7zW1x2LEJD+SABp/TQSbJolzeuyx/hBK89uoA7pdgumfC67PNdrrUB2VyfaLNBTf6FXGmUmn5LLGQReNFdAM4Kuzca4z6ZKn05a/rekvvhZB7JQ3zGP8zUqI95lomXb01cpW3VZ10Q1sVDNMRPUUCmUz0IGfbM2u460Y2VcuYFJc5xXao30KUIE7bBxfBwyStsQxq+TfHLPqHTFREmsisKA9PSw2wdHe2wUxJInatLMaASLy20NH/rBUNHDjwCSnNOiHlwxUfOVG8n1NT/mMi71DnwhV9MyMCDA9Ojqzi8PDGsraUP9kSstlEdMcLe3N+qnY5VW/gj8pXjhh7VwGm7PjphOSfGs3laFwnN0VbaLpyCFkz7ZXGrM263kaqYnnXN1PVd3KMLKESh9azY75MUwXxMrW5dv8J9sSxrMGETM/893e/66dGmy8RUTINY/aXy6mvarc5vW/z/jKSzGGVV5G9KYnoFmxktxYSh2xHuXp7IX4a9ZGha9qy0eRnMFmxg5Jksc75MZNrh5hB03cptPMC/v79hCP3qB1lxxobj+uGhygxuQ9BKJeGmOtOi0rmBGGHmsvTlvDTDMnuGeFXQ0yMUEQrDMnKY0u0WYE9k+dQ+MnHieRoNWDn9ty9BEPZNsZB0C5VIYbH2eZ9BTh88M9vmRNxEmS6yv4uModWDvCkYVffySGAYax6Bkpw2kWsvksBsaMAtZl3uFPrpb9oPbbtpbbvxwTAu8nnsj8K24JMnzMUvpjq6ldxtZbUCXeMptq+emhwZlasHNpDWwQGqTBzJFgkvtFKizlX0YKhNRCdHIDAgcRvf6ys9naSviJoAZSxbiItCOs2LPmoZWrgy3+AOpTdW0dPw3jsnZY/Q1PGlX4hFzjCGAv9NJT3OlFJvgdzmGM0dmFtgQCN33QvjGhmsUDNUGp7fMUAT8P9PMqHK/aUQs5xhMuBs0mKDLWW0n8BhZed1ilOGi4r/187zF56ZkT0XVgjmKonXlfi7gvU4n+a3Rb7l7hLIKdpp7g6/h5ni8sceQNJTyilNNgWRspjPIxOHYaRRVOHwdHorwr6DtsJTxJwt/SgUsd4NK5mdrGfZAZseoLF/+k/VjQ4mdrnrh/LOgayIQlZsrnOW1OeT5eF+FG7GE0cHDk9pHFSifXeN+h0I2ruVmK5MZAlXTnySDCP1JCEvPh6yqawPu4wGBawkHvVscGTq+XnLYEg0Lgr04QvX3qY82/MZhbA/UB7fwDuxWaZDEMdexiLQOBMgRn9jiAXRoO3JhlvK1dNZe+ndUcR2UWLZHTfn2zNNr5XsGG7Fe/AOzo/B9qqLxrfR/RpUYAw==",
+       "title": "Woodland Run Homes For Sale - Linden, NC Real Estate",
+       "type": "web_search_result",
+       "url": "https://www.bexrealty.com/North-Carolina/Linden/Woodland-Run/"
+      },
+      {
+       "encrypted_content": "Et0BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCPTaKH/QzWcHNFUTBoMSuOtAf92dWUYWkKKIjBYNZTXDtt37vLXgaBtQU+5FtgDvhM+MfKnCDxjkavbhxq4bEad6XPwCGvPokvWZVsqYbZv/TgL/WkFp8o3BJEamAhIeLjDjTtGqoY8CXn0l0FCzd5G+LXkFAU9UW9+/tmCbp0aVVzpwglFRymBRG/GN5EaYibOiyuN2oMjpgMsRMFKcmFk3mV3ZSFX4rOI8MLBkTEYAw==",
+       "title": "Circle D Mobile Home Park Mobile Home Park in Linden, NC",
+       "type": "web_search_result",
+       "url": "https://www.mhvillage.com/parks/30931"
+      },
+      {
+       "encrypted_content": "Eo4ECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKogldf+VdhPOv/6wBoM3xM5aJQ0ncZzvY/6IjBkI0QVKL76+l/k0ekgjbsU20byiLtEz0QHzk8E1wRfwa4YiTNkNngGFX0WImcHDH8qkQOZgUQdv/TEeTcp6WlunjHU6bcIwmE0ggXf7MtLmvPHQUg6cghCupELDQItdPDfN7vKZoMG6S+tWGCRrT31dLSU+zu0ZCB0v49IIUCPMVmaEEE3gquoUUHmHkFbUQjvx7UxH3RuwilzrrIGgWy6+StShJVFdm5uC3arkPRPVLljEwrt9JeFRsl6oIvHABXN+iQFuL/ISD4MCf1ZgiVVBwQgICmSAXXG1vjsij8EtwffkOQ6Jxq+sgpLvnjsINuk/GbcaJMOwPcWwJQayjpA7pkHjiUNXiwszdL3/g2Z8IVyTZJT8frke7bCjObID9NbwOwEfTqha13MZEBw6Hvdd6VSKE6HDq+uRThZnSlUnmlStbVa7D8X5c60esQweBwqWf9BGFj8/A1smsAxmal59W2LrDVxXCNlDxfelucJQeciP8eQRVn3nOwzj/L62SrfN/SG6ClRZ/vdDtc0t6kq1o6cPyLOp0YbvMijg68ZmnhmN5CLNTqBaEKzM3XZ9PC3Bt/QLnChhDrnuGZXGv/lGMrVIxgD",
+       "title": "Linden, NC Mobile Homes For Sale or Rent - MHVillage",
+       "type": "web_search_result",
+       "url": "https://www.mhvillage.com/homes/nc/linden"
+      },
+      {
+       "encrypted_content": "ErQCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNp5SlLxP9YV0p47tBoM7I+CurLtiDpRWavOIjCIG/Mbmk+1/BZ1afDCOhC5mPUPj6Vd3Em1JGkKABhbBpvqofy1okw0ATldVBwHAo4qtwGA/XZXAVzrsxkE0OIS52qOZzJYnsiayqhJxYZhDU7qh3PAE9l4KGxyGr2/aJ1W38fBwzc1rCqXQKxzXXBPY5qD1rmKmM1hWxyCY/rg8s/ZqEfRZe/rydyJgj24555GhbR707q893m03GWT28Df6pBq/x5dmDHmST2uhw4yw7vxF6pT+NZQbkDrQFfOuLBIJiX+vnaTS//wH/nT7IOmjKghPl3p4Gm8PmCmueDfuXMcT9JsSSgT518YAw==",
+       "page_age": "61 days ago",
+       "title": "Mobile Home Parks & Communities in Linden, North Carolina",
+       "type": "web_search_result",
+       "url": "https://www.manufacturedhomes.com/communities/Linden/North%20Carolina/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland Run Real Estate",
+       "type": "web_search_result",
+       "url": "https://www.mhomesgroup.com/listings/subdivision/Woodland-Run/"
+      },
+      {
+       "encrypted_content": "ErIECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLg8k27dsWnoZnxiyBoMqDsUp4n84D4RtbFvIjBKBMO+9+610tRqWiTFk+dqEzx5rTLxYi/hSVwftrV5toaBNwtPBKl67zCBzpwRdRAqtQOkxPmUloWl/0f5QtKx5OPrdKcPtuURfsrAmmmKt8xpC6zWZG06++eE9iQGg8/Y60b2FwasLs4l5+QW14SBuQGch4U9SROaE2Of3k3GK7T70g1BXegJGneR3zI9KA8OX7pvAZbOcgn1JD0mdsXHLdWHuCg5P5AZBj5128SaEMD3islNFtACVOYFVDnQA19XVJjlo5ZnX+pYORA+9/MMDIYkRMCQ0joFCAT6Isckte1lQ4lYS+P5nh8qqXxZFZLk7vQ1NcQcENXXuu4IYpy8U8Bco2l0XRXyJ/M2/vs7kxZShvnvRLxX4gIC3Sh/fWo3b8I+jSS2e1L2c7qBCx4rNqJmqIwYtRyZxkErw1L636DTVLXdJG8OoAG+VPoolr/i6n7P9ZmX0rnZkk13RC1ys4bRPdvLL6rZABGLNhE1QLMwLB1NeRZTG+AvQ8TbuSskdz3BH4NIiWU7zFX8s0vwJ1ptmh5zLykGpnbluUAgWPqPT6frCVF/n0e/YZABAM16++q5G9Oqe7QME+yhk8vW9EU7ZxIM9ykgyPS47OZuIEoO5mSfKMjqdepbADwbQsEdAU8jgD1McxgD",
+       "title": "Mobile Home Parks & RV Parks in Linden, NC",
+       "type": "web_search_result",
+       "url": "https://www.parkmarket.io/directory/north-carolina/linden"
+      },
+      {
+       "encrypted_content": "EqsECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLeH63GqYvX8IyGW5BoMOjSbgqwGgrRrw38aIjCh7KYbOyNxyNV7Apxv3lDZBJYKxScJCWTsH5QmkXJ5nUbPl/lqiRgZd1cBt//NrqwqrgOIWxrZpn7Ecj4ulDuuuq/fSJniMS5C72auaJah8Et7hlDdHjYqH0+OLlaolFl/EgkuANajDA/L8+PCom1KTWprftlTTLac/d8GO5tMq6mtcUCU/Dy+8jYPqBVbysafvSF8YGfB/PaWSdFmGWj6d0rWqaAev2+kgr9tJ0sPM7SuCKxn3NLkmHQTXIvWACiKEQC9Putlu6WmLo/cmYGKvZLnGFuWVy5l6QPHXwFjaZxpfvBPKo2a1KRziriXe8rAA8sjZnLTuW1ieDo04Oq81BCH+eOdu2wgaxZNkcpjeOG252csOmwEZPe4jRSjnlLFysexwWh22nz93UeohoM1SegbJ915OO2/OSWF0J9jxl7tM0Rp23WjxVDiiYwsxTX+kFynns9SLFvKqaSopc4NYlPVziPMAwAiHY2s1Z/7UYeZjnOAXbQAC7XpqxgJi+XL7DgpTWSeaXc7X7djWyzZEAn1tp+9VVlfFSKLy0OEBSr0HxGQZqpv3EVUj1pKS7z6se/bdiCzvvKN33MFQo+MyyCyzfdhSVoRshb3lfdwOtpppyok65vFGLxYnMb/XFwyGAM=",
+       "title": "Real Estate For Sale In Woodland Run Neighborhood - Linden, NC",
+       "type": "web_search_result",
+       "url": "https://www.ezhomesearch.com/us/nc/linden/woodland-run/"
+      },
+      {
+       "encrypted_content": "EuoGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHcYXvFNf6DSJJ48rxoMKZ5SrPUY7lvKDeiKIjCpOJD46zFvQbwy7QHe6+xbJHS8mcrpIhvYLE7mY+e8jS1L+YkajYsvDtE9tjTseG8q7QXHKjEll/iN1gcBU9924CD8yS2jKoOeCvgovg8wl1UEoN7ugzRheHfg1UCF9uUvXGS/1D85qK6uzxUW6YONUzmsYHITKog0X76IH+wmN2P/stDnCLT+Fv2xLanyG6Vu2lWuXOfA+HJvLhvLeDfRjuYN2nagMgCjUelJ9BeBkhKWTsiVkqs0J0M5N4NpZIhSiiXnkd7OyMQxdGqEOZvDhFH1sTO14m9Swvf9lA6JL7QVuQCnCbnqfoOOnlGbGuy93jbi9NANY7q1rnkgfq8vDFY6+XqkRT9F+TdLJnYWWSb7I2FVPZFozBeOqt8KaWXaAIbhNo4iCp2Lw1foekiPE4JHaQeHRKtOMh/enxFEGBTCetwbiZEUf6T+C0mlenkq3CrYXcx3Zo9jx6uGqX1+NPtY6Y2g2pFuugon9OiUTZ+n0frCWvfVgJD5OWGJzxc61O2gsyh9mROhCgPpme+iRClfU1iWM073CTlLP8h1Vt+XhiK/2rpkQiV+3lyuhlNgOjqvc0Bgo1ikK8mjl80ez3dioaPGGpm3sjxZo6V1pPpViYOO050K4tqjPPP+BfrYAckjE99VBnEycRxyl8JcUQaNJThlcx9GHJmVWm2Ovu6vXg+zIysM09w2qcLyhF4zLc0/ZQnVD96ZhEDOlLVz1Z5E+aKAe0BlrDo1928OccT3K8amPPLmB7ueGR5UOvOFq0CsSWYIodvDGdaNCnPY2+I67w7h2xHtunwb193GwGap4KsPzHEgQZQBsL3taRFkCQ6Pv4CnJhyN2+fh/ykcVOp4fFX/99AszmfKeUUCeR3bdKQYt0grb+o1Nea68FmecCktJFM01zGVxi9WIRu1UYISdr3Ncnral7It7hzf1hvCWj7C4OZ5UwZrYmeoJGK+hoqEc59Ce7vq6UKgQnaM0EBX0LZTrwQk46bkCjNkFa8/S7shS64/Vhbi/xC7cK/SZsnIpYiOJvIPrtdY6Pd09rzrS4pNb/tkoxo63DMTXxgD",
+       "title": "LINDEN, TOWN OF Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/linden-town-of"
+      },
+      {
+       "encrypted_content": "EvkDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDP4cOtFx+Mhhd0evFRoM2XwhTPAakb6d+Q7TIjBbyIpWjP40KZ+8Ai/gx0VyPcuffV3g9g8K0z1m5H3WRYRHVXkaZImL+TgswAxJni8q/AKzu9KiV8rOOXS1j4RnrtJFEUbqDedHMS2MBu9u/X+6G5XyqDcMkJ+gfU813dzj1LLpDHoaB6Wj6ajEbJ4vOtpDQ998J1ieGDB19pdew1ugOGov01wAIo5Bmi5TIJGj0tZISQrcbfFgk67dPrcTLx9SsCapqJ4A74l9+PU1ogewBb2w+0wW6RkeqWBbq+AwN7lIvuaPwnNNNTez7eQ4BOGGsN3y1CNjX3mGedY/DSkeavtviBSBQ3cIz8b5X8axZvgOUVSYYfWL2WTDP7Yu+qIO+2kxO4yWLqwqADbcgJJ/nFrVl2yZje3fhnSSBbW573oh+PutDzHH4dArmeS+8cpHCnvglMjH2GHJ8XkTdOYAdI6vxTJnqvLya39N7jpZ4LqNlMz2VkGPGt/XL2Ey4FWXYGMWfEfFfo4aXn331nMOwdwabJmSVivuBuTL6kD6cpwNP/t7wZuOqv0kHvylXIKEPXkJIBjexkCOO4XicuyGkaYFXCErgqNdLDtZzhgD",
+       "title": "Linden, Town of",
+       "type": "web_search_result",
+       "url": "https://northcarolinawaterncassoc.wliinc32.com/none/linden,-town-of-400"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01GoBTYR2TzuKQ48PoW7gW7d",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01RPQaWHu8j68txatWKgBDVg",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCWZJDgXOCbDZYusGBoMR0Nq78oho1DAqmqoIjAO3dMEBiJ4INYMjQQU7A4R8pAwSoPBSMsI5Fi+ctz/A1BUIXXwNwjeG111cUijYAQqEhKUSxNhycoV9p1708TdrLLTihgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "50761133e452005211182509e8bac2eebfa76d920437999c1c35b8ea53bb8fb6"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01RPQaWHu8j68txatWKgBDVg",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Results seem to be a JSON string.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01KrHv7KTpAJaBHk8rcjYWom",
+     "input": {
+      "code": "import json\nfor q in [\"Woodland Run Mobile Home Park Linden NC water seller Town of Linden NC0326045\",\"Town of Linden NC0326045 water system sells to purchased water consecutive\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str):r=json.loads(r)\n  for x in r:\n    c=x['content']\n    i=c.find('Woodland Run')\n    print(x['url'],c[max(0,i-200):i+300].replace('\\n',' ') if i>=0 else c[:150].replace('\\n',' '))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01B25cQwkSLVzRCMhq8gx9bV",
+     "input": {
+      "query": "Woodland Run Mobile Home Park Linden NC water seller Town of Linden NC0326045"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01KrHv7KTpAJaBHk8rcjYWom",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EqkJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNqyqIth2g6VjM+bURoMG6x3IsLBkVSEXdDHIjBVvzDIj36bElTi63yUqqPdtZQykZ4SOnlkj146Hym/Z4tWfR9qnexYYczR6MLpPW4qrAiedSUqDw/8FR8WtRW5Z1IH21Ol1FZXGolm7NsCD79hhMhzJBqh0zamx3d5XtYShecp2qMPKeFMOxuXWnzzVZ6G8kkHJmU0WZQnTPvPHtCsrj/XlY639ngSzCfSbDYxI2ckQVyOba1AiY5ZgJMFk65g1XQev4jSNJl7b11FVNfWHqQGcLGCZx7Lk56wib+LTtstxeHjm4dp9k+dlUOAprNe1hvLCO8DcRU9FKmYh+ZPdWheybXBPxGCDvZCjLb4Qz1lGDebqDxQKpaXM8q4hmMWuxc0PNMoylu9oI6yerClJ8WubIOYAP+AiT/gmA0YiL2rF0ZPZDaV2trxlEUVgpuEJIkw6yXcRFKn0Ytw6C+r7JKYgM9CNONwlVxYMicqLW1n0tjvGnQWUunYiTWOpvzKEeUzLqOPPYs9/a9+AzfmWQ+nZdbawxee8lXNRCwn037HWC5JsoRGSKzVIOU2xNce2Q12P8JSv7Hb0yQyaTttYQvamxus7ZGRSze8B6zcVrEakYDKxktAkBK6LDwPPlUhKR36Q+2vuvT+ke5ohY/4GaPtuAjNETHlrgdpM/LZUoIIHeEAQ3e+xKXlE0J77XQqt//F5Ffx2s+fo5chDHrGMvgIlWHfAxi04Tt+Oezdadi+pDY3e2SW9KR3zILS/JO3Iubs3TChkyJag2VVt1lzPafrXFDpJmSjpy8HuC/TVocj5jbmK7I3ce/P9h6SsGgq9rCWJdZZBw+BszO+sN9Dp1xQpJgv2lfdp8c5TWRQNm+MoB2ZYO5H9cxCQMU/27Y0gcrGpnjjnw84Pd5ynL6OdCIhFlAKuLlaHMKbVbfE/Ur+ryVlxf5i7PLp9PgIATYSLZotEr04HT2hpH8vcI3l+96dMV5H1m+NQX8me/0B+yynC/+vq0UlI5AwsCacYQLbgFHIeQTsZDfc9iw8asuc4i0Y3fY2xQjxSME94KlSP6a/VnZaWLMiMdvSKHMZeFDOnITUKOea9ys+78LfIWiLJVqvAUVWPcKzUHYux5reYb4WMJyjEMwsxLhlyqF6IvMwFJE+O18soJ9gTRhF/uvKmAFOWwpCpR5nlbZKaIKFlj6Xxo5jE+oQEfFkiiwSHYz+4f8PNF55Z8I1H3mDSMsFY114Xd/jJiI4ArvMsWChlFfLzoekOrModDi86+5tWGbaQJ2Jo5Ql0r4eMktIlOH4v9RI6dbSDG2Te9WPrtA+P6vYc53QiTCR5e6wkSpP2OrypNVo/qBh38CG6aDWspWt/1j1MB1LKCe2Rsmn7n9Nly2ObcRivnuoxW+GzwXOrwszzXURo5s/KPTJPIRYJxgXQcv48JRpMQvJzKU2AYCeuhghV2do3QoL2fsHloCqmdw6J8cUl4iQFAgcLJl8Ifp9ful5x6FeV/dHOkwg14u4FJCBXUQx+Cc246UjiWIYAw==",
+       "title": "Woodland Run Homes For Sale - Linden, NC Real Estate",
+       "type": "web_search_result",
+       "url": "https://www.bexrealty.com/North-Carolina/Linden/Woodland-Run/"
+      },
+      {
+       "encrypted_content": "Et0BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBHQcaqSUgmJOl+AMxoM+cIpNAfBwEKR1LPpIjDksxDQm0FsAvxwbXt4UuSw8wd3sl5BPkk/WQwtezyY+C5QVlLvfBspj8SQnlw1oY8qYQuLim/6R7SLdsqCK/3+ogMolzXyIK5AllyzARJznCiVi3XZpD9xyNDpljqfmQ2Ex2W8n+05J8I4NJa2CMxDLnlwrkK0QiEcV6UpLaCM5PNSUYjUx6nbZDjfiyCU23yyIMwYAw==",
+       "title": "Circle D Mobile Home Park Mobile Home Park in Linden, NC",
+       "type": "web_search_result",
+       "url": "https://www.mhvillage.com/parks/30931"
+      },
+      {
+       "encrypted_content": "Eo4ECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDP4oJSqvRna0ebFegRoMeUa5qnGkjKeG53ZNIjAj69zt2XygeiNPtiOULcqtNgTbv/JF+O5jJSzAJ1W8kryESXzusOI01/BmorPabjkqkQNyxSjrs/aQYGy39lCzmXlifee5Tx9++fVqdaD4DIDltgEFDIeMN5eQUmOIl1ylRos7jwV4/TZeWn5Qxbp66Q+tmxY9viVCMck2Ie5cEqBt2LDbErTY8Fq0NlR30jTMOKWgxO+LVlB1kwt3d4nt2OypfMw4H2e/dyH5JpvoAFej24VpRVO1YcsZ6uKeDOKH8ENzQuj7/COS6YL0ZNWGCKvAFtzxpT1dC+V4A4T0g0fKrL2yi8AWcLShxStJup9c4XNY6xC7B/ZDGY9EDVJbjn1WkXr03zT4BeDPvZAe/rX7EOuj9hY0HHXMGFifoZlpFjulA/JNXVR4iJ0gA4CfsSLod9tlmHKObVubKThXC+uICNeh1IgPPj9Kls7E8VxZQpJhXbG0Xr59afUppKemtua2KWagJ69gzKlHv/QZdHB3UWTOFEyCkNyrpf2qG2OjhFrAW3070cEGZZjq5S3YUHS0ci1eTNXjHjHAHQo1nAoi5OMLD9p7tJlLArugt+z3jTYLMEVGVM5vVDQ+HxBBsgOZYhgD",
+       "title": "Linden, NC Mobile Homes For Sale or Rent - MHVillage",
+       "type": "web_search_result",
+       "url": "https://www.mhvillage.com/homes/nc/linden"
+      },
+      {
+       "encrypted_content": "ErQCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDA6o84UdPCuK5Z/CYRoMUCt2Sxwp8H3PjmzMIjBt7HzyZXciR+xzFT2CUBARFUFciPnm6KZdb0SXvAY7Tl7yRFeB3YcT+1i7UgnhxRIqtwFjMUcbgU98Dxz4O1e0iO19hrO58lH5wQG9CYvhRD89SKZmA5tIRwvPMW8WUom62pBbGauQu+s46t6cOR2SwED3nHCRjj2VnGEG0B4yorMsFZqJqEc+gn8PrGpVAc3301ez9E0+53u01jSLflRxJdXjcWmmauV53NBxfEC/4+v522gI25HaByoJptiy31982Ye1SkQM86pMt6a85/F3utYraxv3c0AVpeOHfOYOwbOp3ZUPQzGD1kQYAw==",
+       "page_age": "61 days ago",
+       "title": "Mobile Home Parks & Communities in Linden, North Carolina",
+       "type": "web_search_result",
+       "url": "https://www.manufacturedhomes.com/communities/Linden/North%20Carolina/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Woodland Run Real Estate",
+       "type": "web_search_result",
+       "url": "https://www.mhomesgroup.com/listings/subdivision/Woodland-Run/"
+      },
+      {
+       "encrypted_content": "ErIECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBJzEWig/WTgiB+DVhoM5wURmty3OJtdYq48IjAHqcorC5xOYWGoQPwfaY4NpHumvnVkt47HbnjsS8Xu5vsidtz1dohw25kPl04SKYwqtQOady33+8oW+uHCIABvKWScVjiLi54QF9CxUPSMeqcY+1TJG2kUjlGSCYU4H7zreu4/iKpdfWXacDhs3nqJmrvruUsS8p3T4Iytfzr807etnvqqTMOWC25g7HboGeHJr06+4R4qfTlGNYwhlVogS2poqUq9hJ4OR9xhaXoSyUDyXeNOO5IqzT/V9kA0XDCF9n8W+RoTmTeLD8W05FWPrXF02GAwpMmgtG0synAsPChK6+PNP0laJKqbm2ybpFttm5sI6L+Wqwt1UN1hIh6hHXmiFJ/XvoglynUkHQGaN7FLeWrXXQ/L8P2X1iO1YA10hYkQZjNppJDrmXv4bat7FWA0khIAo5mCZiMRfFoV6rXA3XMcWIAkvwDeIb0WUEGoCMTlLqB3X+wSjDubudGQHIxMd8CZfL8B9THxtef+Yq/coxJ9ZcpmpdMqnREIDE+3W4gT6m7aR4L3nll5yTVmk0VDeD5VBw3DY1Kez4qNJRWymPKs3xfwl5bYXkEluw9TxEeSMSZBy1wmtVFE5CmLJZ4q15rqFnW1eBLLZoGS5vve3DDoBey32mDfQS78wM5N97o2CedGBRgD",
+       "title": "Mobile Home Parks & RV Parks in Linden, NC",
+       "type": "web_search_result",
+       "url": "https://www.parkmarket.io/directory/north-carolina/linden"
+      },
+      {
+       "encrypted_content": "EqsECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDALhmOKIFqMiqjxFGhoM/fNpEaNB25va9LFAIjAR/Eb3f05SliQTlfjprQwElyvn3LAy9gcfN6mCFAZTUZ5UppQCw6dOlZ9Op+zzxnwqrgOii7ixYrxuBMsMAfTCdn0jjLsKmeZZtowzOyW1KacRQ6EirOfP6+kaoKogzCsV9FcV7HXX1BfEua3mBDJSUmvYvHlLl7NOZEK4wPYiHyi4UCAJRqYWgvXqLeHJnKklmuNn79780LRcadVTRk4AWlSpoDGpaaJRggWgjgk0r/Q0BqGMhkAXIHFfUQGj9w7icZCEHExwKsRSU7h8rDxIfoFXmdnwTDCd95vbYVl8GuG+vnFIDhvfzpfRrl8vaJyRLfe2v6asfvyqvuvHtgnYSBHsZxEXb5v1omjBsVw6HZ/QyQAe89uKPKP/8FYRFn+AvV7S6qgJRQX9sIacTuSArJNqI+Zwi3nu88MGYmzRN6RYjgNdOxdoCVJYP0+Yw4nYivoPWksHSD3748N21KrT4tkbWQJ/zOtfM/C0+nXaT6nm1ofyb+VLEycFEG87TAJ4wdPOhCaWllQwWWuiBD+VnQyCJbuwfZ9LMdTY7HNRyij1VJfgDCsoUZGzCy7GhgQ+j+kNKqvSrWEjdy5ncxpO6W/cUIVgiBnC6/rOBYoQlocGmMGIaCiaMmE8nrswQLv1GAM=",
+       "title": "Real Estate For Sale In Woodland Run Neighborhood - Linden, NC",
+       "type": "web_search_result",
+       "url": "https://www.ezhomesearch.com/us/nc/linden/woodland-run/"
+      },
+      {
+       "encrypted_content": "EuoGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDI7dUZHs1wdaJCzfQxoMtiA5EW7GX0DaiovEIjAK9iWqNbYX1Pc9IQJI8EuDbyagXAenqwUUHcyAEIf6o8ZIPyW0yxfv354NCipAJZsq7QXwPLFCVDR/m7Bx1RLDu9y1nu71wMMKaXzK/lIUliZOGbSu+wN2QsZ5lZEnfJ3SE2mGy9MtmPrS2yeWz5N5U6bH4qs/nx1zoDRpufgMXtIXidGdna3y3RgBf2azAIIxjS46JuwICtSa+uDSTVXz/iNFL192RUj/7N4Q0advPPkB4D9zYCfa8Sq4QtjC6oM3IzINOiOxVt/Je8c7fU/QrMApxSkfQFTxY+Z2rS+1VWvfRmxuOUGbmEp3vQztW8G05S/GXzuqxbK0NTYAawOj+Vr0iwurky5uFAmewVAwCMH0xIUbL6gttMcoCBL6U5ZcBl13nFtIgDTmhQs/vQAbvX3aJ7+FHDOTG06ahUvdk3TOTgvQVO7a5t8hoEd71onpM7+TSXm57Oo64yKOWJctwdxFnYBAehhnbfhOtGx4ZqpJC7ho0U86ICfFHs/cAGUufcJfIdn96nPoDT2sYMIBpDfdjoin3YJjodV8pbhV8wwvqozS62U+ymaHVQQaqO7DDUyEweN2dGsy3+V2YPUOn6O2x+aQsDIhq1+5bkQt5MTipN+0A5Z+FVas/0hVtRvDwpN4mG7TmadzA681aaWUy9kja49j5HoyD3TZfP8+g/mnymGi54o1kQ52PwNsrYCKMuE+RgF5b06dpnz+QR21Qk48Tc2S5qaY4oirRa9u4CljiTEov+tXAYvc2YXVPqjROtO+0II0jvPF8SCqEIo5VHRcmCH0QbrdO7Qthg7gG3SC4UUjpieEbPQIxGQ0WZTcBqbJ0DpCJWn7MZQoFOpSryIv0apExZusjzQrpIMCiNQIIZTLbWzxWkYnrSvpY8gXCdYEPn0yfdK1VFRz04NxxNexWLEmTfiyf5lxVIV5fnzBjKwLb5pvUFqVnl6x/a6iEzHlRNoWDqyPAFtFBlYPvGHN29iH5A7ZTi+oxa5/HcJH8CKgaR8cjf4VZRDUuO7oQRLL2/KUobCq+nu3w+JMH3Pa2xB1Q9GRJKSVvpfZ7BgD",
+       "title": "LINDEN, TOWN OF Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/linden-town-of"
+      },
+      {
+       "encrypted_content": "EvkDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLweWlTVNCGZMTekXxoMltrD1jXz7z3fnxnHIjBk1NBw17lDfg/r/ukYK9OMGgUpkY34D/0mRJTd44g7kQepO+zO+h5SnZIix/8afOwq/AK7lDpWACvF1rCimhQbn1kJof1ctVCYwl9wF17WM0a1Vr8XTPr/dKebCDaQGrVeXohpoJjLgCJ94N8XLpDiAB8vVtMmZWu1OeK2aE0q8OVDXmJngZyBRu6XcUC2k9/R30tLrIYlaUteUngBEfupsozSogVauZ5FVR1N2+HnXZPq2EMuegyLZhiTov0U3CeLyiB28mbHE2Nffty2mwtqOp6gJ1ySV2UDSDrg4r0xxn8C8VYpuWp7z3d6WHZCi9blg6VJqwrjempXL2spoYD5fKy/QhndVdzW2juCnBE/QWsv3YkwNUvk91wP7Nb3affsrXx+2GwlrUuJ97pCcbWlpvhYnmKED40kLEA4x1wE+E+7OHBdkzyvThhaOk1u2/PhGY4QAYcs23e+6inXzJhakAVuNm/XHGDZCddu0LOhn2R65cXidA6yAO3PtCfuf45zbGEglxPtH0i02DtUBKcjQT+OeMLK+iQj9f1641FkAt/cnhBh0pYrJ6pQrSAQKhgD",
+       "title": "Linden, Town of",
+       "type": "web_search_result",
+       "url": "https://northcarolinawaterncassoc.wliinc32.com/none/linden,-town-of-400"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01B25cQwkSLVzRCMhq8gx9bV",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01KrHv7KTpAJaBHk8rcjYWom",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_014B4vjMbop1rUQLHjs6bhNJ",
+     "input": {
+      "query": "Town of Linden NC0326045 water system sells to purchased water consecutive"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01KrHv7KTpAJaBHk8rcjYWom",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EvUKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKOQv4Ps4rCLlbfqzRoMdCcAbujEVh7r8lTTIjCvckcISqvWzpvBica/xCFq9GZxdjblZ7rD/CJiL5FdSduYC/20EIX4qJDF0dRyjXsq+AmOVwSrbnOLFTBOGDqMDJg07lhQ14uBmn0vgRyvlNnCpeGq39YvwxW6SNMHoMSppdMZbgY5l5spvH50oN0XpYAdAU9GnTDMW0PtqlIxzqa7LH8bnIg0Y5uTiTdzw3XJKPYP8T4dPm159U9/S/UV3x/JDj4EwaT23gjB00zuoJXit0boBEsvcfFB41jt5k5bSAZkOk9G3d/RD7UpgHKoCERXujdAUq3ghDBpOr57Y53tY0Dlium4vxVs14meKn26sPlfDQ5qbf1VV6+ggGlxE4Z2t3oPT9u9l4cP272aB882EPANTaiebXBnK6vXLYlT/t55pNX16jWFIVpakFQo3G2h7wTew+BsR/cqttxQ8o+b0QJ4AwfzZMb0CcuIAHZYIKHPyLrBfHz2b0WA3/DYLtDe4sxBcHDv1/GAx/Td3+BIEExWKhCbD6nZXYfcjDg3+ghuzIJrg7BttKiz7vlchK0HDo3nqM+EuEavg+21eTKxrhH2tCk8iOUGZmB1vEQtWjBAWzoT8Y5Tr272N9KvEdcHmPFiKvjarDztTf/j9NjUXH5ACrsZCDjFDa5btHBmq4WntKco+0nQ2+okrnnrNUV2ANAqt7y+WrWxxPV48bSIA4z7HzcBlsG1RUxFY6xybTrDf9QG6twguReU5lyPCU7liMoiHE7hm9tEfS7Fuf4NGs/wj5raCjchE5TKueKYMwKvH2evlg4pCudbv8ihOGQWSgNCtpfmOHCKzIq5mdxEkHG9SxJNxWF5QUeOCbLHb67gnGsiRZcCglDxe640YWZ4/y51sWRbS0cF2R0HwPDcTHKE/CxpvIEbQWocIZIQDLWkHrC+lZ8/034DPQOlNUiNCRMWf0d3OAySBemBpPCPS5vZ+f3/wEX5MprweqttPR7JSAxdjKsc6bdd7eKKpTMMEtOw5vSGk88/ijA10ivCh6n8guFMA9xgNyfqbNHA2/elkt0UDC58TdxcGhsC/hJz25Z7H+7YN7ODbXQI6S0QEJSY9x/jg01wUwkjphmBCALpndCJrNfpBArf8HXQ0l7bQYwIOWj1CufY/8IGKMmpmwpGJZU0jwQ8TtJUYFo+x4PPU49OmiNaNB/gXNao3PwITe4fJjQStibaDVRrEprqn668WNNpTdBE+zro7eF+xzpGQ0cWx9II6OwfQoxp5zZZ1UXdKDfO3TjdvUeZJj7ugSNY9sha419VJyv6iaPVj8y263Vfx+4AFKLO0W7Nq6PGpNGA1zTsfHE/Chhevr9+PhxcvegR9YoUItiFL3uxQrW7PkKnkshLm60UvPGneflw3VgFu/0RQx5T5E7Iybzu9mLTxZ2sxwmvFyG7TPZG2t8Pu9GBAyHzcV2BUUDs+litDUYe+UCQpKZQidQa4Vw8m68dFJwpcrHzVLyYv7bPgdfUWnF2Ax0ZYL4ISr8SCLGKwnX0IycSxG+UB9JPf/m0s91PuKHlxicn6cWDD6RdxtmUwKq2E+VIRWvyghAZ7oQ4da3SEHlkQ0Rt64yBgQelkhLIAJ/6ex2eqoseA9fRTwuy3oH6d9/q6ucus5Vc0kN02B4B4mb3Y69hzwyNd9TupT29eMKloGbVHSApqJaGbvknRTCuzZ+FWLZ2sGJWM1NP4ZvVEaFQlrjyQhAadebhT7OpSfm8iZzaEK1DH0HlbrDH6Qeud/xxIPT737hf+yyj6XSmdC5imB8YAw==",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326045"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "6252 days ago",
+       "title": "Town of Linden Subdivision Ordinance Table of CONTENTS",
+       "type": "web_search_result",
+       "url": "https://www.co.cumberland.nc.us/docs/default-source/planning-documents/ordinances/linden/complete/linden_subdivision_ordinance__02-2013.pdf?sfvrsn=2ec3dd10_0"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Linden - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-045&year=2023"
+      },
+      {
+       "encrypted_content": "EqkGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOgot588Dse77AAiwBoMKmbAgr8WPk5CymC8IjCeXKfkiEitCaCgZt3RiMDnuoL81cQsE2N+NQSz2Oxs3l5A9+XaPsJy/IMz+Z6oZugqrAWoRk6kbX/LbLCOiSneMnaLKwWJRz3OpNpeou3CBC9Hz/a8yHJ5MPvE/seJTsKvGwbDrHhyi7IETCsxDO8w3pIcJYgKhIqEkkScDzC8uy0fjln9iqnGL2OSdzhu0mpXXa+P+L/rGsmk/X5yf7un2hvjWSfsnzmOCIhS/4gFny1fAScpfKDzsLW7tb11z25Kpq93zE1ncYrX1TZaBF9+beh7ZMSVXu4BsGsKHnG6GxJF8qzYVenIPvwDGe4JRhVyUrZJ9Hn6LyMo3wqpugaWrS5w8Oqre/WHhdiepYgcgt5aHlMD9+nCrpTkTxikZGypLDPl8mlDIgXgOXSIRPv0RGZcKpWlGBKV2t6opN8NIO4oaXhJWWFGKS7PS01AJW8txg9Uy9YnXnAsyDHZ5Sr5MglEQ6te3ck8mRMe/xwnI21lPsWk1z7Wl0sGeYsmlO7CGMBaIqjAoxsyAhlg0qlawnOx+Ma3CntMkofBGYlAuiUqz/RQa1S+/gvdDpISSdfh2d525plJzClha4VI+wp/QLVkMSOAn9kZuZmPYag6nVc9RmdXY5I5xnZcuJQuRkL35QKsHyIirOcO7w4yFkyHIFGNHRgCjFSffEX30hELspGQ0KUx56k91wRUdKE3OKXknYCLF1C63tnAiQMQB6QnuMd+a+HGGOlCJV/NeLSZ/GjJoPDzWRHmP3iM99NTs7cI4w7lU1gF+ldmmsKKiGCys1N4NIbPfOby6JOzjqJ4tBSdE0WfVjjeWJFSwlShKZjjs2XjIJJYeiWQ3AbNj2rz4pa5kgHmcdD+VV3WjtCux+me0VLLt9IfsCtg+F32AIBRumL6ehBwqBfAAQ8Doo1vE/SdK5kq7HOQ/8sdWAdsRwyygz2MJyeCZLmbZsjEvr1G61PqUbZxgbrQuN8nO6MYAw==",
+       "title": "LINDEN, TOWN OF Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/linden-town-of"
+      },
+      {
+       "encrypted_content": "Er8ECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFq7dG42YqjoRrD0qxoM9rJylNu5h7+i1NxEIjD7n0wRAY+c7B2m0ytLhakzrluhpmRAs3L55CGgibD2Q2smaNoqk+4j7lvlV8uy3Y0qwgOoAvIXU/bF1d6iqvG3f2DfARMEWofv92OiB1X3HcnzM1C6UB9gGXNG6aB0Bc81Oc2b7W3xs534pjxHpZPAaio0cuRl41fZQGFXD0zENWeWwSv8tt5TYhQjzcZMbKB5gH+DwUJZX8t/+og3TMMgdKA4mff8vJ2x/1obslOKagefbpDHC/rj6jWKHvHKuMTcx4B6L9lMhn1PmxZf1O6zbA5fUFAt6TdJTy6QV1JImFr9PiZykW/uzDfZCJqDkasvu+F4xP+7kkAffwsiS17Vmj3f6FKL4b+uBI7OykDIymIKjrt0uYOWZzxSffjaGf0kQbRoAgA83qSiNNSYC3yik0xLfDfMGJetqICzj2rvCPIyz5kuvtxj+Gv3QundEpXogpg2ckB/Ohkhg8Soc7j105UhbuGOCoipaQUSOUjM/e+C89c6mPZOyqa7D051F6apO/Iw2H4baS5j7a2NaNb1bdLlfwE4iEy7VduzYrIwRW43wWyd8V8Vp7bcE7JfQ6X+p6d78yP7+9Flf5XT6G6GEDfB9ByOrCg833tUrDEYIcvGBw8ulaz72oI4759hrLCD8f955BjLN+yaT6HRe3t9yqrKBCYYAw==",
+       "title": "Linden, NC City Guide",
+       "type": "web_search_result",
+       "url": "https://www.homes.com/local-guide/linden-nc/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Linden, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Linden,_North_Carolina"
+      },
+      {
+       "encrypted_content": "EqcICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGgxvDuXM8wGivM4RRoMYXTW/4X1OqvWScyCIjDzI6LWHVjZAAK1Nx5TimIjPxJY6cKvFYrjasLROvufNFmQ6Vnj0NTSM41OBFC6TFgqqge8/wQynYfaMKEiSwE/uZjRGVGHzVYnmiyn3e8LeXlRXHo47VKwsjwtslHJkR7a4Dly44Q17LUvGWj9wpOEscIJr0otlRazoed+rSgTecHOVFpSRkDhnxnI0c4LfyVviyNEbEXQogZxl9WVgLteN2B0ZoXA89dGdWy/rFig23JPi4U/KoJh4xZPQK3o9n0fZEcrN0/lSsV1+bx5bTIO6GJ7zXfmmjndj5S8KqQreaqn0JmT7eRfej+77At0zKrnAj+TMptXipuwQ1pVp6N7McnqDikhk+bhCzCWCIneJbWuYiFt9bL4fFv2ssCHpJxhKnYV+YvSXXp60trIhKYIDr5cfu4DokzpzupegYFq5k/xRextqrndqRkv87sxTAaM2frpnOdNftKsvKjdnGWokqpl94YL6J9EmTydbH3u0SE69/TW9+n4GrEvxUQct9lWDBHRyfR0n/4U/kwtTnvydWVOyNnuzW8pfjRWPY9eCqlqydcFVDfxXDg70TMXPVN2/z975QTkq3LCKecxLVaOwOryD9hq48PAY5NwIKtwf+0Urw7A36D60R4WMAIC7ie4N4GFgzIggTDoiJMRewzUOF1uIxJ3YE7SrCNwstVh3nqrC/kAFW3akyFFP1Y7XoIfV5o65Q/qmdK7NLMLwm7bnztUgmW0+p7iYQkdpFuuo/ywvlp6bgzUcIucNTVuN03zhHVuB2j2no3Qhs17rnrRs7y8AVO4Dd59oAaTrsafDOUQxsAWkDmdDM5bKuZZWqNLaIF1TSlsNvG/qXfSu1vV4CilHMH8TAg3PfzJ7oIcSgF14BeTiELNzQovLIOvdYrIUb7UEVJYNYCG76gxZOVUT5xvmgiWAD83CnyYlZgM03axaWw0TEEphYoaM/WxPnDgooLM8ANa0yyisD3mFUVpcqgPWAJuUkbFKigpGTyY1Brxz61gAa3c4h/YEIsfpbG26j1KlYRn3QsB03EjRfrYgU/0T3JvGroef6cyG/Nrn8S5gHQcUwPZxLDHkBjKRaZm1QeY/olCPzXupYNX9HhjEdBEXJL6eiishUx1b6SCbBsEbs3HE+qg7hYxBFXJKbxs8evM4GrVGgv4sTF1EroDNI8ZKFnV5gZlLD/OHlN32UiHjHiekBJVGWBU2RXNfZi07+YBwHa4gI9VzPbrpPk8JK4Lpq95jG1MZXi5hFBPLl3lJby8nmBX8WO5aq3RSyuoAtZTp+03Cn7+5Pp7glZk2AJcFn8C8AUR0eJ75RgD",
+       "title": "Plumber in Linden, NC",
+       "type": "web_search_result",
+       "url": "https://topfloplumbing.com/locations/linden-nc/"
+      },
+      {
+       "encrypted_content": "Er8ICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMDRZmcihLKlJNk7bhoMcRe2nFX0KKBDakxXIjDnFB2nbns7eWmMGVTqsaNwdRdA84EQpHCgK7xEr9PwLjUBDjUrWNz7zDWkj+uqd8gqwgcg++p9qKVN3g+C6D2jJeZJpaIiJxkzK0T3hu7zhv+AErn5d9g9mDO6RZG91x99sXBpGYhNaeFqenGh/MLC2DMJyojTazRU6RAGz+Rul66gbYgNMzhUIbKQ9R/TAyt9q4jQzsgCy/I6YW1yL8uNeXfgn/kZjNrXcuaRpG3b0bKLjMFL0isQfN8gn7Bx/xo/VWkN76UdcDrLdIkrHUX1+VG5vra6Ei2bkDzaBPvUKfRAZCcxGNYhBJW7MxD6NLJxYi7lN18NsqzEztnBDmAVQKBexSVCSaT51Jbcrwr8QzVBWDpIZJSu28k5PU6COhpI2cpsypVvveECPUK9JbA0houQZgHgi51SOsv+jAFn2CcyF9dXvprttGy6Hr6ipnv+6VmSEofqX3EDItVSBVLP9r8VKr9mdSbSA4Pj6DI+Hl6hUAx4sVV/8UUR8sSvWmQkFsNZs3nTovCMaz3gDGZT1sfQbpAvqojg1Z0aLQIC25FHyhYpb9BovX2pcfivmERTrwPcSy9fuaHokv0tpZvA+FcYYD9U55tOwn+BIwcVFwqQ5p3YOVfUemRMZ9Tk2N0roe882qyyhCklUa46ZSWDY8j4KxcX+e7MCMKBTs/3uKzEiKuv8yfJAmX8jLBLb58S0T745MtAf7sgGExMpGKe6oX+6I/6PurzFQymaOwayXEKzU+ZfcrMbHxO+quMZTVDH05nH9JdJZmPI5Z4gcyJ5wE2j5bUt4+fe2xgm8MBI1EZrfU9ZWn0vJBL2+Ed58pmiJ213A0LeQH/Px62CQk/p6q3UfrWOBDlQXIPXcC70p3vMseWEGtqrCuX15X0EOFxSY4gCmNiENQzn4k1GV5yIIIi594hWdsloe8Oofy/VQ/WtFGJXbJM40k6ekAZv0YaEysgpPmFvdQULz/UpqFMXJrVaZgrF3rtUIurZdy4pVcbXkd/GR4+yfWkAAN5c+wHUi1DLCu5UKb7mCYnRkP9dJFqzFkjola0hmYvH4gRugtmSMliIk3cTnlyZecbd/9uqP4kbq1ZQl74opnJzGeIRlaHOMuTktJpmWR7pAHIo9j1AT5gacbNulJJyCVIUtNa8n5/Yq39vCd5jC43TFqqFNs2fvHGYOmKfFMGGJxBYC/H+H4N6aiB6EKysWyaxGaaqDeVb23BkRR00u805Wbh63CIaglH+ipGsjGMlVJkGtvWs2qlVcuDDtZSes7l3TSwsBsHMzC08XRu+sXVX5gAXyilcmN+ZSq9H9X4mFTSk++vH28YXiDGr3cATZbRunUivq2UnBgD",
+       "page_age": "64 days ago",
+       "title": "Linden board approves well testing, surge protection and meter purchases",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/10507215/indiana/montgomery-county/linden/linden-board-approves-well-testing-surge-protection-and-meter-purchases"
+      },
+      {
+       "encrypted_content": "Es4GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMTY16bM161jA5oVLRoM1HXn0Pzsqaj0RhKKIjAnYNmg+uL+QrJ9JLZn6lauBKuqmdtzXKACC43xaZNtrasoc640HxrWdiKKxKUFccoq0QVfL7/jytZUlpH65dhSLDvX2HL6Mz8ciE0RBLoYnyUOIeMVg9UnkMj5abt4TVH7WkM/qO+MXkZWmWXGR+BbgD3xEYL6SpChqeDfb2wPF4+/NtHbBdrIZYhQlZTdB+Z+uPUyun9cH/Pc4DgiY9mFVBD0t7L4iLpeV3slc4xBf2+TO7GX94Tjh5ZTvuU/lHEta8fVlxJ0nU6VCveym7PxP9n6TGztaVNfEAD++2fNDXYjY790ETRrUoB7RAnQ4W+xf9gm2ep6Yr02XmX9VkxE4QnRKmxJyXl20YeqHm/Cw4c6HPndIcxOBGJJFu0fhjF/IHPjpyPIk36EMyRICqfORfeduVrIL0d8BL4LwXb50TYpDxg9HZ/7x8d1OFFumZJJ6lQ7bF7S3IjgZzlcaNnqyMbDRwkuCDBFXnIMu3h5DHNx6T1leF7Xb4qauivURcKcCbP0CpmyJdH7VCMbYJENw4yz7sH7Vsh7fIj03iWvUAH0elPnCD7RWS9w+6zdtq9qlXyEL6CgyVaiq/OWB7KfIEwPQo443YX6MNQiMfL/Iz79R+r/EMMT6MUD6S03flK7GZxh7AyQ3FeRKr8JFkuwDRBryLjpqux3n5ZhDvsayuvCt1l7mLXdkw+1dPMsrIyDlI3w66TFHtQAz/UWW1Kn6e7NLTMe/gp5FEsaam3ckQDgqXMoaN8B77/JIoryeqswx4q6FLT6kYmfWO2a/NZKTiNs6TvlzIrBcQyBebz6sLgH3NbtlxrEOTdTF+ivGrjjBOYFfIVYKFZj39mCAwEWK9nwpaLMEweTKgk418Zmlpj12i6MbObpTTGQLrtGCLkzomUAASd7jrfo34eO4hpLKrrCuWbQhYVZ1mVPsaZ7nXBYQESIdJi+uU2NpNLBCmPKq3/6Un3uqEF0L8KeIbPPeVyQCcqC96GkQuCGCuXcrJbFj0oyDwtoIe3yx6Szh4I2Xgc/GAM=",
+       "page_age": "755 days ago",
+       "title": "Is it safe to drink our water? - Tri-County Times",
+       "type": "web_search_result",
+       "url": "https://tctimes.com/articles/news/is-it-safe-to-drink-our-water/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_014B4vjMbop1rUQLHjs6bhNJ",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01KrHv7KTpAJaBHk8rcjYWom",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01KrHv7KTpAJaBHk8rcjYWom",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Check the LWSP report for Linden sales.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_016qaszqqDMH4W9ZwcwNXj8i",
+     "input": {
+      "code": "r=await web_fetch({\"url\":\"https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-045&year=2023\"})\nif isinstance(r,str):r=json.loads(r)\nc=r[0]['content'] if isinstance(r,list) else str(r)\nimport re\nfor m in re.finditer(r'(?i)woodland|sell|sold|sales',c):print(c[max(0,m.start()-150):m.start()+250].replace('\\n',' '));print('--')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_012nxdAQFh9iRmBq8jzroWgV",
+     "input": {
+      "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-045&year=2023"
+     },
+     "name": "web_fetch",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_016qaszqqDMH4W9ZwcwNXj8i",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "retrieved_at": "2026-12-02T17:50:50+00:00",
+      "type": "web_fetch_result",
+      "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-045&year=2023",
+      "content": {
+       "type": "document",
+       "source": {
+        "type": "text",
+        "media_type": "text/plain",
+        "stripped": true,
+        "chars": 7307,
+        "sha256": "f889a46c3af815fef4d056375d425a71b6430fee1a0afc1fee8c132419e99291"
+       }
+      }
+     },
+     "tool_use_id": "srvtoolu_012nxdAQFh9iRmBq8jzroWgV",
+     "type": "web_fetch_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_016qaszqqDMH4W9ZwcwNXj8i",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "                |\\n\\nHow much water was used for system processes (backwash, line cleaning, flushing, etc.)?\\xa0\\xa0\\xa00.0010\\xa0MGD\\n\\n###### Water Sales\\n\\n| Purchaser                 | PWSID     | Average<br>Daily Sold<br>(MGD) | Days<br>Used | Contract |      |     | Required to<br>comply with ",
+      "stdout_trimmed": {
+       "chars": 808,
+       "sha256": "821a62c71b03eeb219ab6a6147731b11c25322f90259ac3ccaaa85aaaae68176"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_016qaszqqDMH4W9ZwcwNXj8i",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_011XUTAYq4tpoGHcPyP2x26d",
+     "input": {
+      "code": "i=c.find('Water Sales');print(c[i:i+1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "Water Sales\\n\\n| Purchaser                 | PWSID     | Average<br>Daily Sold<br>(MGD) | Days<br>Used | Contract |      |     | Required to<br>comply with water<br>use restrictions? | Pipe Size(s)<br>(Inches) | Use<br>Type |\\n| ------------------------- | --------- | ------------------------------ ",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "6b83f145b2fedda172092f4541f29a6e8fd6ea3406b3f9ea22e9bec7b5655878"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_011XUTAYq4tpoGHcPyP2x26d",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Linden sells to PWSID 03-26-365, which is NC0326365, Woodland Run's PWSID. The sale is a regular, recurring one with a contract running to 2031, so it is a permanent connection rather than an emergency one.\n\nI did not check from SDWIS that both systems are active. Linden's report lists 2,077 people served, and EWG lists Woodland Run as serving 108 on purchased surface water.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

@@ -27,6 +27,7 @@ import subprocess
 import sys
 
 from playwright.sync_api import sync_playwright
+import ui_reveal  # noqa: F401  (opens the tab or menu that holds a control before pressing it)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SHOTS = "/private/tmp/claude-501/-Users-ericsiegel-Desktop-Projects-first-call/f812e885-bd7e-4c08-8bdc-7668fc0c5906/scratchpad/tour-shots"
@@ -266,8 +267,8 @@ def main():
                 check(not errors, f"{tag}: no console or page errors {errors[:3]}")
                 page.close()
 
-            # #proof: with no click, the pattern (FLOWS_TO and BUYS_FROM), rows and ms are on screen above the fold;
-            # Rerun runs the statement again in the tab; the full Cypher is one click away in the drawer.
+            # #proof: one press in (the Tools tab, since wave 7 F), the pattern (FLOWS_TO and BUYS_FROM), rows and ms are on
+            # screen above the fold; Rerun runs the statement again in the tab; the full Cypher is one click away in the drawer.
             for width, height in WIDTHS:
                 tag = "desk" if width >= 1000 else "phone"
                 errors = []
@@ -275,10 +276,11 @@ def main():
                 page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
                 page.goto(base)
                 page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
+                page.click('.lenses [data-lens="tools"]')
                 p = page.evaluate("""() => { const b = document.getElementById('proof'), r = b.getBoundingClientRect();
                   return { inView: !b.hidden && r.top >= 0 && r.bottom <= innerHeight, text: b.innerText.replace(/\\s+/g, ' '),
                            scrollX: document.documentElement.scrollWidth - innerWidth }; }""")
-                check(p["inView"], f"{tag} proof: the Relate box is above the fold with no click")
+                check(p["inView"], f"{tag} proof: the Relate box is above the fold, one press in (Tools)")
                 check("(:Outfall)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{0,200}(:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(:Utility)<-[:BUYS_FROM]-{0,3}(:Utility)" in p["text"]
                       and "call_list_one, max_sales 3: 77 rows in " in p["text"] and " ms of query time" in p["text"], f"{tag} proof: {p['text'][:160]!r}")
                 check(p["scrollX"] <= 0, f"{tag} proof: no sideways scroll")
@@ -615,7 +617,7 @@ def main():
             page.wait_for_function(f"{head}.startsWith('77 ')", timeout=10000)
             s = page.evaluate(strike_state)
             check(s["struck"] == 0 and "cut=" not in s["search"], f"strike: Undo brings 77 back and drops ?cut= ({s['search']!r})")
-            check(s["sales"] == "The notice names 10. Water sales bring it to 77.", f"strike: Undo brings the sales line back ({s['sales']!r})")
+            check(s["sales"] == "The notice named 10. Water sales bring it to 77.", f"strike: Undo brings the sales line back ({s['sales']!r})")
             page.goto(base + f"?start=NC0026123001&cut={cut}")
             page.wait_for_function(f"{head}.startsWith('61 ') && document.querySelectorAll('#sheet .struck').length === 16", timeout=60000)
             check(True, "strike: the ?cut= deep link opens the list with the sale struck, 61 systems, 16 greyed")
@@ -656,14 +658,13 @@ def main():
                 check("JOHNSTON CO-WEST also holds its own intake: NEUSE RIVER; buys from RALEIGH, CITY OF." in s["cap"], f"agree {width}: Johnston Co-West's own intake stays beside the strike")
                 check(s["stray"] == 0, f"agree {width}: no other 77 or 1,322,885 on screen ({s['stray']} found)")
                 check("same 77" not in s["sub"], f"agree {width}: the list header drops 'the same 77' ({s['sub']!r})")
-                if width > 560:
-                    check(s["harnett"] == "true" and s["inView"], f"agree {width}: Harnett's buyers open, a grey row in view ({s['harnett']}, {s['inView']})")
-                else:  # a phone lands on the card's "77 to 61" (the map sits between it and the list); "Show the grey rows" goes to them
-                    check(s["harnett"] == "true" and s["cardInView"], f"agree {width}: card in view, Harnett's buyers open ({s['harnett']}, {s['cardInView']})")
-                    page.click("#caption [data-show-struck]")
-                    page.wait_for_timeout(300)
-                    check(page.evaluate(agree)["inView"], f"agree {width}: Show the grey rows brings a grey row into view")
-                    page.evaluate("scrollTo(0, 0)")
+                # Every width lands on the card's "77 to 61" (since wave 7 F the card sits over the list in the right pane,
+                # as it sat over the map on a phone); "Show the grey rows" goes to them.
+                check(s["harnett"] == "true" and s["cardInView"], f"agree {width}: card in view, Harnett's buyers open ({s['harnett']}, {s['cardInView']})")
+                page.click("#caption [data-show-struck]")
+                page.wait_for_timeout(300)
+                check(page.evaluate(agree)["inView"], f"agree {width}: Show the grey rows brings a grey row into view")
+                page.evaluate("scrollTo(0, 0); document.querySelector('.right').scrollTo(0, 0)")
                 check(s["grey"] == 13, f"agree {width}: the map greys the 13 drawn pipes of the 16 (three have no EPA service area) ({s['grey']})")
                 page.click("[data-undo-cut]")
                 page.wait_for_function(f"{head}.startsWith('77 ')", timeout=10000)

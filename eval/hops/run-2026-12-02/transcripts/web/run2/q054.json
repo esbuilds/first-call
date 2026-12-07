@@ -1,0 +1,819 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 6,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search"
+   ],
+   "uncached_input_tokens": 14,
+   "cache_write_tokens": 6614,
+   "cache_read_tokens": 50303,
+   "output_tokens": 1502
+  }
+ ],
+ "tool_calls": 11,
+ "web_searches": 6,
+ "usd": 0.0966,
+ "wall_s": 27.2,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "SDWIS NC0309527 Smithfield Fresh Meats Tar Heel water system purchase Bladen Bluffs NC5009012"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"SDWIS NC0309527 Smithfield Fresh Meats Tar Heel water system purchase Bladen Bluffs NC5009012\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+   },
+   "tokens": 493
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 1025
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Smithfield Tar Heel NC0309527 water source purchased Bladen Bluffs"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Smithfield Tar Heel NC0309527 water source purchased Bladen Bluffs\",\"Bladen Bluffs Water System NC5009012 sells water to Smithfield Tar Heel consecutive system\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    i=c.find('0309527')\n    print(x['url'],c[max(0,i-200):i+400].replace('\\n',' ') if i>=0 else '')"
+   },
+   "tokens": 551
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Smithfield Tar Heel NC0309527 water source purchased Bladen Bluffs"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Bladen Bluffs Water System NC5009012 sells water to Smithfield Tar Heel"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nfor q in [\"Smithfield Tar Heel NC0309527 water source purchased Bladen Bluffs\",\"Bladen Bluffs Water System NC5009012 sells water to Smithfield Tar Heel\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r:\n    c=x['content']\n    for k in ['0309527','5009012']:\n      i=c.find(k)\n      if i>=0: print(x['url'],c[max(0,i-300):i+500].replace('\\n',' '));break"
+   },
+   "tokens": 891
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Bladen Bluffs water system Smithfield Tar Heel plant water supply"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Bladen Bluffs Water System NC5009012 sources purchased"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Bladen Bluffs water system Smithfield Tar Heel plant water supply\",\"Bladen Bluffs Water System NC5009012 sources purchased\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:6]:\n    c=x['content']\n    i=c.find('Bladen Bluffs')\n    print(x['url'],c[max(0,i-200):i+400].replace('\\n',' '))"
+   },
+   "tokens": 3167
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 54,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does SMITHFIELD FRESH MEATS CORP - TAR HEEL (NC0309527) buy water from BLADEN BLUFFS WATER SYSTEM (NC5009012) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0309527",
+   "seller": "NC5009012"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 54 (answer with true or false): Does SMITHFIELD FRESH MEATS CORP - TAR HEEL (NC0309527) buy water from BLADEN BLUFFS WATER SYSTEM (NC5009012) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01QbEAXdxVfekENqPLz51r6f",
+     "input": {
+      "code": "r=await web_search({\"query\":\"SDWIS NC0309527 Smithfield Fresh Meats Tar Heel water system purchase Bladen Bluffs NC5009012\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01AivzjfprsxUJVhhLFodniC",
+     "input": {
+      "query": "SDWIS NC0309527 Smithfield Fresh Meats Tar Heel water system purchase Bladen Bluffs NC5009012"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01QbEAXdxVfekENqPLz51r6f",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "FRS Facility Detail Report",
+       "type": "web_search_result",
+       "url": "https://frs-public.epa.gov/ords/frs_public2/fii_query_dtl.disp_program_facility?p_registry_id=110007377338"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "165 days ago",
+       "title": "Smithfield Foods\u2019 Tar Heel Facility Recognized by NCDEQ for Exceeding Environmental Compliance",
+       "type": "web_search_result",
+       "url": "https://www.bladenjournal.com/news/72744/smithfield-foods-tar-heel-facility-recognized-by-ncdeq-for-exceeding-environmental-compliance"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1063 days ago",
+       "title": "Epic assembly at Smithfield's Tar Heel plant",
+       "type": "web_search_result",
+       "url": "https://www.meatpoultry.com/articles/29176-epic-assembly"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1049 days ago",
+       "title": "Smithfield Foods' Tar Heel Facility Recognized by NCDEQ",
+       "type": "web_search_result",
+       "url": "https://www.foodengineeringmag.com/articles/101808-smithfield-foods-tar-heel-facility-recognized-by-ncdeq"
+      },
+      {
+       "encrypted_content": "ErALCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLawbYTipce2LOEoKBoM3yIAV2YQnQQ3kU+KIjBQvtZkcK5pFs5jt4S/WCHGun+A97sDpB+CWbVLVHnNSpkeb1jaAVxn/KPPXB3+AB8qswoIfLp1DK9HWlGSfip8uOReIpa3Z4SF7m5UJ9fH0V2vCH3xXZpJaLIooOGyOH+Rj/8fR2kt8dCShq7huTS2+V7xeM5wFt8LkyCQYYXZMWNIeyEw1jYRfFGm0JO2Z1wd9floh1iWO12OFB7+nD4RIxAYgt9gAxtRZE1kyH1iSd6C+JX1j1ihPpM7LRdFVTnZ4bdeoCNFzEXupYIDFRI68UmjRFzO5dLurY2Tct1HSxrbueNam3X9wTqx1b+QJkYPhdF5h/IU/LsIGlfodAxcMPy5i/Ee5wE+57hH3ARHyhwY4Jp8s1CWfLL/ki3vbyCLqNuUMlN0ucy9OetHL0kLOOuv0MJx7Xb8Euwq2lkNpUuUxW2XUOF18o5+nyXt1pli9AWEfAZk8+RlLxZofaX2u//sRxMoSVm5VZrfnhKnzgpcPItxtPThCHWy1EjgedTHgW7S9f9HMkMMUXQtT3FV7jmOIw9xwIARbK1l6/88mliZ0IOT+ypFUMaVJ5HHS8OnZ01ArNz05DJqHS67HCwExL7VruqbN4CyAYLznJctaeWvTVxn8K2BMgIWleWRGEzJ/cJzGOYmJ8DeOS1btQiqyJ+Ue8yqoqwJndC6S5vyriqoSuRFPQzFnZOO+7Qd32zHUyTKfVZuf+VShjWSJXFUOaIptHb/SbU81uyWjYaxwdl8k6ISJIecU5Tj7MWzUAMTYRW31YNfQpzgfttVND1HfMbCQV5V89OrhWeWcCvK+XM/MmQCZlsgkPyDkC1/a2zawy+lkEct6Y9is1COrwlnq4wFTYfTBIPzog600qF4sAUUWKlmmtE3LbUrPeG1Umemt1FbsgUMWjv390aUza3NT7S/U3+X3OIUOFxgVSxVIxtzOCMP28SacaEuycqmnbLiAIL41yF000Iwl/7DGyTYDcdKaGGbVFPnbQMy5c3uZg8U6WzAWh+tolu6e4OONPVSg6zDBXFsFNKDX0EPxyo+T0IyRUzXTnUefaBVsqA+PXZQAYNz8sCT36VXVhbtNRMJciP6uyXf3I9VgoPDL+wqT9cL4byOyF7zBlMBIl9OF7jmvp8eDY2Arpmx1rZXPmB2T33L0M3k9GZBeu91STeELRSoTAer/O+WWj8s/iIvdMGM/Spt/8GPp/7izHUnDNpJaMljgX6B3IHecDwtQX85I5mDHX0OtyoxuB6jJzjmb64KIOaOBBCgk7Xc9JIiK3bTr+w2PSCOklfdvtaeYJ7Bn1ykbux3nthSuqtpWkVooUh4G4XYftd6UaRUnafN6jAHYp53SusEz0iAfuaBVc+CDr+vAnPe0H6tgq8UzYNPfKFlxWJYKD6es5KQz5DOGyOELmLtmILXXHo0cwiAwC8AeD0vadLGL0/WPWKu1EZUWD+rJ8Wb76IyjMocewoWuY/Nq/AQXMjDvP+ib/qUMRsggBBvM0Ch7LvkhsfdV9Hw0/CmScNQMlzewoj12RXxEaYWQ5fV5t7tmvrqs9LvrSwus4sl+hOBM/YmsMctu6Fhr6xPSEZWI+G2u1RtBPmYa23OmFCcDgwQvElfNfFxmVR6S89ovHUXRztBkLMFffCq54dcOPuzDLSqeYUhWACjWKm3jskvGxfE1e1BPDBHhN83npKwfajzENwLnvGuy0B0oyVJ7X3tB6iyLpYYXnW6AMEtfyQpAGWlYW5FkNkCxJzbgX7CdtdGArgdFymYa3nFQlNQqrmhtuQw+Cv2m9pArir80S8q1gno7LsWWUX7t4jiyW/ZFhSskMvLO0pdktKPFDjUHqhAIxgD",
+       "page_age": "99 days ago",
+       "title": "Tar Heel, NC TRI: 18.8M lbs, 4 chemicals",
+       "type": "web_search_result",
+       "url": "https://plainenviro.com/facilities/north-carolina/smithfield-fresh-meats-corp-tar-heel-fhwy87"
+      },
+      {
+       "encrypted_content": "EuIDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEGDOt+e6yTdVeEvpxoMYrF7ovN/DnANp7ZbIjC3iYSk+uIbp8tXt4eEjv892Y5rLpjWetJxKF0YejE6ngVfZko0ZE6UD6RpQd1S648q5QJpL7rtIUsJtJja9UVIRfY1+6hF3Ddq3fYCNs7a7ubc9K6WHXq6hnLAT5+5HFaTaN7LbF8xevM/UYKxm3dY6rs60QKwYGjmULhltlsEuIYVSJ0tIVEYeALozPPiOnEVlLkMqnuIF8kmQiDmFrGrWEluMafF9+NCxgXrbBu+DzC6oEB/TSpnpu/iQbGFP8T989Z9wAuN/wRpYOeacKq6sc0mbCuEGOXiL8bXoRmYnnulaS1h4sUNdxTpY1v1+uGcOlvShatkAoB2B/h+jJjSTjcxZiah+F0MesZUXPjc5ZYMnxaDlAOF9sKtNWioBTy3gMt1LMIwjKqFT/V9pb30xbxmnU59nOGFZ0IRdu9Rd/bQHunyYQdoJS3sgv5jJo+M4wOBXsNtsuU9SPw065p8eJP7Cl2qQOe53tOBB6dUsu0+WYHq7zsrm2jAPTD7IDNtVVrKqC1EkL/19VvCs5x26P9n1yMzQLUYAw==",
+       "title": "EPA Comment Period for Smithfield Fresh Meats Corp. - Tar Heel",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/epa-comment-period-smithfield-fresh-meats-corp-tar-heel"
+      },
+      {
+       "encrypted_content": "Es8ECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPfJf5GmhwI1XItCpxoMQpiRAoza2oQtMDFoIjBcM5/VN1ht5cpB5RDGm3yBkc5vlFlGIc0aydzEUfMynO0XjYmmvl6FanSeeNr0fEsq0gNS4yTDVXIgCoN2RS6zd0Ue0WlA7eIJfGImjRmTDfqpzh7cjOX3wKClozZy+3LkM96HFT2jIb6C62IC2rDvzxEw2adHUb8rpKJDLgdJ3CkZ7SIoTRrH3j3xYnr1WTjeBZcTHjX/1bv/1SodzO7Kf1x4owpM0EC46xObdm8a3MKYLrgS3nu7Bs+/BBBTR413O7Alc5y+RXNF5yPIiNqXqM3XGZLIvWM8ipS5L1ltjCIwD6sgsxXgUuywY5LuSkY0hmI63UupMjSj6eTAWsph4i1ofQrvjZQFiWtjYcHhoFLWs2WNxSVNVLKP+99gQTwT2LllgrUpMTFTl07kK2Uk5I3d4DEW/i7yB1iOGHPDktmOXPzUYYBIKLMhXK6bPJUXPTBedl5qo4G92yHt7wj9dXKsV/kndxHj2gm9h1JXSI9vF8OIiSA77p5Cx97Y9hJZoCcC6EJqdKogJotngQYrQbrqXCxDXhGXA6kg1EuaGlnFeGKrYrPKdZJQjsdcmdT8CWWRAxoRbdwAYzEmUhShNv5nSaObv3py4nhmDUH9UDmmnyGx9xx3sf9z4Rw1IUc5aifJc1FOdSQqnSmr03pwEZZUunv9VG8pZXMiXuMEVMr6s8QAGAM=",
+       "title": "Smithfield Fresh Meats Corp.",
+       "type": "web_search_result",
+       "url": "https://meatprocessingplant.com/plants/smithfield-fresh-meats-corp-728"
+      },
+      {
+       "encrypted_content": "EuEICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGfkEuhvzed6sIbcBhoMehBTt04JcliEY+RhIjCHACk/GNu4AZbV8Sf3Ck6SEpGner58zzchwtnVMMv9IHvgjaZVRmuFlCpKWIrWaPwq5AfSV2/2YrVepLYHPUjeWcyiLD6jCVi0dE14rLvdKEs4pKWFO3o5Z/Pryja062MvQFF5Nk3yLjRWlx6g1RSmHDgvpdkE8tRiSHc/pWl9EgKT0gC2IJhvf8iwoEaYDbLm4jYcXiuH1a6z+IJJOKyH4jo6E7CmU/XJuXJUZqZrfN3xOVgz5hXqZpv98qn9VNwrfS6qxmtorknViwSrIbd+HSIu39/VEP5ybedsBNJua/WjgXxx8p7JZ9GyuiO0DNLydMBRsgT078DlkyAZBFL29PZBFM3iAyFdZg9mqW28EsxrBzbJlF34vNSfPh9h60Zbj+C4ImDCxg6C0Efzxl90oNH0Q+f9VVHTswmZA3qoHMkfI0jw1seEJno38tMKlvlPkuR4b2DTfEwXA82i60mXzC3yggcx4BWQIDGAzHn6WoO1owQ44Kk9ZI56pr8s4LOKKuL8qWzR1A54p1xqUo9HqR4a5YGHTTyd2iYAmK6+GFxm2iSsLTJrc4en3EOUY/q6DS5K5+h8bG4UkCvgwU8llYZRstBd9UHg0YKlQbm5CfCFkCWG8bxbI37jH0H381HEVpb4YmYn3hViVfrA3CoN4MGuy2pM2CPjA1ZmfosTa3F9kGMf0a9kfoR3HwTxb259gJ52fEsVgxkzgHH61T3R86I0TaIYQ63kmRfv6aL/mqQnECi1uY/X7HGCD8YBfoGQkuRUpMyUaEFg/6lBIXSDAc3Yf+k0a4qcVc8Yo60NAebEInYnGAqgWJEE74P3Qo4aIoja3mEKP7fBgIR8pDBa9dh0ZOVP1+KbwLHC1XpW7rsXnBFPQcT5sQzOOMqsyU08w88l7RPjfH3GZR4YeRAWKSO+nqynx9xICf96SnXKMFrbxpE388tH1JbEv+snIaUMp2s1VFjwV5N5BVfrz1Zzx+Kt4hS13qXQYIiwUACnuzcaUA9a9dhb8rqb4sZvNKBQzH6lKK0bOGijPdJXyA6+Ka7qz8DkwPGQHWwQ7Mxb7fcESHc7KEEoPpwZ0Cmf0CNE3DvxQ7cZrS2ewq9AHXaj4DHCycT0hxw8ePv2ltxK1eCi6xV4ELGjgM6l7wkbkTys7qvPcHLhvewVJxoSJSX5iRvscC2UZoFSyweI4wfsRb4oDc0s8d3cB8yLOY+Emz713S6oPMkP7kCTv6ZAGYx2YG2S63qdD8fpkrfyjK3YoAlJlvIH5faFi8eJ1zAGpK+nTOoCFCz2fLX2MU7Bd4/87a7iaUTIeKSnTMBR+4fAWdVYO6JYrzmCp/HRPv0a58+FHolRlFOc9ioHS3XnEOslb/O5F9dyXGSmO44+Zd6r1E4bD1vBNnYYAw==",
+       "title": "Smithfield Fresh Meats Corporation Tar Heel NC, 28392",
+       "type": "web_search_result",
+       "url": "https://www.manta.com/c/mkfqbbw/smithfield-fresh-meats-corporation"
+      },
+      {
+       "encrypted_content": "EugJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNld+MSpHU4oZpBqLBoMTrKZwxzmEO6wZSyxIjCD2FVIIktQ423NCSIr/cm9Hfqe6xiCKf78YPmTboCcW7Ay9OZ5yLZHy2YdpBJ5mmEq6wgh9aMMAWcHULZac4ZzM6ZWbQJcvJIdFFU5maJfWk3bTjztnOkIFthtHIEYT6yA8Cg5MfRLnVV3/dahogOGP0YKY8EiUyVAJdhinCVXdPJQ7EgXrVYpAKOOoycIUbVvbhplAIowCQEk0k/tfaMB3ZwxI1QMFtI3BrsEVQJMDH9bZhk24nb7dptr38R41397jF/aCu2Qx1ASwfT+KzKzR6W0EMxkUAb3M7kbwAYUqHy4tYD3vrwhQPZ8sjaOcmIoC36KfONHKwL3bPSP9KoBVwCSyCWocNUOMZvZiD8mxWTQ9HRPPznqaqg7C8NbXIYhQtneN+WrcA2zF/utXHV1jrTH0Td+u+C09osS4G3NEK5dbui0qn6+h6y2xPjh+T6AMrVXy//nSPNCK02s40JGRQ1aWG1oj32hP496KWDIzjsq4r5DAKyOdFQCbN4kOzV/G4qQcLGL4BERxCwxS+b4N13J/ej50V+pZ6hwLXPYjv29CKrJ/nRUYY87vRv7tJy7kUW4pKVeDa4pHZ8UgqPezLIuNIDJAfgrCkC/4VwFJzZLBTxXTtYRu00k/ZwgvBm4ax1j+F0aMqDH4EllDQ525nQyGlkGFqxporfi2OvZ47q7Ri9Xkz5wvYdEjrLTtOBmwNAqHfmU72He1xoy0YSB+ZNl21C9+uf4P6iQ6ihEQOZSzKYXSzZACq8CSX2egi1s9xG5YQhWGXfpOcbmUUy+ijUAzfuLsx6NrFxlucCDWoixUYh1xyahBk1RcPO0CUpIMYZK1QXXpJ6npWda36VgH7+iyUz8cYyI1ZENB6j5Bf8yG8Tz2vsjj2U8RIukNg0yMlJ8drVCLRiwZPYSNpEw2sic1va/2xoG0iTEWCKzqP9DzYR/XXubNZ3k0xlkEM6tBQ3HPaR4vdZ03+t81kYZyeGsy3BdCDUwZTMkAfp5wqrd/2WJp3xmznJkEO2Y49znKaa5A0AdjFZSq/JZOh6ZNJrmhcaBlUfOq/meqpM+aSGMRLReI69LtgWQOcWlGjZYfoZSqHJxlE98ZdQ7dmWFsd+wSV3ZC7mt3KfH4KJZVsNgGZP3OUlX1ww1V2nJxlujBaSn6A4JCdcIx0dM6hLM96++0y8o7X1h7Fao5JntCNcYE+v3bL7RsiGq0a390bS5sEhzxZRPNy07xbp/zIWgca+Az7A/UD3SvmKtGfBbVo9Vvd+2vRTbf0qbNfmnT4azbodWcdDq/X4zS4xbSBz5vYVKN3gHM8DMwzw/Diro+DMF0PQKKap+NturvA8EtBtb4cES6sx9Tm/l+b2Eoee4+QDo3PNYYUeE78Ff0GZbSPrmJx+ZS/4WaeRuGJig8J3ZWr0TYkHMDQwYE0HPZU6vieOiNyBXG9i7JTPn8HFwS+7sqTX+hUSFkWM/860SEvHWwrgy2MPJkyQ51KKhMXFlzV8OGDamn5maHcMjTh0eUaHM+zLSnHWlrvR7RJ2P7F12gifmwKMfWYM4L7azb0wpCb0Y8m2ZEzz/vT3n0BcYAw==",
+       "title": "smithfield fresh meats corp. 5",
+       "type": "web_search_result",
+       "url": "https://www.fsis.usda.gov/inspection/fsis-inspected-establishments/smithfield-fresh-meats-corp.-5"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01AivzjfprsxUJVhhLFodniC",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01QbEAXdxVfekENqPLz51r6f",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDA7tnYE0hVU4IDbkFxoM1a7yUx8C996F0y+YIjBKdaqjuoIhntoNU3w1j8F10GaZUqiHK9+f9aHAwgbGrbUop+D2fMgh2W9ma4dgo94qEleoPt3vwfQGf+VIjeWQUG2ViRgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "1a12517f59325b1838a6ed091f538eb74957bc97b8dc104e5427b26184760806"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01QbEAXdxVfekENqPLz51r6f",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01FDJkJXMd7JYVA8teYgBRwF",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"FRS Facility Detail Report\", \"url\": \"https://frs-public.epa.gov/ords/frs_public2/fii_query_dtl.disp_program_facility?p_registry_id=110007377338\", \"content\": \"DRINKING WATER INFORMATION SYSTEM SMITHFIELD FRESH MEATS CORP - TAR HEEL-TREATMENT_PLT_STORAGE TANK *",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "21cdb184b477a6c51c0a83e4307660711e3f3133a205e5f5b667aa027112e317"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01FDJkJXMd7JYVA8teYgBRwF",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQS0QUKEAgUGAI4AUIIdGhpbmtpbmcSDI9Sb7VU9llACVGGORoMQWQHlMmjfnI0ESLKIjB94jh+BlX6HEIWdg8d+RKoyiBikg1Gi5uQdIAnSYpd8L4kiyUKrpLiEYcIS/Ab6usq7gRBIIx297KKpuZ0fiMmx98dnu46sS7559bQOe8p4hG4zBadg8aR4CRGdVE9mHIGF0n6MI5iOMPYh9EIBl1Orea4t8iaNpHNAN+fBUGAAsuyCOxyG979efZ7m50yHjHwSa5eWDBWtJ0xQtUapl+JCUa4yP6vRXl0aSn6oZbjZmviL8JQ6Ss57W3jZYFRtnNvN4HCCYxMZTUVVwv+PByCHWntbOpti0UyO4ICiCNFANFa6tb75G70kue+FOUSTheQAOVhZ14Nvse3Cqef7MxsqZ41oNXkimVJQfm7A3IER2zFt8I+lcBMok7lB7CN3gEMtrrxgc11E6sdEzEbCrka0AOSGV91zkyNApsdOtGnYpiPesWa8lHHsKtvGOokzn8pJFWfwgm7eJgKZnOhZLehF9yQvoqfyk0WMEjQoVs1JILjZicrvx/5zG9yeR/IPH09Mf0muLUT75qZEYI/ngTr53z80F/vv8aGyjP56xlLX4RrIDY/2eCarjpQXTlEmx12/adIcbMmSJELisS6NupOrw+QdUVCkWKlTCHn2mu7CE1NCSZsYW8orQk69TeIepmBKraBgx754+fZihUwcgTV1b4qrY0cZKigs8paiaARi+tT6saInCGmFhJTc7J0TpCzRLjuC66YzAaaNpOOkkt5a0mWT9B5jV2IvvbjPJYyqZ1MnZH4mET04fMENizP7tTsJ0nzJ7diq5fdC+Y+FOxkf/ZCm0pzYlQ4dVvvEviIxMIFPoIFqkVIXyKYza/DZm0Kp28gMponp7987l5D9dFH3d5ZJSFhvnPsCI74MtvCX5kZ+D9D27GcpAyhR4rd2Uf1GAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01K9ZQ6VroJsvJh7XLLhBXL7",
+     "input": {
+      "code": "for q in [\"Smithfield Tar Heel NC0309527 water source purchased Bladen Bluffs\",\"Bladen Bluffs Water System NC5009012 sells water to Smithfield Tar Heel consecutive system\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    i=c.find('0309527')\n    print(x['url'],c[max(0,i-200):i+400].replace('\\n',' ') if i>=0 else '')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01W2Bk5DW75hkQM5XdebLnQf",
+     "input": {
+      "query": "Smithfield Tar Heel NC0309527 water source purchased Bladen Bluffs"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01K9ZQ6VroJsvJh7XLLhBXL7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "Et4NCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIBTwUqhsQAy5K2sIhoMohFahu2aDubI5HxoIjDBi6rwhy7C18u2eZYRwSErA3s+XIa+9Po3aDEgnkBBD9JPBtNH0YB6HW6hDnsMgpUq4QzEhv8+t0crT7O90Lm4t3BOWEjqg/9TEPpVr+KnKiYlpGECFWSyDNcK4t0igeEYwsI6r113UrZlyyx+lbTVPiCQFzWyWEPoRnPOZbTM6Gv6CogY+E39cub1CLLzPgJ293+zZRAt/RAfovSvyqo/FrIEwroYlEv9H2cbmAy52/+IuBZLVaq2cObdATh5LmFC7kT+uvtHGRPneZEYiDyE8An5CX8Wh/5aL+OEOSg/piT3U4OBIXjvP6BVz6g36SlY4FdmIxjgXf9MoIhIRSi3SafTWZeHkVT74uP+ramqWIIBKssxSSQgC4+McG7AIn7dHL7LNwcPan+ecikVR5K8dI36MzstIGxxJBoZ87gCnPJuVLqCuM6ghMZXkiDeXXQSzBN7i+qHr+iwwgtj7ainhzOhYNDJHqCDD5DNdY4IGHXV/2CJEIepGRycCmJ5AkWYe2kx7M7K449ckIgb0ztLev1lzZZOhBrKLzGnwvRcEITFgPcYkCOJjks/3IdgTNLBYaoV7qXXuNEtrcby4HYGMpbc/gXHtp8JqIHXn+T7tIc55emib+HNBrNz5QKsl340ATUEWjvwutmbJguWZ0gPoAh7SNdWbTOTq0o041u7TI0R9Xlw6WL6/18z0BIlk8TGLYvUaollaq717sjGlZBf8zuO+HU6TdjoNM9VJH2021XGbt1USfG2PpcayEsg4AuVfzq3qa9rNMw2MqzOq/HuM4o1g38LMr93XjGCMs4M3pAPVVN6KDzmuRcf6kKz1d2G5Byy8tnJpLYKYA6l8sLQwWPr1tbYI5JVcKuE2RsqLhibJNNPbUxT5ZVQmmq495tjKRLDAcwF9Pd9AycYuKf+TyT8tJWtb0hs8Jb2vOwOkDN1MxyM7y+qgKMKP7+fRqdhWZ4TXYU3VtEHTSIWk/qFeWxnkdcLE1EaGxcOf+goMtRQky577NNUNno4dH8ZbIrZWM7lhsmccvIkP2gLtojRyFj4OR7+7LGg6ta00lFFiWq564mlRZuqcTz9Mnzj1LdzTjkEdJpY2zGclC32+ErHXl9WegpvUEeo0gseh5HUdej1LR6qp2KmCe1dNb1ulkIKIk2GDdoq1Kl2WAos9buNizHwri6OB972o7bvuKlrhNscEuRDsuGEy3JvVpxlRut057nVJs82h3qowOwmkT2eCgpMWUxWwxNQ6nT9e4ndrnRJcciBW7sIRv6Vp9G8Lhi64HcjTHzwVqjo3RQ3li3sa4OZtB/Zy2ZT67flopW4qxVNEee0ymeAU7PBse8c4Xw0I+PBv/41y3aqI22ySOHJ0VGAloLWpKmIaGJ9UT0/KsTDqaLSKSiQ6gbeVqGhBdnwzJj5/DgEIdMFCuj/rwbl7LtNTyjj/TTu1Iqv8wKFGRigAjDqfYNWGHBA6Kmvd7nnPM/F96u4+hTAtaJ2iyPtuslF0iee99Ox8xCwjY1XMNERGN64OVdplaqv1BZAqTQhxtoPkw4+hMW7QVpXrYKwg84Sst8c6+mkasEctJOryIIiZjlf9OLtcWsjH+UpDCyAzZ2kRmQiY0wO+L23xYavhfkk7vLT3jWKhaH7H5aG1wW6ex4uCN1hbhGEK5VuJL0nwcdX5JVZgyHZ+OcEPWCyuMYH0KlS6PhEdHqwdL5olunVldaYj4AEsYG/79YqXiCrZrKyWwXF0HlzBi/2Ftgrkd5T1GByFYNpXYd9q0AqykfHxJeQZqIWI0g7jZUmjjos2+/lRESeDZwQ0iMSUxfUghCIap7gJhX3uHTJ35DAtsNdKCJH9Os+lUZB2JGYVfsNn5iYReJhbiFNYbycA4UCMjB8oYDqrRf4G3iU5Lb3hr7BZCoGo4TrfLx8xpRj8CtIsZOsBc1ct/gohiNE1uoa7zSXCcOtOCuUdOFZ/0QbllrPSn7SAOYgHh+b4ld8MnZ/uqHLixZSKLnJRBADNBQwXVt52W6lqdnudIOCzzFEmQ7QKGgLtB4rAzlmiVXnWqTgpz7YpkjfMK6wz+Zio5/SsmgyVyml6Ym8U1sZhjwpeAbuVcihHrwhf7jL5NwXJfN6b3IpttKPEjjmyQLiRDC4iius0nfP812wva8mPeIl8kF/vHnVAHEtH6KY50ItH2fgifWSIdaekpOSm9gF05PZ4TUkgEmT5MvlZLlGKAznGOVa43SMFWpffYZgujWW/T4rqts5GAM=",
+       "page_age": "3135 days ago",
+       "title": "Smithfield",
+       "type": "web_search_result",
+       "url": "https://www.ncsafewater.org/news/399346/Smithfield--Tar-Heel-Facility-Wastewater-Treatment-Plant.htm"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "FRS Facility Detail Report",
+       "type": "web_search_result",
+       "url": "https://frs-public.epa.gov/ords/frs_public2/fii_query_dtl.disp_program_facility?p_registry_id=110007377338"
+      },
+      {
+       "encrypted_content": "Et0JCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDM8R1L8DI1xY8or4rRoM4cpNUMmO8ZAJNXpsIjBtybeIq5ilpsVxoGFbtnyfmRbYVI23E1Kq1TQTrnKzdg95jhprmK00bWbwJy5Q0Nkq4Ag7uK0kfbuEVlFmPtxYpok1IJa0/M1cG3WmgS4Otu37OskXgOUvwcmpRFEtGT/111TFtfqbZ4PzYzJkzE7SKwysnsivM0gXmJAmzJFlZOvHnCzfLOStWFRqXOnB2Ss5JbO0ejOS6y+HvlukmgQKO3UsCg9crCuG/SXnRWyZnS8HYVGstdPB0LShzDqriPdQIz8G9UeNeP/eGhXwN6nprI5F++/9rGSI1Av1x8iLHtfMAC5+DwrHGyc44sFnOyuUt5ybZXbF5AC57XDzqM34Eg0FrUvJREzzwq0RgmMd6smHfJIaxEWvbUBCIMQYpIIb7k/Uk8niDNj7A6LRwHy4NyH+6fNWNSy4u7yX6Zx7vN0EWtZxqt/06LLsqEZ01GUjRs4gYIR76skYM/Zqsq/gSHB1kv8HMm2Slc2Cnv+d8kMuSbYIBgD0eG66hJoqG/+OdS1+SSpBNVfHAJfI0LY/Ue1rn6+WWBXSgVZBKycWZ4K9m8TO0Y45Pt5k4bcT8D6ijbzvEzNQEZSISehfNFYf7hR1lcZmTOzw+px2ilyJeew0j1XhBOqsuAWnkQn+IJVQJvAVDkZz67ya9vDP4US/DQS9WhXFsc4o4LrL7e06HRieP4iPSOHGHsZqdNfwfacqB2vr8LpPkZ7AT8OxeK1mowzxGG4CxPOISYPQvjy6pTDOiAEuhsEwz9QedU0w8uMg3RFDOiDKPlfTPySgjM8rPnZ7OhOAN0Tg3E5YNC9XmLV70+Q+wAFHbu1Ygs/onBtRRSOCl664vDnR3HBCB+RljsWAnarIdvHGTYL9MecAuC5qhxe3RWM3sxhs87H/t9MmX1uTU+MZyfktFNCWORCw0PSLrQ4UZNggugM5/1KKvXNUbbV5ZP5T69z0cTY8/p5ivUTSb88iJ52Cn1AkxuIfBIfoB51uBn5q5yESlrAlVEyLzn/17i/wU1MJdumVFI7nDr21ak7+4EkmWpqrt190BNiLH5AoZuiGFRt1SRbLt0WAt+kSh5un9xj1CPgkrqTti16ffVDiCfDwdSSjFrbrmfqsRq6Lu6NxwhJRxmP/jrqPg9dvt+B325SdLENiYf++fSAgkOnJA2DHrjSLMYozzqkOrimt7D42lLjp7wt5GHP8c0kA7Xekfwp070S0x//BqECFvDsCNUIB9kTgNbOPFuTgvRlHU+qP5Bly/pYI51i1fUF6oU3mteHQOgsowb3AX4HSbWSStjd+tNyDPdu3vq+mXUg8LR/mftrGyy5+9Yef7VJRLmoYmDWLOATYdfGcLUbRCGcQR/MB9QMhW8NgETt6tGvw8sSk23+bBk/bzl/BfP5S0IHQi6yMA1iOF8/glclLNMxA1XKJIIwtN4w5YRq59OHe2QYUsdiSFl4vECUFbNMByNAKoEkAbpVN5rDOPp/8j6/dIYtS6s6Hu+7p+nWeTQD+buP6rSdiyQdNKJGIHNfenNhpivVVsCJRRrvT5Ib0X/xer4OL3S46nDj5jtFdGAM=",
+       "page_age": "2090 days ago",
+       "title": "PFAS Highest in Cape Fear\u2019s Raw Water: Study",
+       "type": "web_search_result",
+       "url": "https://coastalreview.org/2020/08/pfas-highest-in-cape-fears-raw-water-supply/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bladen Bluffs Regional Surface Water System",
+       "type": "web_search_result",
+       "url": "https://www.carolinaelections.com/earmarks/popup.php?id=61826"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1063 days ago",
+       "title": "Epic assembly at Smithfield's Tar Heel plant",
+       "type": "web_search_result",
+       "url": "https://www.meatpoultry.com/articles/29176-epic-assembly"
+      },
+      {
+       "encrypted_content": "ErwLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNWGXEa28t3n0GE05BoMoEa0O2j8Y/5CxlzcIjB9J/venAAbnzPV4sRyGeObtMfN74QzlM6wfOp0KKDIBAqMOixes/BKU4G0ZCogErEqvwo/uJsLN2WB1FA5dHnHPqacM2qwcOUxkYwPnVivNI+y2l/riTnNWy3mxIXScm2rSa0LKzW03eG6t/YfBkDVrIyCCqEHFOoKgCgT3xTjz40EwHsKQGQe0rrCdgf9Liy6M1NpBg+uXQlMIiXqrAmcJfFyIT2YbSizxhHNNE+oh+o8tikfiU8r5JgMkttSApJDoBg72iqRB6mciaEUhGQRbQJF/GFYTBK2/vOejapA7l2E/Mjua/ApYOUSMYGiSXLAsd+TE3jMDmvkp6XeOXAt94zS5qVc8tHK9D5p2ZhXLxY6yntBXp4ZudOaec/MoOpS2Dax9/jJD7Ta2YvpAqgWpuKeGH2m6O9JSZDlHLK0hV7/xBfZ0tsBw4Ld/bH6UHw0A9or+3tTVjK+1mjDRLXQUkHYdrk21waMcReNxEtiG3YNk9v5OYdxop/3Mgyr2zYs9T1zBD8DxH3Ue7URbS458DhQymAFeDdmM3zme5bFgDVPmrSOUbTMoA4w7dBoJ+o35D4cZcxu0SjJNpHl/b/PQ2+tcn/YvxINxv9suGzkgqpC4VEgLYXrGO7PCfjg+UTmLDmb8CJjnzcH+k3MtrCdPqIBHnjo0FlUiEZchVujGX2itXx7/4dz1OdtCrMYlEU0XI0FBTlWl7suDFxKCXjP4HEqbGm18ITcso7den3Ab5Ndm9W7PGYh1B5d1Nen8ZH0x/i55kR3TX5zWl0SGCDLhw0pMpF+B+zHACSI4cjAU05QDnXWXxtwDnCFN1g6gMJTcV+OlFYGYVpAJ58NOzMbYF5glZhM1rUXWLKWfGJhLG/zrGZCbzA6GianKJX5crjhZUoIfflBSK6MLWF9C7sI5V2Rqi02/6lWWyD199UPwTpmd8n0bkeLpEu29coFVxPgAF7q4oe/f9Lil8meZgSeh15D2G9Q87nLyy6jy80PVjCk76tGgIFJfVwNXn6g4bnJLgT1QXbCRvPSxVBh+BgztdKQhjb6mbSyBHm8Z1AWK62bkTilFKOpqm4NMvs5fX/3w4KEAWjy0cJAa1FB3fLZaKEhjdFcVHd35qG7zTV0THJu9dV2Ya1k6uqi0G1uqWGNNpt4Rr/T8oS9AFw/0FDpDsGS7z40MM14ipCACvtgFLWDNVXrMveXhMtHaEjeNBBvgE/646EKqJBmeXbpCgm1z+e1i+mMbVVQVfKXTdkGPBmyLv3v5mqk8X6ucN9JjqBr127Z+GOPFnYDJBHg9sKHQFxKQKQBV+7nBTphx5wf1Dm5g41n6rDFdbPLseD9ZtcDJ+UmQA03CeCkQglqbd5GF9xPkB+p+StR2QCN2BxfjFdCRbjNpCuuNDHcr3akB+nXG7gDo0KNSN6YUHWa1ed6YTSiulx/ZnFLVNtXG2bGPEgtK/MslZ0zvKBMdSc6FONa60whY5M3XrqgP5NmTuP8hgIGgrCHfSn7x6fNmP/ziwmT6TJ5vMHsLAOthHFsAsWn9NQz0p9W7BLEpJMSC46cZgWGz9q5cADL55MI6nI0x/JcTok3QSKf1BqCOzyEKA+KRsqh2olFEECJ/t4f7r2qRf19SvgWm6EdJuBpJK/4Nn+0aM5Ps0AWypgaaTTtyAPT4rjxquR8GKAhTjJHkfNZWm3BDfBY5J/xs1PVd81N0KfAXvPJQRoGtjIwIZhQeZ+6OvPZkE4oMqs/UcOMHSkrwvujaPtJssAi/oeItYeDFtb1PnsFs3d8X209SmsQDJfD/9S4nURI4izd0aw5EUG1VIipi+BDukjjNM444IczCTGZdrDsW4d/RjiFAukauVMkcRgD",
+       "page_age": "4550 days ago",
+       "title": "Presentation of Facilities",
+       "type": "web_search_result",
+       "url": "https://lcfwasa.org/presentation-of-facilities"
+      },
+      {
+       "encrypted_content": "EpYKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFo7Feb6ykzWhyUGEhoMd9E+MB8WiCiCHt1yIjDcxMKXcEnjtvLFTw01S/iq8ksz4FeWzcLnjehjUP1XKeVfrXuSB7dTea2nmXUfbv4qmQnpsbjvUorahgXM7k2bx+Pyya2BMCYcccsFtdz542+KlzVyGm3/a5N9nI3ZAUv1NK/II6+lxB+jSiUbsKxludxWYB2tJFrtVkQI+2ZMAQR+SNdtQ84y6oVRxqHA/BaI2ymLSOj4vI8LwtAywXx8Hm8b20AP47w6q0TKFM4/HUuyucnAlbzX8RtbYfmp6jl7oRXVAXUvVggUKYhXSmyzBVKMAzI2uP7h1m2XKnOP4Ntq1NispA5WIShPlyMI5dGuphpbdx5t4IiKwGPPBazMjXJzs44bLS9rcn0cZeVfWYGuERBvDdL/swK/PXJGCpRuWZjGz+IlgFQFJ9pcqODZnFVbmd1BEQfZQ4Gxp2snBxlOcR1SoB3M+w6VSZ5UicW7hiI0vdNcw/dybUr+oNQf0zBMfXyCbQwxOYGb2QopXmTjXJNz63PIYWs0kRQrvOVlvn/x7hOmJMEixoZwgIg3mHntBClzm4y4bNE/M9zIMLMoVFpP4bGEb4iOMhwB7Hc6I2MB3CPQaTvCvXeA/BicMQXNAZksrRLjlR+ZSvgYObROQeYqgyGLQL9qXIla1rb1qt7zTDnLAPEccKbnBifWTL8SOmXznIEeNIXwjmKA4N1FpQUCZcXe/wjMG6I6Kzm09yBITEGZefVkowBkQhLq448aTN2gvL+ohz1ekHuWvNghniW8QD2SahYeOa70686iudFWLS501aBi/yO7KpBR2HLNbWRUJ6YJE7CW6i5C1E+AT9SNGqS9NMJ4FVq1f689RC8U5AInXUv5WKOt/JOEsIuc/T4nYK+X5+wOR3ABGinHwz44+ginANkgdaciDV28VSTanNQvy0w1tFkazxwHMUXLngu5w1/aOa2L7YhKx4uFPgMlFLLiMN6Fhv3iWPD1thR7MMG3U+5U/SkgK/m4Sn61aF4+wCWTZ9BKwc4wSnrCTOHuXrhzEmYCdDsQOsuHBpQb6tkLQmhgGwd1yQGe5Ci9lpkicBdhIcDhckC3e4Bs6Yin1CoVz7cUpPOmjuM8QHNS3xBowP4OQAUloXzdaOGSyOKpyTUfIl9xLgKw19aOmfeVVrgANP5fUIS+phlylpC6APQu8WNCAdDoPO5pnMDnRDqCBF/dxqNMs/dDYS+N6uRDRsxRXQxmYwUQsQg66YS5sWCpudVeKjThgrlRtoWXjmYB5Uj4SHoADILT6qqdsxXcZ2mFvCPV3GTLh4pu0vAY7fKak3AVObRCetltyxe2LoMureSJYv0S5+gsYP+moRgL5hY18vxQQbujaP9lsvqszw3lZAMh0FvQstKvMnc3kzTej8GowwZyWKPYGJ2Zzp0KY4sx5M+zhhXm2JR6to2E9M3JRhkty0I7DPUh5UMtfw1F2694ALF0QjrIX/TXBZbjfWKhMIwya/FH0YiyiWXKcgkaSXwqvqAlh/p8JLQQaCphLc0th2lABtZtJbC64mk29NBmHFgPznjknf4/8I/YrT7XTSQtuccpt2woXT7dWmUu5K8lX3KPARSxNTBiEHV4m6MM1LQSgfpzjziuJyrBKz7NDZZVoyzfNg1Mvl12GHQaaLNE3NCKGAM=",
+       "page_age": "99 days ago",
+       "title": "Tar Heel, NC TRI: 18.8M lbs, 4 chemicals",
+       "type": "web_search_result",
+       "url": "https://plainenviro.com/facilities/north-carolina/smithfield-fresh-meats-corp-tar-heel-fhwy87"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1309 days ago",
+       "title": "More water, more waste, what next?",
+       "type": "web_search_result",
+       "url": "https://indyweek.com/news/water-waste-next/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Tar Heel, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Tar_Heel,_North_Carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bladenboro, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Bladenboro,_North_Carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01W2Bk5DW75hkQM5XdebLnQf",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01K9ZQ6VroJsvJh7XLLhBXL7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNBcfgC9vVvnO4gXxxoMv+YWd5DG+/RBkDchIjCE82TfT0c3aSkGdIm6v6Lype9LWuIGtwFfigpNzs844BXOxmnVWfxZ/Wh8F76Su2AqEm9ONHDra7B8Gw/ScsRLgiVg3BgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "32882cc262becacbaeabacbbb477d051028fb5a62202ab7411f1a99ea94a34bc"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01K9ZQ6VroJsvJh7XLLhBXL7",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Results are strings apparently; parse.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01UqaWaUs1adw5xmk9QnyQhM",
+     "input": {
+      "code": "import json\nfor q in [\"Smithfield Tar Heel NC0309527 water source purchased Bladen Bluffs\",\"Bladen Bluffs Water System NC5009012 sells water to Smithfield Tar Heel\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r:\n    c=x['content']\n    for k in ['0309527','5009012']:\n      i=c.find(k)\n      if i>=0: print(x['url'],c[max(0,i-300):i+500].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01LDYp5Hus67E8sQp9GhnTtB",
+     "input": {
+      "query": "Smithfield Tar Heel NC0309527 water source purchased Bladen Bluffs"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01UqaWaUs1adw5xmk9QnyQhM",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "3135 days ago",
+       "title": "Smithfield",
+       "type": "web_search_result",
+       "url": "https://www.ncsafewater.org/news/399346/Smithfield--Tar-Heel-Facility-Wastewater-Treatment-Plant.htm"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "FRS Facility Detail Report",
+       "type": "web_search_result",
+       "url": "https://frs-public.epa.gov/ords/frs_public2/fii_query_dtl.disp_program_facility?p_registry_id=110007377338"
+      },
+      {
+       "encrypted_content": "Et0JCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKP5CWRvllihqMwf1hoMwkOL+ZzRckrWffeUIjDSKFUaI1py/IVGBjL/Wus0YR2E1Ix0ziuPqETo7Y8CQJDZO4FqqhnLMVsDwdcXcQYq4AirzbDF7tt2kE8/UeB67Pf3h3NlN15NM9a3HK3FV1OB1nBSzdrhtWLBg54ddw8Us2fIWWsNIEg3TEBE7frXbLfpEZ5x8ky1P2KMBHwntwTdkl0VnplUrMPgFPaLRGb8NtY12KgUrqfzIcTaUYZKzVjmRuXoGz7cCwS86kYk7hOm8QfxLordHdmoUloYtUqg1zSbbBGDPKC2XZLdrRP0walT4w2mNVQ1NuNZKpizoo4sOSjQ0KxnSHmdI9MDten5F/oo/clwGdqQm/1ForJQrlCAeyV9Ix6f8bclnDiDqimHFQNSggAoFT/cwkqAyA6ntGC1iYZKwvwsC9bsEX95hJrc1AvzZw6KlMs0aqCe+Za9db15M06rzwoms2wkcfy8DmZPK7KNLXfgaUDT2mCpdQEAKK/FQaP8baAj33eIRS5V6r2PF4Q6iXeNuK7xIruoY4hOwHRmaOXUwAXo9UX1v27RwakVV4KEw6y5+rYHPU3G/C5f7GYFtSoeX1kh7BdMDIL57RZiG9Vj6SUMadOBoixwxHePPa0j2T9JP70R0LmXDMk1kD4xvJn3DHmTNLe+q/gfYF6mGtlXDvdIXyCuU9ovOw4B8dv7tpy4Ffy1G1R/xBS6KTotS/nf8dRACjada0W1CwS1DHtQq+l59uvE+zPABLTqDbyIws7bjo92kPCXWaMhken2ag6Ll52i/q9dr2sVNZRcnc5us2IExD1VgWMDo0hKSjtUxEw5fxQl1pDBW96cT8aiI6e33DL6s9KuNDpNC24lm2fQsecfJYhZYXU+X7WsPS1rsI053LwIutw1wlGSkygONYIRGCxoZQmbmYTGg4P8uPNOlRefeQdeYsqQ7j3PRtyNZp/GOuEj442R6jeElIqLInzPyG33AG/lebOQboLrkGEwAHy/1SUgCm9VKPro0OkiXeHWrXOnqE0UWDeHdZfm3rJZmXtV16R+kERkYkdAcwoGNyzShlaBViv8ZpNK9VzRGgDe+mGQQVp+AN5lcIJG0IVk3cKNJAZfZ2Oxi6HljPqw3/bQJGDFin7o6UXHR2PJqYKgtLKCNw2bRnkYoOgMqJFJm1wfs9W9jxDjFalivUC+szidGIey16j30iBIu0F60awdgdGPzaAhJ+jqYRridk+9HbyZ7+mU73Fa6rjKBxhLd2mIqUpXqC0Gu5jZyJp3JF0Pq2CrNP26zWm7d35Dy/xGlAD2WN2dqWgUu7URj6j0u3TaFRoSBRDg2kJvQfFWj8IsSQV8XhbBskg8IrDSRQoChTRUk0Bwgwy8X51XLj1y5m5IC1ctfJUBNZy4d7KtyTvg1kX3xFyNVT+EHH5wCnVeINmtJX2+G3fQ2JjpUlgce4VJQpZRMG+/u+nty2lKVa6OyGISZeLGhhe5IthuekY4SePvEBEW3jbsXosnZpNHiRs+MaL2y1I1+oBb/OwBL77imIzEw6QPxxZNFCE1l8Zp3uNzvrrybhiWDzhiyM35oNJC7jjF3btaGAM=",
+       "page_age": "2090 days ago",
+       "title": "PFAS Highest in Cape Fear\u2019s Raw Water: Study",
+       "type": "web_search_result",
+       "url": "https://coastalreview.org/2020/08/pfas-highest-in-cape-fears-raw-water-supply/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bladen Bluffs Regional Surface Water System",
+       "type": "web_search_result",
+       "url": "https://www.carolinaelections.com/earmarks/popup.php?id=61826"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1063 days ago",
+       "title": "Epic assembly at Smithfield's Tar Heel plant",
+       "type": "web_search_result",
+       "url": "https://www.meatpoultry.com/articles/29176-epic-assembly"
+      },
+      {
+       "encrypted_content": "ErwLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPEgBNT6C+HWidSr2BoMxxQzgUVB+L/O4tHxIjBd2TDIUmZt1TckMfYX4PdViL+4nFz1WOjsX9iQ8hIX4i2I7DQ6A2pCXnsadIZmu0YqvwpJyhppAJZg90dUHx2AGsuqjbYGR7RJIqB6aXaBopoSd3Jo09TmB7VIPVREPvfYl+oXXGDBktF1C6eqpaNeClcr9ZBojlohGQ0KUMpkRxFvEqYEx5d3PTbc2W/MrI44oM1Mn0HBh/DyWMAWqgIAG5Wv03RHVA+kj9L0RHCT5fSDz02dVmQvD0XlutrIWTXYcv8wLFnRhbpQzRKpMClT0KER+eWIzSL1XgetbCKwhQ6vILuBLgAcuZsKEk8d8AGxlb4mdYDsgj3oWRzPIUdefI38iHt0uhdhEEIuLV3y1i2cKBTo5lvpeovVqszf59FpE9X/B3mHnvjrC7nJ5iczDaIdj+WLNn0j014YD6R7TtmQ13VfPzq7E8pMJ7rwF2oI2rJYaw1VOIVDf6WQXllFrOxmVLIqFWUEd/Sghu7J6klMj273FFkjW4yiUSUK60C65I0Alud6QC25JVNzZ1QiPprppXcbn/5YXKPkpcEXCPrvPgQ0Sx1ZRf9zXkSYDsND0vTIxe/j2eD6q4vhQs5rx95SqWvpWleRBjjy61wgKmGrOkcoGtCOBZiiTVNJ7/T0/BHjAkNq4Cu+yB8zluUs80iAlqNWFPBq2dbtNaBmxJsbEHEHrSJ+6GDIOcL4iwjc4ejHxp45xsHUV9iCZflHdhBTbg95tjnjbCNnl/N/VzjcVSWBC2XJinBSCgvhLHbPBsYNo4we8UJNpLoblPSMrPpFXAkCeEgkalAmBQJTZ28eyO/b9XFkulC6isYPUKk3bYnMYUkqwzQBodJRh8N7RlX/5KXzZfIV/4RKkrx/6q1+pI3KdMbEmGhFX+oxLMEecI7fMAcuM7irWzlexpMVOiiy+TdUio6aSVCH82IJA4cMl4i3D3wJE6blUZO7r3wUp7daVS31QUKjY4D/An50pbcvfluB1S+rQbVqdAZulIvvFt1ECxSsnDa8pshfCaecj8MR4l+MBrApuaDnLqjzrpG1eTs6K2SUjYcHM2Qm6ba7/fsPs/dm801Q6PdHUMSnNZDIYwsZodRea1EbU4wV41Sc7w7fPTPyKK3rY68q1BLgAwAMX7xHW/5L620sew0bhI1JgieJEFLGvK+3Bfxa/0YV7RHna2D+fd3/YDLi3SkSW9QgEgAhbvL1lLfu2NpyQX/JzDmieE+ufavXAYnhMtKjEUYsvep75I92sgYfSq6cilj44DYsDFTX6+bM8dKl5H0L4q8YOUKw9HX9aZ17HHsS6+m4RyC5QWH6fUJKBDlzyQrZNig3qQyoMxwXn7ZFGBxB5Oi5KcS3axdyVhPuAnw65LxFCKIqfSvGFkoO9ibcaQtxYqnTcj7GMa5bOSEkW2LS2smrPgS5RoSdN15sOO9EQnsGRhSKHel/mzxQfjChrP94gE+sraynWDQ2hKWQ6bXJjTt+ilbyobeXVdZk1AUTfKRaYzkJ7cLkG4e7yJ9OuqovG1TdWNok96Z5yWkmnrlFJoDZGod6ThCh961kJnVsA6h1qldX8sPKcT2lj6xS0EU3E2QMqxTMaDvYpkQgWqbs+BigIrNQ6Bpuk0Ri/uIvxHYJm/WlZnMCV6ZmAz7HT5wEF0TKCOKpYddtLVrGBeiYojUQFSidp5LZJxIHVGLog/lHH4q7qrG+CABHjgwERpn8eSpxuv8UiGYk8hUx2z+6PlCQADbAGKo9AIbaNzMU3nKzH7wvaBj1L32MEAlgXx/7sM+tmdWzX9JB2xL2ajkNTY/JER2OLGtSqJtbohezTG/fdcOr09CHa0KadcRVhIpQfegm6pMIh7BlFH1JehgD",
+       "page_age": "4550 days ago",
+       "title": "Presentation of Facilities",
+       "type": "web_search_result",
+       "url": "https://lcfwasa.org/presentation-of-facilities"
+      },
+      {
+       "encrypted_content": "EpYKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIWffkoC1IqEUQoeahoMGOoP98ckD/jHcw0JIjBwGUrIUG10YowbLWxW4SutQFJcRMqlw1rUQ6fnYp9825trDEq0rESbGT2LU1yX77YqmQl4Q9AV1ubbDBxUxe5zDvKrj5l9E3+nZtreOTF/Yr04SwXjgAJPwPkaDYEwmMQRJWltZqTekWqNcyWWNlLkP4Je+3w/i9Y+zBEauFdRN82KMQKtCv9IprA7Oupz44vjtifJPwXwGs/Gaw2kMTSzqoq08FLJOrg+5yIXomeHCi4oZhJBVchUUCIVXN4gPJuCjs+GVMCqy5bdEnYoxl5QPPt53OPL5DQ9grlmbJ4AxOX4XxyVt6E3l5b1dd5LBl16qBaPVS1XhybZXj6u+F+pnG9SIm5c0qumhgpriNS8pMnLx8ejZTIAZYExkrRO/XZZDdZrrd/CNhtRyd8Jf8Mg7JPbQArZ+0nD0goMXmW1dOM4QR6R8sBR95HJlysQqxEXLnNQT4233eKm2mAdwmseSbw9PXc2E+YvN6UUJVfV8ZHo3Et8lnLvMacMY2l9UlpoNcu0hizV/rc4Axy6gO+3rV3G+/meS4gr//ugjMIFhglBKrtxNZjFPb4wtA6MHixu3e0jrWGLiw3KYMWuSrUDv2zq2ZBc3/GmaH18ijR3WN/KMHaW4DmOo6twsmHa1/trEG6o17j/2v6n+u9b6MkE8oVo63/7RoLVgWAlIQGEdztqJ1+ASEWEP/eXmbd+GZ77BK/ymsKbxjIdnzVzjRjY1/tp1l0d49HNSgYbD0NsvI2pRPGmCxggcwCf8MPbRcG+tqvPl41kWhs/Ihqngiq0RgXHq5BOnw2lhTcC4EykNrHE34qOgYyLzMTp8oOMMZkmxdzHwQxL/9BvGq81EsSV9RpWFT4zF/XWym//4TOVdJHDHukZBFSGyhWS/iV55/mbWIinN4PX6VgBeP2fLv2sjt7ck0Gab8HJf/s3qluW48dWG4M4JW2UG0m11O5ljWdiFqPKH4/IyBFqbEkBp+zdGVxHdhMhbdous0Ro67fHMrMX80tVikulyNagQGgjNWefsJf87fnmRXfQq/P+rsD+PKuLEwu9+FZckPY+C5fhl8eon+606b/gQCqiGTK1HQcHWx7xyFp2LOR3paGPKgGtvMaFiAs5TZzVmYA2S97y0xxX/8kAhAztLCbwXQQHjy8bSKIJ+LHjdXzaCvgKbdaZh0Brifubgk3Vh96qV7StETPQ6Vt0gRxN3G3VSVMZmeznbSrXRv12nbMHlghZslyf1aIsG5SeyAsIICxqWF/Fz2110pTUTgoduf1LJW1q0e21o7KkiFOZQOw2OFkug3/rxCn8gSILw+YcZeTdCYD5dkxq9F9m1Qx0GjVRyq74bZN3muBH4tZrZ1+jqn/8YfLaqVDUdw96Vq3UcIe19i36bUkkhO8CDrOZ0Ib3GGNPl1lv66xrLG/7gKOVqukYOM2Mw78aV5ZQCvgP0S3LKZ9Dh/1jWv3vhcUWoE+mCyHgB0pAAsn61cJNNAmPa6k3WIoXZ+B87IuKYUtnP/ey13bpCweOUj7bc4lleXrQbE6ZU0T7S7cg9dlQRiLb5rXpvjMK89WlXUsNXz4bTcxMP4R9kxzfWl0DceEcq8jMSUbAtQBAyCp+nL71c6N/mwDh/fkdZFg2Ane4ekwxx7MCGAM=",
+       "page_age": "99 days ago",
+       "title": "Tar Heel, NC TRI: 18.8M lbs, 4 chemicals",
+       "type": "web_search_result",
+       "url": "https://plainenviro.com/facilities/north-carolina/smithfield-fresh-meats-corp-tar-heel-fhwy87"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1309 days ago",
+       "title": "More water, more waste, what next?",
+       "type": "web_search_result",
+       "url": "https://indyweek.com/news/water-waste-next/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Tar Heel, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Tar_Heel,_North_Carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bladenboro, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Bladenboro,_North_Carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01LDYp5Hus67E8sQp9GhnTtB",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01UqaWaUs1adw5xmk9QnyQhM",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_013ycD9oPQBvsSL8aRNvbPjG",
+     "input": {
+      "query": "Bladen Bluffs Water System NC5009012 sells water to Smithfield Tar Heel"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01UqaWaUs1adw5xmk9QnyQhM",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EtUICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEk+lJyr02N/A9W/QRoMpiUnrkyMBBqajp7KIjAfR23jn2Bg7p1EU33xg+0P+xOyaKbKSCl9AhRl+5mRdcPtAchSBi06A2KMV9eFy2cq2AehCOIh1K+SPRVbJ5HvfVMiS31wBdSr5fl8V4ww58GwAQb/1LYMANYct25mB05DBPXqYRasKwIiDvtSiSTtUBBm8KU5owUpZURjn+lxonmTYEFvDgvT3c1KHOenQISGVJr3RyjpWpRH3NiBNVqjm/FAf8B8Sg6CkVad3t9w42wSuRNyEVAGcSjx26zWa8e/AdkkfzQdr9VUmvuSDS96B3rO2r5fIJsNAsKHpAPyPTIwhxTRUUCGIMKJiGMtxUC2zT9xL+O8fJMTx4lz2UdxVJfF8zilKfSPx+lJkYCNmNoBAKE8eDJF4j8Z8ZbmKY/glN72WDofcoYrmfJzSBkR1jwsUKdfirZcD6uiDNUT/sAlimJGj/XCfvXq0D1NELucC4xIOF926v5SQr9ZHKU/kRsCcNMijK0SZwERGrlYxnJAmGO+yOrjp86SoBXjseoGdJLd/beMVTBvpqwQXAqztboJVD9QQLLX52DKX2KtR1V5ObWk5ophkZ2k0wmZ9LMaDgltninWfbnJADvg81IQ9p1DDrNTYwzwIFgoVpEurlFqBFqkJ0FvGRQy16FPIn18NcICqy8qvJqgO9N8w9l2Nfmi1F4Tk1UdnIl0J+V0KEkDjkJ63LmBi46MssbQhSptDfSu+25U268+skAQR5saTWVuVJXDQiXqX/xVR6BCv0kZswFSHKCS2ItPPj8HqBYHkLG9j8V42Q7gzhwo/tB23F/ES4jXQnHXjriEFMrP1UmPTJwQ4a53zSTUiGbdNmelq7myw1ROzkKJyv4Uc/u+U61xK7TlAvtiTwpxP52twUa6HqLtl/u1eOAqRtGg4m2jIJDoGHcRkylivvFIYkz9bqRX7XOr6ek459yeqXkX63GLF3RuuPHhQzn0HoawZDK64BlANRCdt6DCAUpaauVLCQQIUgyaWrapJX8uVnWqaXI40IFFzLN8EX7nGrEnZZVEKa+rM8gvN2ix/obWod6+Vqu2DjiA20bKdGXPpuU5bGcgt7CzKnejeSFeAZVDqXz+wMmiq73YCCMPJQgBS8PT9ZdSroVNyNRGRzYf4twQyuJdJPx807/hYQ+D1/mB71FQD/65jTHVCW24L/TS5MoU7Nj3XC3TaNJYcUOOSCm4aWheL3gSqGGYALKC/OjqQAFTaZpaQYs1iNMpW2O20+m9BIH3ktZf4fPaldP5q0jFVYqbsH8L4YWJHE4BdHxx212LuoXHWxx7IOqJzc8UjLrVs0bn+rZK5y02TW6b2iCivmke0wQl2W39+PJmHhkcbmDLiZAVUHPVSyvkd/F6e87RaHhGx88Jwuo5b+kYAw==",
+       "title": "Bladen Bluffs Regional Surface Water Treatment Plant by in Tar Heel, NC",
+       "type": "web_search_result",
+       "url": "https://www.thebluebook.com/iProView/360745/ruby-collins-inc/general-contractors/construction-projects/bladen-bluffs-regional-surface-water-treatment-plant-492361.html"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "3502 days ago",
+       "title": "May 2017 Hurricane Matthew Resilient Redevelopment Plan Bladen County May 2017",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/rebuildnc/documents/matthew/rebuildnc_bladen_plan_combined.pdf"
+      },
+      {
+       "encrypted_content": "EsQICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJT5gqSsTHb2sDIQohoMes1xuvgQBEGPMp+1IjBQqsIkuAqUPX3l6edoIpgZdYPXi6LS+9Qsz9FYTCl3pSt0K95dXy0qXeN0/SIeJqcqxwcpMKhaQhEyiGDMqKCLdAc6Q+rDNR1dJCB2ArbPT5KzonOX4DgUGMWKquF/peKZ7gWZQE5l/uwg08LNy8+iD0Lp5SDVQtV1hCpykHpvOFODTlpfQBwGPI0CXiJT/n+6G+/ay865N4HV/wP2XYwlolcVl9dwtqqh/bggWTRwrWpR6WOsHKyuOJVD69iGFCqR4WREiDdfzV6w3GA0rrZ25AZUvC4ICt/DiTS1rR8u4YVpOE044nSWdHkSrn7bro7vm92uOcEqqlm+V2LECLKJMTRbGLBIlDp37WBLpzfhR6EC8saDyjMwfrLu+Xc6hMBCrpfohwWv+O9z1zyo4HBiYAElatWHuN63nt2jGnEZobKouGmhNaQfvyZgF/8Pl+khJ9aIy7mtuWTmV31E6/Ce2/EHtv/bAw/M1uBGWHYKtOX0lln/E4RDkaxeBiE7boNj8Xc1JDmvnSwydERUoGim17ZxLgA0eDYf1x9mG401cIJ1uAt8asyuCjrJdM9ScpWeV4tmw1Vmfob145tMElENRUZPPOJhVhQzEOL7E7L2I3scsbwwAIHOfoEBA0aAOXkL0Bn7KWWmw9vQO/nRvrnOwIzaW5rfL5ZbuLgemrBEG7SUiC5fMA0brCYHg8/xJCY1pls6l9kFQLIw6X8pjvJAE+ERIsqhDxZgW9pCunnBKYvQOnsJy8QqiW7FWtqP8+fdVBWM3GUxtCBkCi0fkl/udMIQVowAb0vGNbyPdDjpfcvCArWhxulJ0yR1GQXH9ROUrn2i61t1ktCyZV5gYTr6XrPRAQDJsKG4VtzluQY2S/tZMVJS+1HRa1zziTba2nbCoPcvsxMqRof3KHiXaBjn2Z+RUb8SeXQYXbGq2zCT8D8Q/fR8CC7+NgPHk8FOkrWAIDBvlisGba9VOhV6pivAqHYW/aMZX1xdm+fe05ZUub/5BSqrQsgMgUKqixCgD8Vx8/uwXY20O3i7qUb31jfx4/i5LuKugfjllGYicrPZFfmAiGAsUt6Xc4ihYJq2Q6UEGJTqjIrWyfs+433y9G5CSQLEA7LiaPJigkI23MdSMC5IHY11MAdr7R9lPd9Le8SqTKOh/XlVCJiAOdbA0X1QBfmc1mfslPqjXCZL/XSrSPjEWo5r2PlFKBFOF6a8AmlasKgidra+4F/DHvPG7rZ+t7wtVtt21aCPB085Dc+ufYVv9cSlnFuafA54ipUtnllDwLgIULQbzBP+QEGaacD0UVT/62+hBxSxNTgQ2BKQ1zJyZuG7mJ10xgGFollMY0igEosie2XAcL3TGAM=",
+       "page_age": "2090 days ago",
+       "title": "PFAS Highest in Cape Fear\u2019s Raw Water: Study",
+       "type": "web_search_result",
+       "url": "https://coastalreview.org/2020/08/pfas-highest-in-cape-fears-raw-water-supply/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bladen Bluffs Regional Surface Water System",
+       "type": "web_search_result",
+       "url": "https://www.carolinaelections.com/earmarks/popup.php?id=61826"
+      },
+      {
+       "encrypted_content": "EokDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIKjX4WxCurxHLtKzhoMYyfZ/v/7JrMfLrq3IjDX5RqhrnjWMfjo7H7asSy5fqOilSKGuk1ROL8AALrdShoA83z8jteLfiI7ru1KaLAqjAJgZdPQ3zK9+S0buskIcN8M1qYBLyVpnafv0Gf+lBhKa6stUfYb6W+IiawZ7vXBEtUTPxA29SMjwxMsVrTHaiCPcBDcBunduFeitiaW7FYenNP0FKDwF9A2Y+BCtndFGIZtPnEsDpUVfd0VxrzbG/yLbdV8ZuBaf22VymSx0xnpvJb/KNqSaf82e8y1HwMQP0zkIwwRlc1JSeNevNqzd/utPg0YtHGPDkapm5FBil1mbb/jQ1aORo3f84xGZRSUum46KvynpEx2P/tm+omuxAQaLQDEo/Q2WQvesT0h1kZ4LExNdDlPCPEppuRClJqVJvjRCAbkqs/D5G/muX7Q0+zW+b70z/tAxxcfUjXbGAM=",
+       "page_age": "4312 days ago",
+       "title": "Systems Regulated Under HB894 Data Exported 2/11/2015 PWS ID System Name",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Resources/files/swap/List_of_Regulated_Systems.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "4550 days ago",
+       "title": "Presentation of Facilities",
+       "type": "web_search_result",
+       "url": "https://lcfwasa.org/presentation-of-facilities"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Tar Heel, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Tar_Heel,_North_Carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bladenboro, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Bladenboro,_North_Carolina"
+      },
+      {
+       "encrypted_content": "Eo8JCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDN1r2I4cpq4nNX+JVxoMI0GUHKwTSzHf0PT9IjBO65eXS/gkgLimEClhmmAtqiGN//tRUJQqu7sTy4uIlzuuFNFaYpwe7WMO9z2Fc/Aqkgg8TqTb2gg2tR3F5uG5RSZluMYuRZBftBiespJ/jsQD0HcThZAasNmJ0jVo4rdWn4/X31gLzLeITiAhH6sjxEhzv5RQc8nze8wi1+PKx0iREqJfiZbGngZqvTEYykEKp9nl59fd1V/59xpKV5a85Pt4M69Zjyz22biL38TR1gE5PkxZqJfwUSHUWOjWR/h0w7PUr8RHAapbH8Z1qQ/OeP0U7kyuHEjGtwSyZI/CVt5xaOXfHxO6Ys6d+uMVykHgGYhNvIOTk32SYZLXdqGf4Q5QLUsAKFHjoubzf+BX21i3H6+Rya56/VaXP9OZfSV3c0NvEaXNXkChSOvcEUBx/X4XaH5sHVhGug2tHVOHLpZDQJvXMiYtn0+JF3t0gSmObxj9mM9BGQ0DkaVsIqRiyTFrrhv7Nm/W3QkFWM7dAHzWXP7Kd31rU4FKwZmdYFv4knz528bVTxNbLLGrh6mhqKb3qt6re5zD9mDkWAi1cli0cGeoG1dpCy7txHB1/9IyhJ3s7oaGCAS/tJcraAtpm3nJouQFxJbUXaDQf26eGjUvpqlbkDet8tQPdOLRS+80ZGQxL7zjjrdhwRlpxDTpiuxkRpMQUM4cpAw3K76jN1HDDKZjr35phk5XP/0T9MW/MWfzAZ8GD2SjQJCuC5AiPUq2iL5dhyfjzhx6G7HUryNgrSQRPCo27TSMUWnX34EkFgAuV5akfSh7BttLraDCLv73aH91eGgBAlyMWiPFAno7frgAakCnjkjz8j2RVus7VogM8MN/YmVOIY58eGrEJEzrpnKp/VQDw/jMM1OVUF4Gnw0VAozcFs5v9htxoPGKplzTnI/btGF/v3XlBhJr6YqhDbUGIS+WGk3wJm4SKici3+w9FDD0F8r73zOgieXf1pBFumP5Nof5tXEIPZHDOHKcWjZQNAo4WzGXV2ksiFWyekhzyLISwB4BnhSXdcZr3+TwBTrdrn/wRO2BhaNhuG580OHaFjP+KsPIUk0R9cBAb1OuxX4bpL3wPhg7xDZ1QvcY4ieqYOHmjb+07xpdPH09Ta0zyYtFXqb2BLhbPk6M2mS40e4d3EMm4XNQYcSdcI4U/xJ5G8j/JPXDh/ZwiUvnKhW0/URLEzxv5kn5kdlVsUG9+a1h7yPgInyVZCJvm2RcqahhWJWHvcyhFH4vdOS9V6v+8CwY+qg+X0MuoO3Z2lYQWKWVvtmlpIy3YRc7mgUd/a7yEY+8VS4I98X5tkNiptqkDeuxtWaYyRREQ13mAydO4lgq1iWrDdJRWtEWSN/J7A4YnEUNhb2QsEk7ZBgwTdKIlrFZELuuJ7NVll/fbzkz8zBZQ9AEYxYwVT+GJFTd4+8kKxSY7T2U8jf1I7KRiPY83hp9OjPToiPHSfG/y3hbGAM=",
+       "title": "BLADEN CO WTR DIST-WEST BLADEN Water Quality 2026: Is It Safe?",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/bladen-co-wtr-dist-west-bladen"
+      }
+     ],
+     "tool_use_id": "srvtoolu_013ycD9oPQBvsSL8aRNvbPjG",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01UqaWaUs1adw5xmk9QnyQhM",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "EqgJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEX2obXwmF9Us4p60BoMZ+l0IcfXehvZdHVAIjAtLmM4Sip2T984dwl8q1jRa+e7jXkLmL7r3xEJGHLa9uLHEeRPohRhHPDg/vtLqTgqqwhJbaGa2u6IQhONHEK5r+V9xBaNoc6B58ys9985nPn1NHRy6/o12DYPmZ7ojuhv1iHZzLpfG1xWuY52foF0c1oMuvDWkxBjb3Qk/t6s2coT9S+ek0/hNlgwbEJFvEU8mFbjV9JNwuMI9zhKb8mzSsQ/a3kFmDo4qhIS9ComicUMvKmr8IKZhoeehHZJeIjC35nMgUQbdl1D8u7dx04LQipC1+67q4AfHiGDOpdp6RsWvY+8yfwiU+wulJmkhUbEj3So6c+/gy6JJVvHtUx1HIzU5rMoSl5vL7ky3XfKPpANmYl4dWrWaxQeQGGdYmAu5Lc/et+oldyZ5mkbjqGzg9ITFkfRrwywiYK5b2kgKgnKVG5NMI8eTtTVWbafO+YZODnYobgi67NRTzCwt1XZb5pah5ZGPsKDLwqZHkM8tRK2sYLvRLTOYCfcj/T7zrKIuICyFBxIwTioYmlqaOkNjpiWh4gifAzpirKAj++uRwp2O4hZAY1OqoMXpSSf/i3JjzluF7t1Cd7QzSSNQlaEUxWCwN+IGhAT+n+JK2TPmMi19zRGwZVW9lrSM4O5MRMhP4CpViv55W4VqDPckgv3RS1QwyL8wo3SL0DSPAY7D9rKIRv8Hj+Uo2xuM/jmK5N6fRxxkIMcTDiUhoSlyANxRk+ui0+8RUiMJwUQFWBPiQL9Jv57dKqgRfj2LXW9SYV8goen2/YmwmuXxmj9GQWsxPDQqDkOPywtSVhWj78vxx/TY1tEKoDh9kmlLswkX/VoBjsuPVm7keih7fJdkalYgXu/UjDP1Yi/hZukjafqSv5DCmd+1mDszzETadzbrSPRuDJ56v/pL+W+dOCqVAfF1zNcMQX/FcQitTByxOaGBUmFIhgid1ZTKEFhDTxP7xMoYdnW45Nue4hgm1HaJlH6jdC8u9ZCx0Cu6e76jdbl8yS7ZoKTAuUOKwB+xf5IHZUY42yYtNJW+CQloQzKEJt15qnin1ZKYmLK0WRNOj0FeTUlWCYbrHc1pUp5gMFsozMBoDRbJ30uc8B16XWQjJaJJkJxsorGMkAXmBchJryh9endR0FTXNeDse2ZXRpdcmwDSLOOIBaB1o2wqMAK45lvRZWloxGndXWUnm0n6IqvIDWPVev4stpAlMOTAad3WNAu8GNx04DUbVuz4zwsHWwzH4wrGTqyJs2qTR3Dq0KGfyYNes5tbRrETlLkxvNsrFn6yNhe7LNPzV3CDdMIzOZwQZjjhIWBvgYddhqMfOt/pYgCLKHHX9DDpt+DqVfDC1xMT/xZDucdVyndOq1cFVm2EKwCyYc12szaM1n51PNXA5BDd78+svaxphWmMa2WxYhhrtij8imOHGjHfIqFa8IFr0SDHxUE5oQhYoB07wMmQ5Bc//6IByE633iJqlxQftU9Y9Va1MpJO7HM0KhmLBgD",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01UqaWaUs1adw5xmk9QnyQhM",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQS5QoKEAgUGAI4AUIIdGhpbmtpbmcSDMGX4LsrLCWklLoaAhoMXYh5/XQ5C3POEI5/IjCCRfu3pc5auzLRfLNLIcgzy6AsTkrIwiSkcx9f1JqxzQg/SyOKo0uz45lR0H+GdQAqggoq2pc4FfqitzJ5BRfabqPm2k3uwmCXVzpWPxViErlq7s1gcZiDZ+s+iwmeq7912X5y02EaWkchY8tW+86fRxx+DwbeZjhIsqmfu5Ypp2OTVKzdwXBwFFmf53FvRzXUV+u9wQYN/dECU8FOqFIIgJYoaQP095XSDkeTAulHNKs3tJ9HAO3+LrmK3K+8606khhupSMn0vAcUG4GA8IiBAxJS4ihAoo+YkPbawSF3N+g4lXrCmcKY5TZs8VIma6FiXnfafmAiY3BZb3Y72oxkS0zZUGrWVCJ7jO8shmmMwA9/t9c7Mni7uSWhJOQLyp+O8dXk1ljwkHVbzqXTZZSdlqZofUVnURepWc3JtDNqZAOFufWS+vXdPFPmEQzh9JeP/MtzbdTGOZtvjLjO4jvRTNR7ELGE2yXs8/oljP0TeLb+pgf5uzoDM104l47QlMMNvb468GuDzshT4yqc/2iNODYO3YrfGh0rG6inLN7TMx5SgEB/8KxOPcI0Y7WymdSKOjZzbWwr1q7as9vTS1yoUOV454nvycPQYDZAWfLRHHczH6tQSkMXV1FmuuLrtcHvD2M8w0AUKMOUERXo2b1RU9yzIgJ1ThG2NZ4a4jAK+eW0v1pmEF1iJHo72LKgsfE6rMfCL91oXsm44kq2jciJV7C4DGPQdZkK2Pu0ZW5zBeKY13lled79oKlui3X4LPjUbHRkzBhk38ydnQUwqG9UagCFDweNg3lvlnj3MJGPT/AeZugjWowGfyRVne7B+NvYtfRudpidS+m7hSLZOYiJLm0OgHlHl9Ek+ASsm42WjijaJ3d/BVBUPKOxgy1E1nVv9du25ToucTRrnQy1SiQpjMpyKECjQXVU/bXXFjC1Ql9wdFHYKHLmkSir9wVC2oiPqy7B3mYrjFS1pzRaKuKhOYmoYFaZ//N5sJ5R/sMbbl5eekwrpj5xXPAyIoN7qzw686ap0dBbWkpY3KqrlsR3cKzNw/fYh3JyT5/PCPrumFUiNwg9TvDOvMVe/lNfNC2DoO6AAxzrQSVet2oV6M3O+sCrYavrj6OoZq6Xl3vy0C6JnGX94ICWqUgfhr2uC0aiXFaody6rVVznFVKBI09qiNsfdyUb3E/dlCRrtD8mKUi5PZpUiokMt2iuN9F4Hn4wTLZEzO3sz8b0F3snpJDuAsbiEE2HYZ7Cgj6fHBMk+1UFhiaEdC7nWVAnZVsAfCSlGtHCE88YPjfjknPL5hrdr8n1mdWmYsdipHpXlklTue0G94Are63fHVxo9lE2YM93XFAelLlp5KouIfYozMeWNpA41SEfPnZtd7Vw+dmCawRqlQoxjRRPxWPyHYX8QfA0OmVffzILGtovi4Gu6qjk/dyqVAvJ+g81Z7ftl86Na0yMimtf0KJEzM3V9cnjLlrJNYWS7NXabpxliX3v4QikOUC5hS8XpRZga9NxdMuNE5QI4/9zB0IGXmMlpGP4XUTxfYPjuTQPByHmvQAwJFOMoR3lxcsA8a5nm21FI4jCoeoCoIe3+/pizJLEe7OALgPhMzKXzTH/O9OzPkDurBAJpbjkWmBTK8O2RqYfyTGPiP+5mUrzgb8ZP1pMC455ZzxeCGveA2xcso1SIr235Kbu1wd7z/ObaBcgE8qMFlJZICrKXA/4aYzOev5kzaR6W7H6JSS7YarNPMsCtBjymIuu+vmqPZqmh0/QKZWRiCiL1I/8qkeKGAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01GjUBhhnFPT4gkKivtKcxB7",
+     "input": {
+      "code": "for q in [\"Bladen Bluffs water system Smithfield Tar Heel plant water supply\",\"Bladen Bluffs Water System NC5009012 sources purchased\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r[:6]:\n    c=x['content']\n    i=c.find('Bladen Bluffs')\n    print(x['url'],c[max(0,i-200):i+400].replace('\\n',' '))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_0199wsbpUbJYiPCionuxAAr2",
+     "input": {
+      "query": "Bladen Bluffs water system Smithfield Tar Heel plant water supply"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01GjUBhhnFPT4gkKivtKcxB7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "3135 days ago",
+       "title": "Smithfield",
+       "type": "web_search_result",
+       "url": "https://www.ncsafewater.org/news/399346/Smithfield--Tar-Heel-Facility-Wastewater-Treatment-Plant.htm"
+      },
+      {
+       "encrypted_content": "Ep4KCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDH6rfRFi/Jw1jsd3LBoMyn3p9dVqQePmBcRnIjAgMzPY+dJIF/JWgoUoLWn6ne/dhwf9sVx+s8K2i7UZZxN+35gM/HElkUt29rcECPQqoQnMC4/l1ndBQuZ7rYvObxhuaZ7DMW7LLMtnSlRh4uCLFtTv42vt9uURlIEHGeYLsu5BGoUeS2qdtCW24V0FMXITsCVIdnO7QFZK56m1Rxz+EXttd54UXOSHdtdGZCjX0CD2E1ZaH8HT4RG/CnyNLLpZD1BlMoXLnw9QDio6aImHkgmurZb8t7fgLZQTGzBhXP2ofJ8cqJcIgXBASKaiss8KA3BM5qlu8jvBnWXEDDauX7DfNVjGtcj9WQq4KHBxuB0kb5VtYoxCt/MQQvJn+6vHgQA6wu8IrAo4GibEIy27oMLi2f3knngj/wRKVDlJOdlxbmn33HKvJD76YWT1YiUbOlzIekRC9ULaX69TsDWWmJpZL//fzumwsWeWb1zMJoCvuZcd3dd3JLh4BfPOdIjSj2vBdxm+hTiIrzYNyyqRVIXTASCMFmXHd46xnqjVsFe6ilUD/dlrOfGtZfAhbGBldDu9B/6T/O98vAMSxs9hgH+JY7T9RCydaeQnJbwqB33tSt8HRuP/Gt8gmNc/2RSnZkSXuJgcnL2195bADeopmpY0vb8ommM2kU6rz3ASAD1HtYz1n7k8dAJDmTmiWQMgBecBEz6zeaWezccVocBQLiPo1rcyWO4JOwElQgIimJbw6KehXHmxRXax4Pi9a5mWe7OttUAxx0msvmFlUxhChBR7+kM3jW5iUSxS3EF60zCvhlUWbExoHyHqR9FQXuozRD/sjItO1kNGy9ljAiYTBvScp0j6mNbYJwKmq20jWqJdf4y9CaUSerMlxJma9o80KZ5C6Z0gtoh9mbZxze0otF6DmbRQEqGdnQSO+o0WHGIREhd9axNmWJ6kl6KSFoqYaxTpIwk09/VEbtaBdsAPoHcS4rgOALboMlhlXybwgnMruoGqB4nJQfVVvUU7D0b2JLQ79d3UixQetuEOoOqgw5hxOWj6Wvhf13sYLGWfIG8UmvpGYtv3s37PKzP4T1mOFBvB1bjFBm4XZjseVcTftNCaKMG2yK2CWYdnPIBKxzU5JiCprq7TG8rdm0B1l94/sj2WSsU3xxARkgih0bFzRG/dCvl/6xUnwrLnJ7NUzYeEzBKiBtC+mwhQXRpj8hlc9tsUbnfqu2pZznLJsehjtrsfPxxCHIB4zOH+O7r1pANyh7Y5Y3lvLCQpZnzyIXG1+HbMlVLVBV8QbMkSUQ7gKOC3s96POIrSnDniExjcasnmTFNMVr59XO5Muq+06kduiP6B4apOPGY7ZdkKNOjUdvaMs6lmEMYaA2ov9UQZv6FUTzYCTcpqJPDu+RTWgar6oh2yOrt/MIi/s1yvxv70/oWeXGcxjlezyT3D6FhKulO6dfB28Cs4mJl48PcYLARB2YYUECn6mJvt7gNEKPDyYZ8yxc43H+7Wafsjm/rpgqwA4SKhHWfyWiDV5XM412REpOsUHoSmdG32ZVEI4aHxm6uk9mff9BG1EMSGYcOu+sR+lOAfLkfj4fiZEhFM+1eSnBMw7sVk2n98ZgV6IWMTUW8dFt3Bu7nmTEUapqJb1FPSXVQp6I4gDNrJrcbI28x1LPqBggI9oF655JgYAnZ+QHMYAw==",
+       "title": "Bladen Bluffs Regional Surface Water Treatment Plant by in Tar Heel, NC",
+       "type": "web_search_result",
+       "url": "https://www.thebluebook.com/iProView/360745/ruby-collins-inc/general-contractors/construction-projects/bladen-bluffs-regional-surface-water-treatment-plant-492361.html"
+      },
+      {
+       "encrypted_content": "EpIICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAP1lW1ZLow/1r/9IRoMbZzLUCWYKqVcoL4cIjAHnwYkUlKdbQyteMxPpEBXCYImJnXXe8vHn2drCasEo/qXr+s3h5bQ7zt5SmeDaoQqlQfuQ+gPC6OGpcHkgul+TEg6iLdFCEnHbw/sRp8kj01L5UGZlzdl4nFy6ZNtXoJvICaNlGG14lqYjVMqfELYA8jA+8FOAghYAlMEoL1lwLM9ZYHjHvJI1FApzKTcfLb7f29wm+7SsUVaz0mYDwWR02LcCAabUi9Pt+2FNI6xsO9HybzAGGP13Wvc93d3D3jK8To8sNZt+Z473qefHu1kAzcfLgLbyi2w3OMN6+/xFCn0xBk8zjOaSARayPU7PmhXMf2HYxW2gxsoMupBR8mqYdIk/qecMuuXvRBJ3h5+TpHeP+A3Uz+0pEk7PAN89yBvGhricw/5FtGuK3IRGz1M2WpUXcH9lp6XJlOQusrJ8xn/Pxtf22wEuAy9igxzU9ne64gO8mVOElDkDE43apInGyZV7Gj5kab3S49GKNL/DIoHlCbnEJZbAdesGGFOFkcNlppLqaN7F5OUMy+c+Q+tnQf3rKDnkSJnIK+oCw8qg2MxYfnRAyU2hwr46PXsMUKtwZNJzvWYc7D3LYFQXXXGIrVRi469sGH20ti3OF8HbzqC470TryqHURn3a1R/4wcyDVc817l6etdxTreJE4naaYXZ08gCQ+bazqeKQHjfBTuHkMEEzSsBhFJatLF2Spc0/VPyEM1pyIyzimyd+dISePOt7Twh61qwiU7c34fIEu8VOR2qNo69XfHDtHA8b+SqRKv9EUpc6/PeoadN3HbEAWrxKWlRHwAyzT9IT+ZUUDYY6MXZVbfgLh+bddye5dY6lNj8mMMBAC4viU5F4YlAyOk/ie9ERAch2sEXuIoQByJAv7KPTc2Fw2Ib+oJccs790WOUWMgJjWPZ7mjRHlKXi5mQLLsIml3S9oeuUarsx+aFl4KfqlhJka0rdXXZr0qM5RrWpLLROoNFmPp6yECnTeStGb4MQhwVMNumiS18gOC1EN5bszr2WgqLQBchMAEruMVMVCjcO7le5yf5MC+w8YJWEPojg89OVfjq9hcuWyZp4Xz2+Oo+hwVCPuhhqQ1w15kPH7NFd/pE8X48IgyXne9YjmribAEkJprFbYf0vaGjwyqqFR5fLPVSpdLB2ew4usdTnl16FTmoLkcaJzaCSNMJgEXkJA9GounAcKPXArJqJYN5MorCCB4L4jFDyaShLI3gdcM50mstlqSFjtqyod1PyGuyLvCMpkOrgbjcLpe3aAaOkZxFAIheXtZ5cpmt9k8yXl+WyRgD",
+       "page_age": "2090 days ago",
+       "title": "PFAS Highest in Cape Fear\u2019s Raw Water: Study",
+       "type": "web_search_result",
+       "url": "https://coastalreview.org/2020/08/pfas-highest-in-cape-fears-raw-water-supply/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "165 days ago",
+       "title": "Smithfield Foods\u2019 Tar Heel Facility Recognized by NCDEQ for Exceeding Environmental Compliance",
+       "type": "web_search_result",
+       "url": "https://www.bladenjournal.com/news/72744/smithfield-foods-tar-heel-facility-recognized-by-ncdeq-for-exceeding-environmental-compliance"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1063 days ago",
+       "title": "Epic assembly at Smithfield's Tar Heel plant",
+       "type": "web_search_result",
+       "url": "https://www.meatpoultry.com/articles/29176-epic-assembly"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "4550 days ago",
+       "title": "Presentation of Facilities",
+       "type": "web_search_result",
+       "url": "https://lcfwasa.org/presentation-of-facilities"
+      },
+      {
+       "encrypted_content": "EtkNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBM6ZWBgcCNK4+VnVRoMnHxeyYSOpF9Ca6Q4IjB1CPvJ/ieI347WubcrtFCFuo4P8xRFddikxMh0qW8hkV4vZja7vT6VgevU5+u0HzMq3AxNJeXulJnHvvu/ox0YhkmcDlqC/lSF/sdN0OI2BOQHpo4H1Jw9waXVo4x4G7NWLEvYmGx+1zJNAN6eB5ixc51m9PtveXJOG+Nnrx05M5mdaKHN4z5lbpJt5gEVbxW30fpKDHKtio0ITiFbyrMEHjjz3Tv2V3s0Dqn2yT5ZibmXdof6hrzUFWGsqxkvUY8tQ4TEFMM60cT37PXF9y1gOhNV/O/+BZeKH50yVhB1A8Mk7Da3/qoOEuKDkL0YkD2wUnyCBpE9QBCjCdHPAq/aMEnHw3wvog8PZoxnZ37VAPBXfk17zK66DwXKexvR2JIcXQNYCT1TzWp0SJ5WwoLfevGeJhA6pPOInrilkTL7EMeh1XdN70QgwPGCtohVsLcZijEzs/oBEHUBQN24v7E9BPa7/dKsjAtlBfnFCtp/JvFh9t709DGCAxhZUPYPFbVPki+NyvHL4hQbfhdGAi0O4bnWDnN0TLn5bht63JbNivbfMu4luxoUZRh0hAq6bt53VvPjyCJqC8LKAFK+IwqalzJJtTYXy5sLTxDeCzHTiVJGwd1r040Wu0GM8epiNVVdnm+Hc3xSylaXrseSr9zTTHwfO5e3kV/mT4yUi1Lw4lumUVdAIJUPCayBjE6kcxYhitV1LX/IcXY4LVAy/YpyXNLzbYj+ltmfA35IY2Y616oq/jLx6L4gMxXzFNw3MB3buhv7u3WXM4oKeRxvvPQW1szW9rkPqBR4+uaOv7BCCAbbm4/ICocO2Dj+btME52annUGtgHzKfC//WnDiWN9NoSDcDeZJ/Euum1wkwK7yJi/QRP4mJMWSGpennwzx9gU1RSjnMXSJiKi/q+GbxYNueIceqJYbtaSm0rGC/av+QgzU5V5F1Stet0oB3lkfOCUU4UUyFFYmAjhFTwjytj3i/V34GVhhjhqBQ6muNxavEceVE3sKw4PdB1lBWFhFYnf1YAXjFNjFGzCaHPhw7xIUlSnt/yXqADKSfl/NK2apGoxWOr7fJWcywOQHJ1Ee4XeQgAI7ZbDCxcu7VOHRpOQNS1/G8vEpu/1N3CGXk7/GC/fr/tzoog4tQtA5Duvhrpj0/kqWRDhD0RPkPtwAglDPzQ27Oic2nX71Qwr8WFa11YkqC98M3iwUJWXKS1nnKA8EwKVDx+0DqD0HGPp1CN2QvZITKJTgRIhettWcjek9zEXS6Ldzx7JeDlthRAbZvvBP7IXLoeb3AmXWTmCnSFqSPBIT7dQ8zS48AHlqa6/cmZ6fhrkjFfGUPR4jHrwHYk0e0Rf1jOYnSn5DVluiqRioZitqngMAOAUuBFUIaQ801sNwoV50gNEoqVJavCevugidD2UDBuZff5C4qsGDBozPCgza2ILbHWxjXnjvVZ/W4wt+G2NC4DUEWALuy1tnHd4ECvSOhYvi2v7KhmMw1K7iDRe7UFth/A0FzjpXdl/XUVyLWPWbF5ulZzN/DFzvHyewINMhVwLri2zkdxfad7SLaQHVmJcGlzgBYdw2XqPNE66T+EKxPjcw8/tfRvUvNRFV4AFdIscswEqXnr9L8dlTI8fMYJ4EHgMch40f8jHx7mVcvJjs+C2of1ofXSaNehBW7B6H59DhaU0MXEI/E9zweK+4d7rLaw4zeVQPsstsrPShYk9JLU6sMTcOqvbBqnmhDKK4wBkyk+xzLeEQn1AKzMuLM6WrkAoVWVFZ5vORfrlqtUGbvAv5DvgE0TZ5qN0sy8jFe7wbnyZpMYiGvHbLY7lfGb6FMhfcVbv9flMjykQ75URqv3XWGX22OGtSJqFo046w/8PB5nH6RrT96ttRpkwtsD49jOG8Ma0MEl46jZP/G8j18+vm7KE6Y9hIbhhTrhZbAWbG13NIZRDr36tx7wMESnWI/4lASnmQULE5B6t9drc5R5R67OEVQKvsfudegUIdFxIBQTTBDGyE7yq7llrMazEipMi5RKV56j4qUkMbH3F0R3PAGXq6z6WAkz0foqxW9Dk8pqk9XncrMEvTpK1ylPaPXm06aptgVNmTldvLA2mLC3IZ5WNpnZroF0vtX3b3Ca822xS8zCc8dxiSweolaGe8pKRmGtOlT4JBVTdzj1vC7IQQdJeWNvGZ2th9zqhTOqU/xCs+2MRU4mL5ja+majKaTTYjmTEbk8nnkCL6pyXKnVkso/vlXgmLMBgD",
+       "title": "Bladen Bluffs Regional Surface Water System",
+       "type": "web_search_result",
+       "url": "https://www.carolinaelections.com/earmarks/popup.php?id=61826"
+      },
+      {
+       "encrypted_content": "EvYNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDE49gN49FaCcl6kVdRoMszpsCI2nbfLxlJNYIjAS4JP9J5gm5DeBE3cYNJMjJsImYtrPyZjYIAMCY+K6C9p8iNrUu7tubYb9inxqGqsq+QxnlNQQjXT0Pc8+z956IT+rA6qIQM38DSs078/Heq84M3kSOu3eO8+g5nr8KtYi0P1WR4S4wGwUkKRTjUR9iZwkWDby3giH5Ww3q4YgpeiZs3C+xeN7nxBXFL0MNcznpyQTGBGO0RF+lUkv91F9UC+SJT67uUSzes0u9gcyZ7XPeQYcPZqAZcawBgTcnv1mG7IE1JtdxTJ0V0ndm8xn1zAW9sN3ziPuH8itTPo7OegabJLhzIw3Ksw4wHxcgIYpK907Qxv7Bccuxm4G/0Gg21IuvCns6Ct6QejUU9otl3sEGX3xgu5hBDENSPrZU1Z+ll0ri+w1UzhTuUWgA2LhvH0v/nUNOIu5piz25fA7kL1iUSK2OVAxubG1UTMnsnpU/R071kxpUEYEj4X0DTBVV/4Cg9Qtn/7E6spGsRk7S6lF5ZYOeJj4EaKff6We/Cyj80494/L9jaDOy3HFTXIVKKmvXUgNxfQvNg/oBmFtvAHq4pYHlqXxXByGofHhrro+3ujC8M5HECca9B8Wqwn2Mze71UqPlpjA6TzX2kAb6lPycFZCod/6KpDJ3yUGSrYJgIP7n4g3XXPyZf20izTlU6pjcvj3zRx7v6pmhyS/5U8tw+8j07dbQ+dlwN7eiT2sOQfXJdQmEevyX8h+bemY8QCwVjgZYwnVFZHYJCCNKkd2UUQMvU+twN5PJ2aqaphVGmz3ePaI4Oh1uP4at3B5BZOLXdCzzjAbGEWEzf0ep9tHbHpsSP0OWKnxNHNej9SvR3+pjiQMP7Slmq7OZw5w4iDBthOJDYvt4oEk1QLPYjJKUg66IsWRE3fNIetKrehqRq2YGCPN/vBnJseKXt8d1NRXYpB1J29QyZxWL7Ldcg4sigVRua4BBXPUPhpHJEzrd7ClCzUrQwPU64bw15aglyZZRW9ZlFwDCEjqUjvEeNE3h3T0RcTfUlPLZD9O5B3kLyAzMXN/7zqkLGaWZnj2tFf8qUCSUmEdq92WXv+IGOK/fdzCN73t0sxkH3ejuvTWzp8wDDVYtDdrnAf6fRehS5iG4uJrD5utrODTsjvrsu88CsXuZTM7ElfaqAyXJpRCGyRaKuO0ItTyhmi9tp9jGvEB3zqWAeJGvfieeG/UXQilfhy9QtsPsx48zeq61rqkygz6ePonX0AdXVsfcUAr5HVR4cwOnpLUMQMWoLfLKCB1+8n43kgdpKLw0Hku2UqZSVwgZUit3hZnu6nrKNAkYJvhtHo89VPRVTk6OLHib4lzLwBXkoTvwkWfrLajae2WtAfGnnHqO5SBSl2PFJWNSDhWE5Ev0IIyAeijeta+f3aC38tanPVuL3+BtQMN46Hy4a4VaeCBH6pnux1g0/wIvf4qexQKknPSFzQ43RsIXwygrbUBrPKHy9F81JgzqCnj13AeJ6thzO7GBqxHxWijnevKZU9espXw8bMfEKu1O2LaHC3Nqo3Fmr1bTLoWv7Tz9uULDDT7Ed8pofzBvZ8WTOTGTE0BBSBIHIXGgZRjU4mjI8fJN6kP4Zh078IpDnu77UhtubNOvjvJFKW7UVeUWBXk7d9+Vpxaqf/l5H6o1sYlWW9Bc7rZEQXDh0RoDsBIYwIDOf89miwsKYgIqgQFQcHBU94KkmNLm/k4FOruWQfGjaBkzItXgzC3fUZZjgqUZbsJEK5upzAipGAjZ2ukt7yC/1Ecs0Bfs1KYSwkulVjBaa6lIVgj0H21JopTjkZsAU8YYQ1u2NYB4OrdLZ4iZbYaZbJmB+Hta5Gb1+27eONGY5j1hYfKOlG2cFaqh7C7spivTbLr1WkmIfeMMFW6ZvK9nPKGgCfWcuY8siDh2NfWYvCYFoDs720ERX7S41y83YFMd+PdFdvLO7flgS/BajbOZUTbPR0TYFx9C5ewJgTexm0sgR43CO0ka8mmAHKZl1/gW7DSiE5c+3TlJ3dUkAx/T/zgJffV0Kf7G2AJmuLhSswXLRaH9KPkXaMf9barRBWuzJm9FLjWfaPEQahR6mk+dYapWB6t66MKMgKr7/G+2gMTj1abaa7dFoHAZmrdNDQ1ZpSUv0/R37w/XizL3LNn9xOXCGj+WsUEepeefL2NfAcVZQvOq0bySl4W93gGqtDxetAe5KeTQs1chuztKJIgYUcFPyjUg3vEtnZ9pt88hU7NZyh0i/nM+htO8rxx8E1KYYe2xOX6PjxBaieUwGx++9zuuXM8nPalGAM=",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-09-055&year=2019"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1146 days ago",
+       "title": "Smithfield Foods' Tar Heel Facility: A Model of Innovation and Sustainability in Pork Processing - Triton News",
+       "type": "web_search_result",
+       "url": "https://news.tritoncomsys.com/smithfield-foods-tar-heel-facility-a-model-of-innovation-and-sustainability-in-pork-processing/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Smithfield Packing Company",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Smithfield_Packing_Company"
+      }
+     ],
+     "tool_use_id": "srvtoolu_0199wsbpUbJYiPCionuxAAr2",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01GjUBhhnFPT4gkKivtKcxB7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_01JfYD3m9Tc37ijd4mGjpBCZ",
+     "input": {
+      "query": "Bladen Bluffs Water System NC5009012 sources purchased"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01GjUBhhnFPT4gkKivtKcxB7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EsIICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDIKmQhqWMdeZUBLVKxoMzouqxVwpizUr2DjeIjAzlquyxsDz4cQReAE318xamISjb/U6Q9yEoA4RxTNISkjvK2kGqerSs0R64DXnHdwqxQcHGGeoASCHeAUIeehwsNG0PXcqTvHdb5Xqaz1NA6NdyJb2MfX3fNfAI/gpN0pwrs1580OsKXJ205Wte9rJv0zHIb+Amum3AbPz6+f1uEyYyRlE0iOZbq77U9Kr6uYKz8NltNu8fSyT7StlXozb0VK4mFbRj+a4cy7PQ8kvUFaCf84cOU2X2b/wXemHGTfxbBz1oaoQMssAHb+MWw2/EZz7ebGGgWefg37HG/vmMVcbL6Q7DGAYSqdtQIbnIKbLBOfLQZyErudgjUqH6d832UFe04zCku+T92Ai3GQVUImdvs0E2DukKPUhKCar1x42Eq/ws0IAFer/K5CdGBlpevz+0I1ggX3aboK4e1BAtdNWJm3hyZf2W5Ju/zRdeMU5ZKJ86CHBI27UL64IWnvRHA98Dujqe86Accke8btbvOljULg7B3Y0yiURGDOx+YafNCMwBgIyOPnE7DQwFl0tAaB5ohtPPtNqn7+LxosfR9/Q0mPcNXcGd4qs+tFbawHKJqBcEIuMIxKPGQWqeKjqX5ogukRZ8A2Ug8EHQ+jc2eY9nmMLREdz9gLHuEhP59B7a+TvxIEY2/v5mnWBGW8/s/TM57e+Ws0nixTPmhXQlrDg8oq1ZDl94cbNl+kBEXgG2or+4JjE1lMr7NdAUuAn7tRKF/NGyFZVRGRWZcBScmlmVb8EVaFy4TgEBt7JvK+VfiPqFY0MvVVxA8n5om1CA9bt8enb1Ts/l36wzpVpMsdb5ga+djyH21789CwxRNEVIElIczjYnQoL2SO6KImT3fn054rsbIv4D21fR0eLgQQjPo4ioW0fNBpNUGEjixwuSKoydatNNnt6S5JaqSen6jwgs+wavuRt58JPir2cc2EP/8sz8tBhHH2z+F+/WptlRVG9HUno8ZDH0dtL1hsp1YztPLGsnSTTPkBvJQbDGLTI9mzXMHoDHlBr2k7qM1x5qJPwNg8Ljff/zOUWQMMCHZ6+Fh9TRy3P1TLEvM+HMqNt3wXczNT/+6vKFpF6z29Z6ytMl2OwlY5zx/wouzorX62IQRpp4JG8GvnB59hfQyZx9+899o026UDvHQ2Y8pgxXBVeqqSgwqOLhLMc74haJpmLwHhFMCUO9Iyg73sPKVXEhKhJga6E85EbxFwte7U7O8HzQ4wSP1cVEkywO7n+2GbiErle/jBCbaYyeRIetRwQvMD4PPegO7kexcrG0yYP+FkFU7uByNyywa+XmlTUTWlmVH7XpfKXRHbuzryKDfC2Nvp5vW+2mhAX+pw2xqxsI2aQl1kCSRgD",
+       "page_age": "1521 days ago",
+       "title": "DEQ 2022 Municipal System Sampling PFOA, PFOS, GenX",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/key-issues/2022-pfas-data-pfoa-pfospdf/download?attachment="
+      },
+      {
+       "encrypted_content": "EsIKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDPGuYW4/ikUN6k8yLxoM4rlQBsuXDdO9yLysIjDO6rCVyv3R2CFsfA4iIHlxUA4KLwsGQl2FdXQ553hOWw0+eWMbLTSw0WLzgRhhNVAqxQkV9EiEtmiDBlsvh3TIuWFmfAvtKAkWmmjlr8xOdSOwQMQrxEUEDkSm0hsOg3SRVzHp3JNkwXIXY84LNdrX+L1kFWjL9PYE8mRwgowcClW1VWMqGEFI9o1ibPVJDd5j6epHMh8PpqS/aZShF738KMn27rdJKcyLh7788yjsYj7JVjJjaosrDObw7NePQKmTp0klc0frdNF8BtxHFEc0Z+5Ykuzg7q+2qzVlUb2yqpZq4ZRoxIbYpffyvnX8RdoXPUp3nU9BLRomA3x7OuXEURwLFoqex+IhPCyQ0IhToX3cBw+aKGNTJQLLGKyzsEVw24UZ5GOU2pfjQFOUMx/5WIHHTCdz+bhk1uEqq9q+P2BcBHFjsZuZs150UvYaYArsuvHdH1JUZdjYNDXmqLJNxLjOPwxLNt1hzCO4cW66bFsni9umhjNpxXUzai6SfZhZ11SV0eqapBblZEhCBH/NEBJ45POvLrXTqZqvzoRvodGLtRFy91ujJ06nCg3gd+4CQZMarDic+ljQmUfXcHs9sAgTFGGhjeL4ayE1Eu16v/oPxBy7FI31E/Be1IkRJIt/gpam8uqcWhb0Ost25HmJFYn9jsJhKodMmbjoQiA7yuGD9Kx5gZrRpfGkRUXbeJZGu8C8ZCjP7qyrRjh42mmmZtHdkpcPWaS4KGbuCLpDLmxokO+rsluphTMxSdUpIf4guoeCtocTMD8oJftlGd5DHwwDNspmbS63Zde2LaUce8h+kgh76YeJbRUWv5ABbKDm9FXmJVB2pvcCbrttMwDlumpk3/cNwYZmNiPXmRYqUAuwNPZZ2ZLv4j3dABIZfWvDHVnlnW/fQYKwRTxQ5OuoALNnX9M2O/kzqN8Enh/vDiVPz9Iy5d3mdzeOxgKUcK4QpR//daEr/N34G2r8N3X5qdfdsjZnnm1UakMXcb9+aam6FeYW8wpr853excDrbSU52Mg4UHskR6p1pogW0qFnZ5j78CimlNK84hAhEFjmnqTz+phBtuneOJ32wZVSUACIlYpqj7cGlzCI9sgs6y68z6Wc/7OE1ungbV8MFaZtb13eB8g5HCJUWUWNwCHYCOrKvYDKaLaEGHb08XE11DmGeFnj+9/psy/o6HsTFYf24Q0AKpRn0iRuW0XuozlkPrDLjT5oUTRKnUvj2RQsVUJyeDAvV4rJsYisFF86esWQPQMVeN+FTsF4xUqTHidnHCgBsSoDKA5XlZHq6ozorHgCJwcjy260w7xva5FwW9YYPn69HVDs/U5XOpQiiEa7S93kVn08hJeOnUVNqb6amQgH/OQHofrkA1n/M8OEEXnI1fnKzKRzKYjgLzwU7qGXB4veGvWG1E/5l8C/qlhD5sGytxKAVRVKgoZymOY1ilforap0BRJe95z+y/aCb+PzHslHAhZHcpbTOSzGGiOPKJUPCZtIwkMMtbIhzSLzIsDWcCMIcMGI1yYO413tTtNzmz8I+lu6C3s+G75oEjRbP2lv1wiQlYGgxzUaee7l78mEN/+JWzL9LZuFZbAIihWRSc18M6wCSezNjYV6aaCf8Mzr6TTlHVhi2VIjU0oDE7gTHin9EwiDGHiAuAoaHUPqkhKlVzxW8LTk2Rff+kRj89Au47V8XU1Xjt4YAw==",
+       "title": "In this tab: CAS Num 123-91-1 Values with < and U qualifiers converted to 'ND'",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/key-issues/2022-pfas-data-1-4-dioxanepdf/download?attachment="
+      },
+      {
+       "encrypted_content": "EoUDCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJ19nYs3ktu9jZRdeBoMQ11rYKPHHdf/Tud4IjDQF/HN/50hadlyLrPSwFV3OgUfXPZNqFucWPuxre6SJgUVlFuCKvfPqwe47wB+rs8qiAIfhd1TttmG2rLseltTulXXtXOrpz7Ey9NVUY58Lws195EdrgMrPbZqc1DTrapgcTwEJ/OsaoDuwf25ok7dIM3Edji7JwY+1kG47vwf4oqBV64zEzwM3w47Z+82pigl3hfki+egGl8dWCXyRNQNL1zbrlfu803VU0szJeuObv3CHNGykOn0euz9DKlqYejifQJnE8l2hMuvRLO+ph0F8z3Vn2Yeus5/cIoudc7jNROKoTfi8TSQsMzjG77YhuhcOS/lSjRg2uSJ16Hd3L4c6gOe2d5yBnm9iZOxRWrSvGwb7KNjxonjyLrgEylI7rAwJ6WNLEIqhvlM2KzXPNeyVMyndFuakcbxBc4YAw==",
+       "page_age": "4312 days ago",
+       "title": "Systems Regulated Under HB894 Data Exported 2/11/2015 PWS ID System Name",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Resources/files/swap/List_of_Regulated_Systems.pdf"
+      },
+      {
+       "encrypted_content": "EpQICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJmyRWzK+AfeY9x2eBoMCB8HStkfHj4YPrGcIjAg8GVrEbnD0sPee67GcMd/L/b+bJ35I6DRIYbRc14BLCG3gZph0UEqMKH0i0yO2ZoqlwdOxQpJHxufKv05eqld7JoMcoslVe5WgVXbkkQgI/+E2PxvRgVkw84efShz0DfbabpXoSY5gGyHqB4lfrWaaYxz5qtDNFqb2pSrZRUXB8O5MNxH0L0VvYridfVQcfn8o82eonsOYLJrITVk3QxVF59m5CeqKQ/Mk6/YxWUKYeATJKn65GTYL5uW6qBfeSUdR+H2Yi/1hqdwGquGl9B3FXjJ3AJsT5MWW15/1ZxGKvtLTZrIUUnqATjET8xgs/o1Kk/CkViha380yDOE0sPrx3o8hn+dxrSgbotRLU5LcKA6qWb1WkBumGYW0VcSu0z9419/ViRLgtx7Nzzak8zjMyX/SvUhCCdQigwaIde6dVIBfOm0qEw6rWPccPyQ60YY1DC+vxXNBChrFZyHRSWijNxyTjSnlAr+FtXYtPs2LzjSEymQIAyfSQUkw0PgCaMN3BzeuhQ+4kdeKuBLeHwAYa3ucGNGhElfr3TBqvF3KKKUkm8zYqu1jddRuSNxGtYuL2aUQRi94IKMxwrybk0arxGOrxPzdK7ksUphfibfk5jze/OBr2TWoxGZHeYqq+yXBTCbjBsASrDcPsODz1S4ceqrLt8PX2HHOtWvMoponOKLesRS9WvCXWr0j7oMKTxnCBaak91EDIVYNxVgMJVToIUR3pl2PrZTuykILNIDmNX+tPvZ9b4e0CSIr0hQDcIQ7do/ebJeVnGD1hwIS+jQOD0yi3XTesXjnweaJ7iBLkkrNVV49J8asD8ltOdGNl+xorv0TvgFNNY77PLMu2UQ4EiAXaMH+nPtFumKZSgvx/qFg0Px5FWGZR0WeHNVq0WHT0VAremMn5qXl2xk2qKxZWBsO6IUNUhRKmAKNYqUoOGnEMnPQPXpYwHwY3VobUZqsiBIAw/olFtC21LNfnmJ3BDMRts72edEFyNGeeMScm286k+NaML4xCfqD1STbcs16x5jGH09GBS2+8BaoXGq4cQGrtPmAywAi6G+Tmot3mgWTjrlZ2j2nDI24k/cIuRqiqFRPccR8AIOqBlWf8nOWvXZxa2k35QY0Kx/TijMIxnbVCb/0gA7KnnB3fOaeI+kcuuh97NnW38V/49owwRJaGQdgc4FYrneDioWcJa76E4O0Yxmkkibgy6U1f5cjQpT2i0eOk+21s8qM/r53VegAaPtm+FgazL3zPBtMSokgqegOoUO/yf6UtvGx1eh+sB9abRTm23DdP9CGAM=",
+       "page_age": "2093 days ago",
+       "title": "Lower Cape Fear Water & Sewer Authority Regional Water Systems",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/Water_Allocation_Committee/20210310/WAC-LCFWASA-Regional-Water-System_03-10-2021.pdf"
+      },
+      {
+       "encrypted_content": "ErcGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDATmWzzq1qHZ/GCTHBoM12HAZBWVdQT7M17RIjChQIUPOS77A/Oa3n/JLP5J8hnt97Q7T8loYXYvJ4KMWUYR9QxOTN+BmzPPWxe7rpwqugXQI2F8on+VopSS8LNCqBc2qJ1esJVbGJZ5EIT9SUdy3/rxzGiiK0lTOj0ZaY1sUvhSuO6Rzq9fDw3ZwcWcKyovo5rlhR/Q4nJ7JHtlRDknYkR/doHAEvRlOdZqQrAz9n5Xncu19N6MRIvo1fB+0l9oxkim2Wfs+mLlifBJGFbsYBAuaf3SrnYvYzUsL+3sSa8MCyzgmb4QG+lnn3E4c/Q2jmuyG1/VRRBHQaWqI853/lSvRFdX26KsnP29crpJgKD6UozEh34Defv5LTXsxeBp7olYG8aBsp63y2C3ClZo7svCtE/F70bo4LC99HijnxzSqnqWappkbXp/7WV0MKUehpRiC2uBPGyje/ljDFz2JrVuU43fQQLAY/DNhVSSs15HVYH4mf45HIbTbzIdwKkgO3m6yfCXOzZiY3rIOS2QYA+fdFnbY2SArbr/o+7QN1RdrVdSuPso5n7gl8XWZY/TTMIQ8QXtrUEcvUgZkF4lRr4ZlWFJ1m67pkXNuOhYQkKtavSgLnSVDCOvuctyIxLENMuzc+s3pERj0l+V39Zpm/K12cFOo4pHID0Nl+ATCLlFkrzuI1qThI87i1mantuuyaBbeF/NhKgHdOSWddnmn168kHNWuU6mXaBazqmm3xk8Wm9UWWovcaOVx+Zchjtzsu9uUP+/wNixXG0VKDltKCK+bmrDsQNX21CAD9Ov/6Uijoq/dzbPD8D7rilips20AKYJDauGdnGMYZ8jvL0+sxy4Dwo3CMSOY8JjWh/5hCBLxIKVsObOa4deFkTz3tMx13igdPfFP8WfSIX7vRzq5Prmy8u6MlruILehXky22yxXrK27wOias2AfT0YKk1x6BVT3015FHTUPCMStMXVCbMNyxG4RKkkIWIWpo4Vlw+hbufYBR12AD/dB3W4lvCFHQ5gRmTpUADArYRgD",
+       "title": "Water System Details",
+       "type": "web_search_result",
+       "url": "https://drinkingwater.ne.gov/JSP/WaterSystemDetail.jsp?tinwsys_is_number=713290&tinwsys_st_code=NE&wsnumber=NE3118303"
+      },
+      {
+       "encrypted_content": "Ev4ICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAgMuudF1//6aPfbcRoM5r3hV6LbHLcjYbMHIjC63DL9/o5sFKj4jv5xXCcAr58aEgVTr9fEc/qeSZvZ6bi7r+KXHElUSMpsiNbEyEQqgQgXuF/4F8NXrdXDVsSHAf0TlJL/sDn4auhzFhlgDmtr28r3cn/zNHR1uTKgh6RDJ8pz42uhnukzXfAQ8vOrB8bY0o5HZhW0WcGhLgZHsHSMh/sVWPQww6n3+tQuV/IgBOFGasv4W28NKAll6Lycta/qsXYIhLk1xzVGE1RHKECHyiMVtyeTBTRtExyCBJqR1albIgqqCJLm4fHswNGnECR8zfVWYbtvpjuB/35iQ/42OxAXhZ98xPTqFLBYmacFEnaYi6TwDygz+96P9kHy1KbJa4XQbTX7Q5aOpfVrApK+8jvqNvvjmieMM2Q1ZYCJDGj194u+buQ2gQm4N7qtwlhcE2QvCsascMgNCdRNqJl2jEzHrNFXpN39dhk+5YwCf2atSMPbaRIII1jlMRus+Z6/XLafYXZvOZUAAvavNR0XJUDxuoNGElilD39ZPH1HIj1/eqFFQRkfhMJlTG+PWHB1S4pR20P515njAEeoPITZBebSg5KL0qL4d8/P7JoTYHVNn4vx8rWI7YgAyEdwCFYLk0XbeWrl5QjnYps/i5ySSAzeOe9XObNW6jNAG4hOpoc/xAqAgrij0BTou5CZPTcg4eBSn94d7TL1KS/6wnFUXfkjRHLy6TW7tNgbcBCmG0j87aXrq1BICzxyKj3rqpy1MZ/7pvvGAzjpU5rLtA3IVjCxc+io8/fUdNQzw/0uIjBNsOlCEVAcMWvaUxSZDfup4RlIIdb5yY3Efx3KK8QqwXug8/wX/xMdzb3ZzTWWP6wAlJzQp7PFO5GhsauRge1PYi9svx5JdgdAi0/Ujw+rcOL4ghe8eBI/52bawE+gr5SHNlZCYCw2PkMXIAEWMY4Z+HVciKoxQuvzzNhLvomocdO3j+wYH6wXqgrwaVmxIDxhoJsTNEFd6TfdIxzela9INjCSf1BtpflIhqCZB/okhl1bHmagMy62PBYrrzHwm1agkk3jESDN+NOYuW4mf6FJzccUkyvw7LXTSQNgGF6l56IJZQgCnvDDTB0j327Vh/sdDokcn+MJa+WFOqJMbzZXJj/dXR/c3o+5l318Qlm/9G9L6hMrHr0waR75Nzvpy3lracAvnpDCc//Aut5mZ77DfmEzRLYN4g3Em6F0FkTdTqHghVNaTnZYuUgbk/rwxt2ycW5RBqQEm+nnM1M6X6/KLAjm8oTopF1TQ6s702GBHCj3pzMG3VnBEzoHYrr69wNC5MM0OQjr8vAdRk72if4bMdXbGKd02ipKLzAyyhmZPqFesZQ4UT1lkk+5pY9/BOyOA6OUxxLwVw3W8RTViijKb7SXkl8/ugyEzgZvufx68wf4dSCh953maQK7KMzX072wt7aR5RX3hFpu8V2vODBNghgD",
+       "title": "Bladen Bluffs Regional Surface Water Treatment",
+       "type": "web_search_result",
+       "url": "https://www.constructionjournal.com/projects/details/24d94fb1a7ec44ff8cdb060dc29c38f7.html"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bladen Bluffs Regional Surface Water System",
+       "type": "web_search_result",
+       "url": "https://www.carolinaelections.com/earmarks/popup.php?id=61826"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "4550 days ago",
+       "title": "Presentation of Facilities",
+       "type": "web_search_result",
+       "url": "https://lcfwasa.org/presentation-of-facilities"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "1911 days ago",
+       "title": "Bladen County commissioners approve water system agreement with Chemours",
+       "type": "web_search_result",
+       "url": "https://www.wect.com/2021/09/07/bladen-commissioners-consider-water-system-proposal-with-chemours/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01JfYD3m9Tc37ijd4mGjpBCZ",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01GjUBhhnFPT4gkKivtKcxB7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "EsU0CioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDB4N9JrkjqNphlYvixoMQAq9p4pCzxwbSoJpIjC4lS9of3R1UcQFt6MixmNQMWlIpMYDw05NQLAImnhOwM8UMZoToSjxXK8W76bvizMqyDOQDtJHnTPru7Zx5PwNUf6gvnrB9/EX4jfhGUw8z4HkM/mIQpEf3VXLuefLCJ8AswZhpFZGQr9RhvJ2L6KnMuJEevbtSnGnfwuui8Dbz3DV/QUbKS/n2u9D5Bdn0ndH9s7QVBB2DNXzBBNeFBPdOJp418xTMAqDbckm7+yaffNqnvFdMs/+wxgRDqqkc43lnd/cegyOGaW+7fk7R4JCn/hdWBOUQInVpXw1MygkODznQjcmCeLiqMnCJQQi2D4Gw6xT+hHZ8sLU0Rxy7bLPXc8554c6FVEjyOm542DoL+97g/fKquhY9ikWLGG0wZK6akt3ef8pweir+28ohWmGfE4b2NEeSNTCuWyyWmtnKQuR/NZpmnyeCh/fpQuvK6UnzkfrO0lUjT5IQRIyEui8nwyt0kZzXo7ZNgmfwsKCfdY+SaeR8ZwjOOVkgDShi2A2cuURKz2MIvlySxNPCjcoOnm9czYQjggg3V8paDFbaJO9uJNNwVQucvlu6/uikGAQwlFxBjXLphMYesxyNUWHmC16J+ST8lAwcnmrD9h7Py3czgEjTxeUxvryuw5S5vD8oszJNUS67bX+liD8QGBg4wiPgFPxp24N8IHbyuk5zp+GqA0P4pJ/SDoHrOUbfmycIaBg34ECbBoDMLcBkzl32BYp7nT3wU/8nIMNtK1xau9kSSqG7c6g/nPdM2Q9Z5US3+t0bb5ugGpRaFquFaWDs0WlOX7LXvKN7Iryop9nPrFlR8RRYVUL/JfGd+IctVwJ7gbY/WZO9M/svZObCwgmhLlSLbvdYJBTReRhDmacAHtEiJ3geF4clYX0wYpoTqArnuoNCCfMyvAuk7lx0QWoBvPtttvalv4VAv0VqvwLFZZgZJMoq7nKMhEc0Ou+wEr4sMp5ElNCie4PlfqMnolKMpb/CMy1fQ+6otYlq/+D+399Rk1XKKJywNkptj6+6g7SU4k9/QiUxf4Bvpuh+V2eHFrO8Fc/E6PyXaLisCCM8Kt68pqATm29q0hMjsNccZp4wnQyGRVsIEplqIwPSKZfqfAmi9Bjr0VaTPt+LY7plLcfTN1TP2FerSNjm4c5S9DIRMubJons/J/r+DLFoywvn0HORzAGyxFThIsV3j/8OIH8JAunbL/kNbcrRfXiW2qg8YMTRzVG3XpM+HD4c+TuOaFpQJpSamWzLJsgw4XMN0qdJHjr38otY+sFVKnaV+2vcqCEerETtdGXgdQFU54XsIGD4WYAS++fZcF2a3fKVXFbVn+Fgx9PFc/XwyeLFT0vUev6zvaRTULfSpphkMgqu+UVdfpMOey6DULzYr8yO+QTnE7Y93WfWgcdxfZC2cY1ku5VPPgbyskJicm5OA8lzJrTr9hTi4bKkREGGuqnAPTnO6uOjpR9i1AjKk1wFB0w2dkXbEhncNEqoLYUeLQLMfliqOZ5ff/u4qPCEGyzRTPdX4ekRbEQD1B3R/UC1ZOnqkwDmbA6g2mBAF2hS6H8VNPmWwfkWds9pLl4M6KhFISeMrHkjV7r3mps8hJUU+sbbX4YgE+4t2wAF3vEjYzO3IUogSdctsKWpHt133c5zHRxGhpqbZIXUKtC3IeD/hlwdDGHXGf9fckBfDjSJOc7+GLRLB3cIkRFB0YHzJ0G+5PZxFMJm3XreuWrZwh9WTSE79/fJF2P/qJGlh1Wulhc0OI3Z8lQEKjrzQNRmBeOD/nEbhAMDivr0wDxoVPs83l4dpfiR/1FW6L+Ech5+8ajo31MOC2/H1EAp4wV/IIupogAk1uW3oTDdO/XojZ1juD1f+qEHGE2FyuwCeOvZyzV8reo3/Z1vIEV85G+nV4iphuTO/BTMrE9zOznCUy/+Y+DJ/3W9QYx2kmrJTxreGNp4z/TWWIDPH6naktpFBnj4hK6oBkyXcePJoVZiyMGCDnURfQRmCv6B7m1IFUo+QOGhcCP3Tas8xfXOdoMNr2SwK1OvDBiq69SnZr+RocT8HQJPew+v+wnM+Y19zY2OBl7Dh8vFCTYXxl4NxQbg1yk/9l0NAZ7uFlnzYiy9laN+V7CZz3uCE4U9osXREEAg8L7y0BCMLKuxbkzH9/0qHhluESg/tek5lFDXcf7SpGVIB7BvC6Uyulj6rzkxuThbPrg+uOHthQXCJ1KonN3A1/T/z0TZQoSo9Glef/ib6zkKW6MwDfsn8YAi3iVXvIyRmMDBIeFSYjJS0ZjU1QxDeAEbWNpPQI/BQRWRQT4jEIcuoAVJApqMkGHFxlfOA/6pJXbuPIo5a2+nP3rDGqsMTARrFF8UodjxnYrz+MG4+oKAemWg6VMsPI00LwMaE9/RjT2oVGIe//RfFKsMZaQ2iQu/sX++kNfPSs68nVh2GKFHv3hioL/fYNM4FM8Wg3xIs4Fx3ZmzUeXdwh2aOdPDciDekLeao2toGM1jpjTjJRSfQ5/RlNJ3Bhl/v3OAu/2+LNNzlA5eI+sI4rnpw3AASqR10MF3vWjGzDVavobLGKQZYsbiTlFy/scFGo6fqaU2IbGvbNB31vqCX3R4zkltBJ2BAUSMk4YfsGZdOfEqU9ZJpobsiL6x7ORyrAp5YcHgD4mnNrPb5YfKNm6C0BYhrJpK1UZqxchEL9MX7uTq2bgduRmHPxY1cfLqjb5UUHCizDs0kD660VU3vdh0/xbkIPMw6kBA4zHufw4ZkQKFxzVvj439YKoKf4okczgc4Cy9EEecLw00YejaUgsYTtg0XkyaJaaFv5cQfD3i+ewOfFeLwbt3QuJPuHtj5tRilqeXXNSen9zc3iusAl6+mRrJ2QXQe2n3BTMMN47AaHZmQjPpAWZrShXPn67+IoSyPvAHuXULNa94tmHe9W7M9Ddn3Z5YUSJ3pYH9yTfsJKVfVVZDzwsZUXdeYvzHEnc/PbS9Mx7JbyoZ31k69eDxpd8gF6pErVYxUPbJbFNfqcPJWWNqkxq+HHf2VfdxDlb1IaGU1yOsH2coWe9uuMXK7weG/xQctAWowjz8lfS3WsZkvWjKPWDf5VxK1ZZylxJpvUKOC82FWsmC2uikpJSXHWnUesRKS4+Rf0gMESrWqhwdks6ulRj2K/Y4xGnjHLyWkeDnUHL8oE11hALCwas4w2/LTmlIGyHqPRBKvVznSksaImmW0qihOJkB9fYqMV+51lulYhgn2S1HZgo0OVpJ4shBkwR6dAF4Kk/h3+jHoZeSNcUyVh5IxRqZzBfxdKInT62rZuRBMwY901ixUkXQumX6kOPrdkwNJxwSG8Eh3N9uqwOk8LGhv/x8bssQzsY2KjuaChfw7G3UK9Wd6ygXDp0DgDOvIG6W8Z1fka57SvbpeU7JMDikW17id1mHVr8d7AbKuIXDJBMvCXT7Bwu26G/HwuvIr5CY8BfnrbXqs+p3Z0ojTR4x9bn6Cn2VsGW3Xl0dRgzPDUZestpcrh2UnZnK6GTmenWurJQbeCo5F2a79Ni8b4oAiBHgg/kZZjzuFG+bpGkNFvmqrrRKZ4NX0m2B5/gFy9QvyKZg/HazPDxo0wT8lArb8FjBe0bdKf6oBtwJbcG7//uyNeRCZcmIj+t/+W4PZcyEk4oBpp/pRiDAx+dmq8bbJJrM3bWSju7PCUpNZBXTphWSkto6A7Ahn+ADCWSTrnRoWxfT0YBC7+P+oR4UKLGaMfeYjLpoJQrf6BMBtSIc6ix782dlhDLtJGE9gHVQFqEODozeJmTzJhSGep+A2dX0IaG7HpAQkMDb12gjqg9XApjIojwZ9OFSAiLTy41MdiSEdJXQP8nUL8weaiquyt3LX5wn78P7D80Pa6ozqlEDZ9RLYq+ySOVbPBbREGKzxViF9yupl5lrpNiH4GIkt2eGiyGCq/c8prvgtoz7DBvRvyS+1AGhE/kjNIaRXIGTKG9tAgDAqVdxQxLoJZGZuCpgGCF0+R/s75aSBwcjuHkzKV/XHMuVobjt527Xo4QNDXX3nG1vUU9hmbXZ0/tG+2umcrr+4bOHzN5uCcT7AAxlTfh7XPzuEyVV3uYOS3tnkbbXixN+Q6P/u7/u15sBesDFzMyqyRE7+5Ae85Bl2XE1RLmO0Ar3hTRg1toQAf0pxLWOTg5cytOFAbCqGUC2izgfuEtqsl+liFo8UGgXEAnR3bt/rQLb9u8c0bqLLxy56c2qAZmaAz0ZCWcEt2jPsETPLGfFriA9RKZ0PJUKOslKtDKbYlFoy+Xo3Ehh6vmiJiGiLIhmW2bD5Pk6h9PjF+KzmlRPgNKAOi3q5cRthhEZrSxr8IJNUNe38wNno/8NG+Ct8pG/xLtn2NtusUsdpLrLdOwN9NGZMIWlqPWBrybSaURw5B210El36XjFYGu0EP9ldhfStBwf8v2w0k44WKGsa7cMvPBs1R71VrnMDeuF1ENMnoIMmRchC+ttxpxdgiS+1PUHSHHBQp8sCrrMm/YBXgOQl3BPVPmlb0wq0rR51aM3HN4guuORc4ItzRmHpo5FfSMQpTvtz6XEov3P+95ibx301ZwjDLXBNPJ1QzDzkANPrhogrXLEJDQTxGrcpisfstOHNARLccwk8tecJN/qgYzsM5A9TDTg6EcoHqhLr8QklfcOx4/6++YeSXlIZHQ0l7YdgQpL6tXHrpzusi3g/IUTYGey/v9IBzweuZx+QsHcxgh+2L9HGxKP11qvLN9eXiPem6Ylix1Tsx9q0QQK8TUUDLuxjZTRJFjMIqgJumPZ+GcPtoMchO8azZHFptvt4DauOkpbZ5Hre7xBl2SPyrtJqv+J6tZ4IRK7aQJxwoiD90OYTUYVdtLHSemrVgsjDlZ/krDePHXF5zAbK32996fNBGblBdrtFrzR/4b0DwWU/iKaidYYIlaUEzBwA3m6JyOuhrHj8xhRWdgxqhj0ABlowNyndmmGRjastTEU5U8q3mZq5GkTv2xGsiHB3KhGq9LzFSfeRSxK3SLF6/2yKBIAhKco8HQNuoltRaEDmBvXy4c3hKH6Wl5mv8hqfinLoLvKDluBSHmT4H7gcKyGX851ZPtYkg/juCiIsHV02Ex0S+ty4eYxv2W3cYMyLqVc5HD+vAo2+Clf4mxcSnjFgsR4goPjm768D2gOUT86kknjmURroMu3oHIca0DceOShVCGAD9iLtluXw7/Qq1ePPauix07hiG7Zechb0+TaVkfQ5/qjkXZtcYXdqouMiICs6LAkp/nq6s3wYhHjLjMwfva7GUwyTvc6rPKQ4QtC8tECc7te1pLReiIjglJvbfEWy63iOQkljkiJ6GJC/Awz3diGgaj2B/aAHGId2QZPkIiZ/bItG6s2JQ0YrIggAThV+hxxr0m+PkTM2hiUnk2GIHo1suGKfDgI+9VWJklAAvC9ZAk+LdjV2khooMiXTYZgDxUHYNRai2sMUscgLIQdUKk1qGE9FsEAQC2D2iaDp1+Wo39a43ObhfutfcLiKaSKHX6FJzIe61GpfrdjgDSw6z2oaf0xdRB6ggplsHyeggt8M7/WP5TuQTsggCLcgwgo/ngUQ+At/Fyir6nqvrMJXmSH3oYMggrZd7sW5UiW1s42cZWGOulbJJ/OtmuD9KiGgbP/8LPL4S7VfmoqHOAvFrnh1yTQmu3hmNj0cbVcFMc0RO507zVAdG0+6EKbUcqnnzNSulz5S7FgF0BF4ezsvqjvR43vEFfF40TYdFNh+mAkCeV/TQnn33D3sDuyjY1kSmvCMArMvmTh45xm6jHr5nJ+dY8mmRcP1Gp5JQ9Kix3YF9BvncFvnaU25goh+sP40X/EcJH0ebVTD649WIWhQpVh4ZTi7xm4doHaigKbiKVOdF+MmWrtgppsErAWImDWXdExOZ32Ubj92y4GEiDSGzFjTaqUS6b8dYF4IGc5emHY+uIAzOR0BRZ6zGM1KLbvKAFdU55wZx8VEXqX5TAqtrPich4hFLweGX7jMkA5ZCxt9ftmGRIUxxIR5vtUEX5v8EFffGCHnzudFLRgT4Ry+1JL6uYFVTAyRTA6/1KCnGQbp100E3aFZndonv58rrX6MCy5p2WV8nFKX+vufZZJccs4sbFRF6IEqmKRZu3BNlhv9C3a5X5xuuRX55urR9ndbUb4+sxxKXfUOs4oQKP4va07i/kw1nwnrqfGVAZAl40LwsQPqclyFInYMXSISUOl/RSe9ztXOPRuhAYmTHU3ivF1KDHNZId+6MxOsKtqZ4KqdBzSGfCF5dj2l03d9EAG7jfZKKKoSrwlzzsvVV1ckKaQVBnTpEBbXsXr14qFmorQmdDcEjC+Ixv5aiA1jqvwvsXg+19bD1JQDw4Nj5PHBx8/BH8aap9MzOYMOWKQsp04+s5xQ+O4Ta3Rvk1piHfy8YJAja2dil5ab4TZM8V9xMaspmx5uwNYJPIIazgHKadu8bej9W8LW8X0/39nZCXYNxwTOEOzBXGKnHavGEZuyGgIHhsEnfsLTvv+0H/SWUu5vw3MUzmzgmNw1MI0ips9R8YXNOelqZxxe5YwkO30cVpFvQD3jOtqSw3Qh8jvOHTifIGy4DGtgwvtAxhuNsj59feUKjGDTsZ03kDgTDexOOhmYedob9317tKK3GtKpqi0FOtLtAAUcUUZt8Y2EA9DND7NztHmmdldFEbbp8zhw/zUM7maSi12g7zjN/z6C0ib3xh8vru68RGotukb9S5NQvZA1s55OuYvrNBmAJDXssRVtn1tHQ0TgDaPmh+uFQ4rzByhFVuODAs8ay5VzmSDsQTlJsogZX40f4ZWumafmbEAain5ETB4C0C8ZmYuRsN4Pin4WVVm+/e3PtWgbjH75LZkAmg6r1vquKPM+l70SdGugY8dBUcyNSpTtoAAqTj0rdxlEnMTkh7tiyh6wOtyfUdeuOM2P8STU+4uPHBzoQTFbpQP5w3f6jvlTWk3hzvUgPM2TBfkUGkT1wHf5k+WpCdKwdMM0l+NjDexUGBSbJy9JnnoZpb9DJUasGbTYFpEjiQvtY89rhjaohAJtiHY6BMGxyUulD/QcD2/j981DSEGky5DE6bHQOBuUT5k/zz2tZ3XYcRaB7gF7ooCTkHtPeDvRQnGKPgREhBbgHWLnnnhES45FUEr7ACCUWipo8ocvN0pEUcrj4V0c8ML0q3maxHCNEyRxIewBAGzhdxMnM1a7fN3j4/9/NI8h6SyM0MV6gO8Su3zJ6ANaxY6fRTpoqGuI14kNcPbeRNRWLgdQwN+anEdWsM8zxgusYMjoVqlpnW2XIdPV3bV+ehxglPQKrIvHseZUPKOSiaR4eJkmufDdXeEe3ZudP07YC+h3GwvV2PJskyS2Eek3RqUhcFotuv9gADeintvS2W0ZU9/m90CL6bsQ6JFW1MP4pE+gEtfjGNEPLRHeJXIh4fFaq/d1tc57ehnOLZ/0R3SxiJOUgU+3LtoT9FswxKo+Ow5NVqbeTgvXhUfD7uUkr90vWTkm/uqmTTZ7dG3KUgw+vfCIhYKzsoFTfekAu48WyhpnOeb5wyQQcrrHkvxQYUuFpPot34GFQbyhUAwlo1UJMOTc1WgJvMdq2cb25e6bRSgZ6K+yFsYozuIMrYtO9R4rcjvlWd3Fsv4O+Ba98d8BYtINFh7sRA73MW3Ttfof4lJnJTP1wjKpHj77jm+oZkvsDD9hVQqxPGpS46MkVsX8vAMRU75fLgqKOSr1W7yh28l5Zydcw4ObBSVeKgS0+WT3iY7NPALINVBzA9hUPAiEEbDGm/XTIEUJWNdzkhx5kA8d+342hcmzgN8tsaGgjE382bBBaXDFJYY+QmfNSPRxJYfZb7JV0uKYwpqdAgnsVIXj3rUv/xgiGfG4gWl8hiNn0d2cqzY5heowdb4hGt3Yg2RshZn8Sa5vbMQwrfnuFLPVPOfWgm46wVya/hgu1tE2V6Yy5CKGBKyT7dizf1o2g4axHyGQA7LmA4V0WkNCy0TRByOPVxGF/I9Me+CvX1yVW8jDnl1aIsqU/WKKJF8KdH36IKgzQ0SVSfXS43ivLfaOTDf8wu4lzT0b+f+yHhvfhLBZ1ig3MOB+vtPXpZioTZSyjdYSBz3FUEzdiWAX5qHDjhlHlJRP+y6AzEFZ0HgjPTn1Vkk0WlN3lC/H7DuHiZ9bKOh4NP8SmtVjJXgM6LptTCj+HIssMKm/CGEaQvIUUgonUMQnaNR94oLfHWS7N19UBi8aLAruAttBJP9d+45gyRhXg2Z+lMtPahYd+eOl8ExTwyH48z79Mipid1ibwM/WpbfwO3fB7scmlt3HzH+HkqNlQBT+iqBMMIFYmHBHkgdS2glDnxz9l77KmD2xELCS5OSzduvyO60vLPKi8BP7nA+ZDnZblqQAEg1gTjwIJTSGKeTGzXWW6S7x0Xn4k9H27G6hDlSmnqFobUUItbnmrSBFbzwEjrfWCCCBLJYpKWw8y9Bo1stQuw20Gz0XiwVrGB7rsEAE7ygSLPeP66Q9/JZxmdrAwXGgiS5Egeo2e4227Hw8MrrKyGG6yd7vPxUCil3vmIBFo2afMixA533aP7wElH/tLZFNM+dXuAdGYgCf+Y7HylrjzkMPDmPwVXjY2rtbqFfPZrKLhcevkhnqVwabTh1VlUmn4ZXaIg1wEJp6TucUMgj3wrVmuz1mc5P/OIE6LasU538uW4qCO8LSbfFh3xTqP59CstVhqqN/tXbje13RhBVM/efPPrOGVyMmwjH3m7vUvKmsEc4sCuKHCn9RNFA0e8TyIIynIsnPGEKC5Pv6djVKIrH2NGRNEAVPDCytVxI4kg6w47cKMbf06N/3qvu96loBMmDb/nWJkiU6GMWrA9Jz8VflTUz1GaI2S0zLJfbumY9F0/YbEXgBnIUHSjTQ3hle0YAw==",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01GjUBhhnFPT4gkKivtKcxB7",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Bladen Bluffs serves only the Smithfield Tar Heel plant, which fits a permanent purchase connection. I did not see the SDWIS sales record itself.\n\n- A Coastal Review article says ",
+     "type": "text"
+    },
+    {
+     "text": "the Bladen Bluffs station only serves the Smithfield Foods plant in Tar Heel",
+     "type": "text"
+    },
+    {
+     "text": ".\n- A North Carolina Safe Water news item says ",
+     "type": "text"
+    },
+    {
+     "text": "the Bladen Bluffs Surface WTP was added as an additional water source in 2013",
+     "type": "text"
+    },
+    {
+     "text": " for the Tar Heel facility.\n- A Meat+Poultry article says Smithfield ",
+     "type": "text"
+    },
+    {
+     "text": "funds and operates a $30 million municipal water plant that supplies water to Tar Heel",
+     "type": "text"
+    },
+    {
+     "text": ".\n\nBladen Bluffs is also listed in a DEQ system list (data exported 2/11/2015) as a non-transient non-community system (NC5009012). That list is dated and does not show whether the system is currently active.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,458 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 2,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_fetch",
+    "code_execution",
+    "code_execution",
+    "web_search"
+   ],
+   "uncached_input_tokens": 14,
+   "cache_write_tokens": 2347,
+   "cache_read_tokens": 47960,
+   "output_tokens": 998
+  }
+ ],
+ "tool_calls": 8,
+ "web_searches": 2,
+ "usd": 0.0407,
+ "wall_s": 19.7,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "NC5026018 BROOKWOOD SOUTH/FAYETTEVILLE PWC SDWIS purchases water from Fayetteville Public Works Commission NC0326010"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"NC5026018 BROOKWOOD SOUTH/FAYETTEVILLE PWC SDWIS purchases water from Fayetteville Public Works Commission NC0326010\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+   },
+   "tokens": 511
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 692
+  },
+  {
+   "kind": "web_fetch",
+   "direct": false,
+   "input": {
+    "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023"
+   },
+   "chars": 7346,
+   "sha256": "0330f95938a6ab997b327739f1f5ca5100167130b2fef227446e18b0f55156c6",
+   "tokens": 2393,
+   "cut_likely": true
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_fetch({\"url\":\"https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023\"})\nc=r[0]['content'] if isinstance(r,list) else str(r)\nimport re\nfor m in re.finditer(r'Brookwood|5026018|26-018',c):print(c[max(0,m.start()-300):m.start()+300]);print('--')"
+   },
+   "tokens": 209
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for m in re.finditer(r'(?i)sold|Aqua|Brook',c):print(c[max(0,m.start()-200):m.start()+300]);print('--')\nprint(len(c))"
+   },
+   "tokens": 127
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Brookwood South Fayetteville PWC NC5026018 water system Aqua North Carolina purchased"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Brookwood South Fayetteville PWC NC5026018 water system Aqua North Carolina purchased\",\"Fayetteville PWC 03-26-010 water sales Aqua North Carolina Brookwood South 02-26-018 purchase contract\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    t=x['content']\n    for m in re.finditer(r'(?i)brookwood',t):print(x['url'],t[max(0,m.start()-200):m.start()+300].replace('\\n',' '));break"
+   },
+   "tokens": 579
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 119,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does BROOKWOOD SOUTH/FAYETTEVILLE PWC (NC5026018) buy water from FAYETTEVILLE PUBLIC WORKS COMM (NC0326010) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC5026018",
+   "seller": "NC0326010"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 119 (answer with true or false): Does BROOKWOOD SOUTH/FAYETTEVILLE PWC (NC5026018) buy water from FAYETTEVILLE PUBLIC WORKS COMM (NC0326010) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01Ed2WhU8zfsVSvV8ZFSxVbU",
+     "input": {
+      "code": "r=await web_search({\"query\":\"NC5026018 BROOKWOOD SOUTH/FAYETTEVILLE PWC SDWIS purchases water from Fayetteville Public Works Commission NC0326010\"})\nfor x in r[:6]:print(x['url'],x['content'][:500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_0154VaRSzMmjD6zgU7ojLhmp",
+     "input": {
+      "query": "NC5026018 BROOKWOOD SOUTH/FAYETTEVILLE PWC SDWIS purchases water from Fayetteville Public Works Commission NC0326010"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Ed2WhU8zfsVSvV8ZFSxVbU",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "Ep8GCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBCXr7fNWEcaJeLhGxoM0ZZtc9GfNvas8vUiIjCFpAzTvL7BGPmhadhAcpqrgXtG/EehGX4Ish1fn+xhPwnCwy2SoKZ78247f+/y6aQqogVevmjeZzqKEy/VSdY7SoFMmhLDrOlvvgXoG7rlky9Jb/VZpgON+V4ePX19waDlHdiAc5d/mJXuDzP+Y/WbhbkwkiHdVUmdEQC+93hQU5/vTglOzgsHVIdbElKb27ShiGtjjfEur3AankC0GKhv9eq8zffsr2LPBbjbLK5iBjqkE71FfhUUg6VboQqev9EykOuVEPmjexwTsVib2qTYwgDuCPGORwOeoduFQ2DM2Jwi6SeyClH64eQZmUD4FJhW3cgxKqKsHR9kMPlzgKIDNURNNfP/7q9p5oDinE9wH3NPtKwg1HfukYjESMW1/Ba2uwigIJE+HJuCqR3ifL+D/Bxq2geq8D1fPaDgDJf+3zL5colamhUG8ssKWI3xWO+B+TcKOpXM83co6uxTx7Ocu9mS/IlJHJW/V1XhC+qMv3kNbHJjitS0kzJ+6aMHT85Oz49qsRg+co7SIKbSCy6BT87JFIviKZ0xSl8n/kT90J3AZmU8XwNIrChdBLR3ogTgr9Z4LvpLJhub4pUNU6qNk7qQxHDJbFfcH5QHoz9a2yNV/GRZsqS04nktf3I6OUmb/nA+Lnc/KkIxU5PdP+kV9O2hYG6E5C6/pdZ3jv//K9ASEhwjpDXX/4Vbt5JOVLlFjdBHhtPVthjkLrrnrD0NcFgE8nyuo8nzrDrIbrjIK8c3SlmwkESBwLN1/nzdJNCWD7MvRIZ2D9gD+MNRZQJcQ+x6MFFbuOLHT7ro9yUMvY6kArY+27eQT1RF0/d2ylbvLf9AVBFhV9IBAIuFaJAoShS/wafs/wu7f4usVJVHpbn2cY+ZeV7u18AZJf/Tr/N15wUp/ymGGyDz55KKYjdEsR02HeKqVD/I4eQfMQ1d4n7xhcRVhKX5oR/Ywq7BFzBqa5DB5hgD",
+       "page_age": "3250 days ago",
+       "title": "Aqua Customers - Boil Water Advisory (Fayetteville Public ...",
+       "type": "web_search_result",
+       "url": "https://nextdoor.com/agency-post/nc/fayetteville/fayetteville-public-works-commission/information-note-aqua-customers-boil-water-advisory-74117680/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Fayetteville - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "304 days ago",
+       "title": "FAYETTEVILLE PUBLIC WORKS COMMISSION R.A.3",
+       "type": "web_search_result",
+       "url": "https://www.faypwc.com/wp-content/uploads/2026/02/Service-Regulations-and-Charges-Revised-Final-Eff-2.25.26.pdf"
+      },
+      {
+       "encrypted_content": "EusHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBBCuqmUMPOzLgKdExoMxIh6W4xRTEkV5E/AIjBI6BoM5+wKvmTIrpDW49eoH9iPTYYsP/qfLcBNCkLXRbpC9DFBbs2Ll5EZLRX6DsUq7gb3bkIp9WDLLpa4wvXDypeGvvflmp6uCk9NbAdl8pLjSP1nGw+qhg3b1Dgqbn2wpNTUD9vKgxavFzdy23fX8Tfe0Uu4QKfeDXJ0LE8LK9mhp4GjiwSbfXilZizRVEfYZqlm/SsyvuDHx8sAwgouu5MlXiIoOIXvHyW3rtKGS8ZCfMpxW+nHSydwSV9qfNudijuekx5K9w04cTywjoc5aFGqqi2UmsauoivbFLHvcdI4IMqo8wO/4o93Co5eWhd/9wzxuykGKLwT5S9an5s6p4bGj2+ROo0aKJHx80RYVc4GRk9uF/tqhnsMPMkd5/sxujTzArac4en8fjKf3YXWPx4SzNxc1q4kPBr3/D/wzfgcj5gxRtWTdy6MoNjWv+3JLw9B+30blIOLUsMV+zLnnGbgyIcJX5PshQCPcmy9iQrmOaWW9VyWxn4SozS7LtepbUXWiNreH2B+fRhQPoPF/vGHSu37YyIRDn/UK2fwWYvvCSUaELcihqM2O5hH1Ss+qVLNCohCWxkNHByzpfDWYTddU+d+M3zd8JnxuJng5UHgxkzp18OtvDcJJckvi/hLi5ssgTX2s5BFy6bBnsEGspGsxV3f9VEpVciZQbfu9RqY9PcbS9zFxBo8VUjArD2nYWWB7yDRWF6GRckReEl2rLqEWs9Kkoeqx3BQ9Mt2F7e/hxEsQifKfEM0mOrkzUnDkyZ8nyH75y8JLULjXACJoIXp1zjtFj61vVF2rrQJbRSEiNX29gFfITfwP7NkvAzXONDf/LczoyIYLuHy3Kfr0gzBATYJi4vafwQfxk4ZBJHI55Sc1sGwVht7bKvzFLkuf5MKn0acj8hJSAw4qNofcHgiyn3IvvfD4vBX4DTjoGsaTNwgrr5Zr0S2EtH4+toXH5QnkNUFCP5KXFaBcA3PPuux7oTmgLYZVeIWS27fM0MPXbUATC2a+TYOGfabByXgWQdP0irNb2MWxp1mvMif/+gbnhmWPyb8FKFX7dvJbf/KV+hgwGkqFt07ZneUh3SbnZ/kuVgAZj78u8pkpiaDWO3omlGhemk36q9fVNzIVQR8ceCayXMNIx3wE01Yc96rG6wDTk/uFGFCFQO0Tp7gu/D13GFN+24THlf83wsDGwnsfY/6q3ZB4/L9klv+gUy14PDspqO620ZaDBUgHXG3DhgD",
+       "title": "FAYETTEVILLE PUBLIC WORKS COMM - Geoconnex Reference Service -",
+       "type": "web_search_result",
+       "url": "https://reference.geoconnex.us/collections/pws/items/NC0326010"
+      },
+      {
+       "encrypted_content": "EogCCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDF80LH2h7nAudG5WFxoMsM5L3oSqwblmkRLdIjB1T0S7hiVJ5B/RrMur8p+XxhjDHHl84TivpOurauchEX3QQvg7zZGZM9TDxiC7o4AqiwG5C20Bd8FuWvqyD95WvPRXc8GStGYsGcMPM9lQmC2NMeAh0VKXHZY52W57SBOVEDKceBSLkrjgysMTp4uI1CiBxJN/MnR0a72t6eTskAa2keB8JI4KuJIW33GIzqEx27oj1slbLpSV9o41kcbeePmBQUGcven7CtKxkeMNhoHRrBZwAXbeZkFEmuyfGAM=",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do;jsessionid=C7C971AF4B8F0858AF8ABD32A612426E?pwsId=0326010&dispatch=showDetail"
+      },
+      {
+       "encrypted_content": "EucJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFWyCstbaxDOLGd6IhoM6GEXwnvPgbIoiDdfIjAfcF8Oz/rlXXpXH3lcerH0DYLa6U+buuM5M+Z7xZ5XeLXC3oRu4A+ZfJ7UyRDn8dMq6ghQH0ubKtL3v8jutJt+ZjtkIBFl0oXD67OqlrBOkMTAZJd9f6+nGORhL/WXe0HTlq6n0OcbrGjUw7L4u69NR3yB0gxVx02JDL6BgSLn5eDfCJ9fUP5iPRgHhpPCQOpd5HKgR10PmUMaU1Y2JsQ7RDnbAn+uFC+im4vN/h7S3nNliPKTqk1+QmAHYkwW70yciH8D/2WxbRSqVA4geT1QGZ7tfwfi+0p9g3TK7/ZQfTAqzUDkizi1galWZmYNr279RavPKiUXElyOeARmF8XgYjQsubkruzbLCrMjJ6/0ADHRqzMM112RK3us4yEcQSwh/rwFkyRaAqwItuQ+cYpyAVaiahphktiMBURAn3psjcP70t10ipHuKf74w3b2E6j7WS6wUXJgvymQzQaJZ6V/HJDde7DiBB3HndNSZ+uyDrSY77fiqJmsYyA3OwwHnKiB4o9d0FqZangRMmQFvGET6gYHG8ogDeRseD3VkrCm/7VhjHzlLZL+HOjdl2PzxsohsTeFaUjGi4TmHvnmldMxOIvod2mQ7DqgRgzuB/S4pxDWDqO8HU3efRUSreDcWYSEaK721hAEhjBWBnRVVag4QvGfXsLSjnI/cNxbGrKL52HZATF7nIHX57DAhNwDraRfwUb/PAmG0eagHAu7jP7uIX6BxIDhYrGesl17qVUJB/nXduvla2mRaN9D4xxJiljDAojb+uxTMTGUDwlk7r4DgWCQVwehcfeH84c69xB1AmDEMrADD+l3OwWNZ+X+Yg8zRE4Urv7Gk7Cwd2Me69OlKkHZP8e9AvJZxDwZipRhs3mhKZl+Gp9diu4jI+DtuzSxNBymtpVx0djTiCyodQX3K/rV7FHALZ8GQeS68t2dmpfbCOpA2vQuWOIAP5ZE3/R6NqjTIayYC1XqmnILEhzhBvzdf9QHiY6hmxdSwJw5Oode59jR5+sicMJc+IZrWAXGVXWEVdEB2la+TZ0ec6HlDNxpu1ZyEbYFUfI5yvCauHNxWmIxZFVwvdlSVgIklfav5bmFRiVVJnOkzln9TPbYcYsyfED0qivcXhzEwVylukgK1lSmIDEr5fHPAxkJhq1Ojmtvs7V7tUL2mBcTqW1fsGNqoyOncNF3LbFzjBHWSoKwurz8j+sSW4igDY8h/V9J5Djo+pTVETS+Qs2y7CTKA/3C1HhYzE8zcvmBytk/jT8/tSByAouruFhZnfF2VVb6yrD190soccRGOTO7yyo4Rr3PfMW/PV+jfWJQlDjLYYrLOgU/pDXzNmn03IZ/pWrkHmU8owp9LkV03OipS9rd+K5izYCK8UeyLpNE4XCsnPSdbZPujt055CtsbjykNpFAUDO4BoPLSzoyBHZRuBUp6/QMuU4NTdrp6QWu9/8LpT4NRvme9FVozGknZPQ9upWxhoq57JT2VhKVYPzDOzbMPIEZ2/IFRZVZDJwgBkex4sE7Q2B+l/0mSPgFpFNajpeesyRYtQYIPoXld0bsYIP1ifWSDj48Aniq9ch8MxgD",
+       "title": "Page 1 NORTH CAROLINA DEPARTMENT OF ENVIRONMENTAL QUALITY",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/water-infrastructure/updated-ppl-iija-emerging-contaminants-projects-march-2026/download?attachment="
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Fayetteville Public Works Comm Water Quality Report 2026",
+       "type": "web_search_result",
+       "url": "https://www.tapwaterdata.com/utilities/nc/fayetteville-public-works-comm"
+      },
+      {
+       "encrypted_content": "EpMFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGBFZCJxCA0wBFDp3xoM39Qm3LSWQothP3TNIjCDthtPwnoJ8x5WgPx6AvjLQO8bfYPJf/NVMdi68aofCFvlOCeZhBvRrnCSUmYNXtoqlgQjUsLsttmgo9LWMOgfiUqoyNpBgK7mLmFI9j3BqqTiOyWYy/ICW9J00OAmSmflbSxKrZ1vg0aDxfKGUyzpuSBFpmVZsQhZSg6g8CiUj1+qd2cd2WRu0ZJfsAgAtwo/GNoWf0GfRBiY119jzTaVP2bk1IHHE7GGbLL5U40yhHSx25Q+PfCsX0ycbepPLErAm8ciYk7KeCNAfnrLVxjQcQaKoc/hKL5PvSrL+TTIBT8zyaHY2fWAV5vFmi9OKOEcUe3PAhozGtkHT/tne/O4xbUuu9fJRDliBCTzbTLg10xt3ftgW7ZQhC+uKO13a/bu3Q0ChPxm5XgYMWRAEDJ5eYWLAbwwZFDVrJ1x7SLYKqN/LW90qGM12fAmL0TaRszzVQF8MpmaE8PjsF0siBW41Ns7BQHh+Kzrrw9VMM62tzRynKFQn2vpJTGT0vFxivMVoSZJkO/T3jmkDHIJv3N0Toqa9OohKkJ+V7uEPobbUD9SsdrcjsQtiUQeRvzKDB5hW+kV3CDlt+Wb4kBdOd4e/+cjZauIjAcyuohFMTWzL3iJn1O95Df6nHci2p1F2cJIsciHbJConE10JisQ7L4rmEbuDHBKOJ3taF/jHLSzJimFl2hr941ymJJQmMYmuzbd1XeWQ6HP0OYN2NSrLxPo+JGPtakWMEquGwQBA0udaEt+VhKUgTc1e4mhix0grc3VPbIX7irMKfsYAw==",
+       "title": "Cary Tap Water Quality Report 2026 \u2014 Safe to Drink?",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/north-carolina/cary"
+      },
+      {
+       "encrypted_content": "Et4NCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDDeSOHO0+LBWXwTOyBoMmlRL5f8R29EBBqcoIjBpj9fdWuxeHy0Sqb/0iHUBwe5+IPFPyB9VYUXhs1zuVcoUrvHn0dUGTHqNAa0kCgQq4QxpJoYyB1BtNF+WVrdgvlyy2C7zLHvTNT7hDQ7QwZZWsvbM5qrPdcDEVIMHDrV3X2A4hRLOdyJD/J0dMpunDjGDf7GsvOzPerN/Rxj30FF0VdhI/t1jiapABSSGb1A3OJnQ85DGam6jK9Q7s/ZUzBYVLIJ/Png/w88+IM38ZGEY55MgcZP1eEzumCo9bz3bZbL7vrbRdh+ukkPuMZ8gOyrJBodWTgxK/FIeK70oSTymiOc5Z1rMUu8bb9XbFzIHJmPQXtJ2UtooDouwggTGLQA/5m6FNFJm9JGRQSz7408jWN6E0qfSuii8KKVLLaA62LcuqrUuS5Bn0ZxnmpA6rNqepLkeIL+pdfc3H6BQUyDEMclxTkGillFsUpKoQRrJYtpz5P7FTf4rd2E3P1gsd+CHn+AlgZ0HTHjWfkVZBA/L4tm+ed328oIngqtUA215CQdyDwv12kmJZiw5uDu/iqREjG4/6V2YlRZ8c/a1d5P5BzpIiN0HCObQmMwPGD3aYN0wUjGuyZNWBAmu4iogoxdsxXFqDk5SB5GQt/gqAnRlfKSpPnNzZrAt0egHi4Bz2XMVoAYjctMmjvYmyWgGU0lFDIMlFMESO5aY8eEfKb27qIIbja5vfcfFis8L9fmeA0wyxNOJOUDfCS+Kv4l0FRML3w6U9ygVIvhvsHG1Pit2Yu+ah07H9tN0qvGMfxsrk7F3uuxMIsBxwYm/0xPjIrmzH9TfAY5wPHWsTyOLtPaCrVAs5/dFvN0WsSY2K7fxsX8ZaUJS/7JPaflweg9QDfKnW8qc5QbypyVxiBIB+6Wr+kULuiQIWWcjni913FG5i0PNvNx7/BFSRCHbmazciNtVSI4wlR/SPLSFFbJmurirYM7XxU5KA60glemSnO8PLbEfuzzt/aZP/AFDf/8siL+Ih6/fqrzDKpBp9eOoelm114o1pHYGR924qrIMI1+y9nYZuSSOPhKG4zoWhUb0RCZ8vKARg1tBLHp4+NlPo8SmM7XGe2uUCUfC6MM3amwjWESmrJHlWBh7rrNdcB4NkRVGnN94mmVeGoS6jbX7q5Imp19q/C8IP8IFLKyp9lOGX1K3+oMxhSwPU/D1Qpci8QdwDIR5T8zTLTsBWBtoooGXM5w4qClAsmfaWGBgauyE9o0H1SmV/H6HW3+CqQWCptEC1ELCT3Vi7bpS2dxU1VlJA4SXszzMUoN6q9dT5F8Z5z4GqaLv+DzHfIIn6VXVYhIKehBm9abO+0WBSqekLDGFD/4w316P+r4HvLFczLvlQJBaw4RVkp7v56BtSSh4oW/eUerMUWij7UViKtTePZynmb4ucJ77W7rYzLC3NfTaC1RcK4t0RtSIUzKIVCO/f+PLB4/J4fF5+D+gc+SzV5Sw6ub+Pcy+T5t1NBCzYKpDrzCBA9seolfvDSFQ2AVg1kJ+xA9RXL2nKqSutPDBJ0B6hNeFixWfQzKmEJgrFMdfO/3wSh5rB4+hdlPCSvwxV3uodotQHzr/I+Mf6+vn1ACHOsz7cnkEk2YtVk179q1SEmLr6tWSSXSePORe77m0CSl8CE4Qiywa66d+TIZ6+X2MgBWXtRUn3xsYKxlqCZGTKiwNHWPoXONO7HUt/AudwjfqLT/j/aGLvDWJikcNw3cVSJZdTfnKIFkNMr2HfIhkJfnes1LryaSEccGszt+jLY1WHPvmLNdtA72A/OMixmx5jv9cPc4kALldxeqePZpohmn2BDXQTMSXdYS9LhQyoUefsT7gh7ZaCWcsxVXimvzBc+jPzeYxl/5kMe831QU+gz8iWMfuAMEy11q8/+LXgD9z52fsZNoHlfphxqqNUWFq6cWChAnx6WP+uGG/sopxZxYRHTLDArvP9zMpoWQn8htltJ6mwue/s1LI31+ifFN6avr1XuCKEVHY/ODey246uFobYm+7HmwDn5XvHyqp+Cjl5q968lYEpCCDk5GhO+fcVjhq72rzL+NvFZF8HV3GZGQ/1Ix7dVBkBdHZPQ3rQw5xFeAzFAzryxwLrwgpip4HKaurQ3Sd67j7Sa5TpfKcX29bkltegFUyAwYO1eETIKw1iiLARIlKnGYXweB86ri29ntO+sdRf7TAHhWu9K++VypxzCf4szVgAXh7bpa6K1dunXILy0wBvpZ8qM0/1GYkZZlyklgNsdIhGUN7yVHRoZcwGAM=",
+       "title": "Lake Fayetteville",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Lake_Fayetteville"
+      }
+     ],
+     "tool_use_id": "srvtoolu_0154VaRSzMmjD6zgU7ojLhmp",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Ed2WhU8zfsVSvV8ZFSxVbU",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDP2DGLMj1cWkabNa8BoMOxiFvyuxo8U6BftFIjBLN/UugZ28SMmsQoIwQx8Qm2t66EADRTrUMiuCUf9Cghghg7r16QeQ2cjqA1XDU1EqEmHUj8iTlIuH4cLF4IHpetXczBgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "f09ec6c9a86bd839b591c64004e0292819777bbf2f257a6bcf4f36d50513a991"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01Ed2WhU8zfsVSvV8ZFSxVbU",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01HoC4322FV4Mxso6WzFkXyT",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"Aqua Customers - Boil Water Advisory (Fayetteville Public ...\", \"url\": \"https://nextdoor.com/agency-post/nc/fayetteville/fayetteville-public-works-commission/information-note-aqua-customers-boil-water-advisory-74117680/\", \"content\": \"We have now confirmed tha",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "874468625413bf77bfba5a4c4d994ddd5760fe614d02567c4e13c49881906b93"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01HoC4322FV4Mxso6WzFkXyT",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQS8AUKEAgUGAI4AUIIdGhpbmtpbmcSDCNlaLkJQnCrUM7ilhoM+wecDsgk2yICPH3OIjCTs1im7N3xDmcO/9+Yn0BOD7tzfSoNxSNv2LhGNtM2HQQ36S9Uy31gKYs64tZX9HwqjQW/VCQhDsqEh3Fwp0kJ5cfDXVzuhNGWvUBnSQz+g/LWF6so1XSSgRBR0/dhC2iqLq1e/F9zWA/eEjVbmZ/mcLn9WHdRrMYhZPmuJlzx1eeoR/flawxxI2r+eLuTt5glV9EtOGVLI8BzdK2tRhRUtCvvBtLTs0kO6nQYtRWfymuneZwftdl0SwNNzDRW03X0jtrm02JZ1r4aZiArNqRYQSC2FEBOPr1lz3h7keNAXp23DWsT5/qqlDp4UWiBxa5LcL0rr2BpQ0Ly5QImA8anljmJ+JqkccI2EHIguwHvfm7l1YUIBAwwNjX7O8P79PqFUgzo7YltcnBgAqc4JuOn8GRM6KI+nzIs2lvqw9OeSq8IGpntl35w9AjcDrNTPEEewdSwHK/6xuwXhLaVm2dwE0BRmLWlNaV9gbKFVwoc9xChLJG4kqrO+LqOeJLavW5s6wiOmjnplEFkHBUZztcNqjBhWcN3unkz6YYcMAL2MVPnKr9o4L/hILovAUgFJ/DKk/vSNbHBmitSlxmiLvSP251s+RNnopEwfDIIHVL8e1jyQdM+LtXVyt6VeX40SK9KaB0BEm8W1BdviYVelnnEfF7lzknJK1tx1TIX3S8Gt4jBYF9mIiHYltn2+UlCs+rJh1o/0oMyywdlJQxPhEhf/Ixdk/IsbIFw5yOrNH2+c+PP6R71XSN2UTwsdzs/vYTQ8Buue20tQ0mu28l28SZsnH5rbnm3yqR/U4LWamCw6ctbpSzkxDGa/+QaF+1eVrcy+ddHufKR1mltjTIfb+ZQDQw4T3BnDncfml1vgojJSFFqq28tiye/uGlAbABcEg8FH2yJzmAcpuahfNLKW0huoRLOte0TSQeS8e9AnDPrrhgB",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01XRdQ3Pm7jSnp1xyU2dC2me",
+     "input": {
+      "code": "r=await web_fetch({\"url\":\"https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023\"})\nc=r[0]['content'] if isinstance(r,list) else str(r)\nimport re\nfor m in re.finditer(r'Brookwood|5026018|26-018',c):print(c[max(0,m.start()-300):m.start()+300]);print('--')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_016uadPNEBdJeg2RqvSFLP2n",
+     "input": {
+      "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023"
+     },
+     "name": "web_fetch",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01XRdQ3Pm7jSnp1xyU2dC2me",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "retrieved_at": "2026-12-02T18:07:01+00:00",
+      "type": "web_fetch_result",
+      "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023",
+      "content": {
+       "type": "document",
+       "source": {
+        "type": "text",
+        "media_type": "text/plain",
+        "stripped": true,
+        "chars": 7346,
+        "sha256": "0330f95938a6ab997b327739f1f5ca5100167130b2fef227446e18b0f55156c6"
+       }
+      }
+     },
+     "tool_use_id": "srvtoolu_016uadPNEBdJeg2RqvSFLP2n",
+     "type": "web_fetch_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01XRdQ3Pm7jSnp1xyU2dC2me",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "",
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01XRdQ3Pm7jSnp1xyU2dC2me",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01EcE1imwAQdjFP4Lb6bNPAB",
+     "input": {
+      "code": "for m in re.finditer(r'(?i)sold|Aqua|Brook',c):print(c[max(0,m.start()-200):m.start()+300]);print('--')\nprint(len(c))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "8213\n",
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01EcE1imwAQdjFP4Lb6bNPAB",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQS/QUKEAgUGAI4AUIIdGhpbmtpbmcSDIGm4beMEQFb+OvoeBoMeD6xbclnlVCNzRS8IjD6nIbBP7gP4ydyXbtwFK7EC24X8IpQF4+R8avFJeuZmKmdsV0YxgKqhnRnSW63qZoqmgUUXDFEUnrmHgw4kuaqENSp7rScLsjVbgwfixyEhGKSwAfx5Ym2yaeGEcIZYrHF8pZyyTc4iw1jGN1nG4hS0BipToepf6kYnv9MIff3sb9ZpRewvAbw5xbrK+ZnC7h5yIwgqM5n3cwh7A85wpBHvPJZJE5UeELw2KsIR1ZUyIAa8wbbDhuHfE5vIHM2ERbM3wdx8jxGXxVaFHlV17D9t1Cw5FBJRvfnzgFLjwRwvgRH+/umeDYoRjBitoJ8CkyOqpdlvXUVhSCpDlzuNPHgTmlVNFtRQwWfyuAq1zlqv+k+fDMy5PN49vmynfP+fsjMtG4QLlwSni0l2+5/3xHFsh/HttXRIA7DJoyqzyuI85hBC0zvA6AtpcYBTc6QtG1nuCRqsd/sdOwPKzuLU7kz7nUyG3dUsbMW99FqQanEfbCkUFnYIiVcDQi/riNPw/CF0X39ZvrOpq2Npz7LDQr95MRAp9oyNlnPs55brn7S7Rb0cxijgNKDwYVzCT8FHNUKVrhae+3FxEgyTpFltYLLkY0DB75bAACTHwvufTPCLjpuhGdtM9CatKVyn8MKml6odoH5XjYQ+SM7NVglFj4RX+/MJa5Y4IohqrfmF1YhT+6sKPmD1eos53cCEDAo2bGk3zRwftAruJigHE/6oifCs7pd6T2cYWV+IwqKvEQmVjTb/rkudJrXiiOcHcp3ErpyUm13O6XxQH/BNKTjLQ5J5MwC+F7hE0OFrc7t/6et6Fgkmz7qqnHGDoTekhkGRp3anb5FjiwFXXpcA7NPrl7tavIAtUCtHljWxWFkTyRYXIt0VEpJryrxKC45FT2WWLIADCaAojo74UTcCpc2YHrsntQL98VXpcCUQJ9w1gzm8ez01H9FbmbqO+eOtxcYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01KEh7VcAWXB6NBwwzHAvGTs",
+     "input": {
+      "code": "for q in [\"Brookwood South Fayetteville PWC NC5026018 water system Aqua North Carolina purchased\",\"Fayetteville PWC 03-26-010 water sales Aqua North Carolina Brookwood South 02-26-018 purchase contract\"]:\n  r=await web_search({\"query\":q})\n  for x in r[:6]:\n    t=x['content']\n    for m in re.finditer(r'(?i)brookwood',t):print(x['url'],t[max(0,m.start()-200):m.start()+300].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01BHNyaxUvdpH4K7w9mfNdC1",
+     "input": {
+      "query": "Brookwood South Fayetteville PWC NC5026018 water system Aqua North Carolina purchased"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01KEh7VcAWXB6NBwwzHAvGTs",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "485 days ago",
+       "title": "1 STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH NOTICE TO CUSTOMERS",
+       "type": "web_search_result",
+       "url": "https://www.aquawater.com/sites/default/files/2025-07/25-10489-2-M2_Aqua-Brookwood-RateCase_ProdNMStamped-v2_07142025%20(1).pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Fayetteville - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023"
+      },
+      {
+       "encrypted_content": "EpMFCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDE4yLX3CHqITr9kTSBoMYP2SS8BplD3rKo6fIjBQC8q0T7XQXTGqGEGpd+gLVqPLgpHWZP2ZCSoRi6lWHQGcxeS/zzCC+w5am+K/iIsqlgS6+GRS+E/dv86lfhaJ3oFQZDgBpQ8ZSRWTt+SL+etpd24KFHB1PAa98NfRYPd5udJ9ZzZes7VLn5lQ3tL6GoNT17PQCn3Xd152apFqcEoJI53dnWgl01iVFZXcn0+hGKbtgPz0If+nC4pmiR126aOXUW/QDiUIQ2cy2vZ2KTR1RJo7Dcd92MaJ0NLJkWFn49LOgB9EaGOYt0BXTKLWP2XP8b4eVupLgGRZ8k5XDTuuKCdfa8R3V1C0jas/hLnPykQhpgKcjUtp54r1WryBv+rOIFlGBdqVcZvySXHg/AJlT5CG1rtOZo/wjUNJTt3Mlwo2xBPmeeVvZIY6lhaxtbyUBCx1PMPIy+12nVLnoe85WwfOw7K0nsYv1tiBV9tn6XoLjDMCDpNW51yIn7laYyXQNjmI3v37OTwatlOyU1ruk2JxBaB8G1CvT6XGpgQ1aUtYNjvhadAaNL6h0V4tmj4x0WFn7mY4J2dj2V8G8TGk3w/cTlHrI6TI0KnoGjZp5+Ec94RAoEX4HhIgcPFAl504Rt8otCS1ByRUvcyRrujhrsIy0cZJIqZqrfmv6NDzQLXVzKx2DPWn+S27Yc5iDpS5k2ou2fTUguk51t7dfh2CANkjvtWCs3NY5rjSrdM1OoLaTqu2PKM4I0GRgmJDp0A2gd0gH+WIglEHZWNv2nMvjxyItd+DK09YX31PV6E4n+f9d6p47e0YAw==",
+       "page_age": "3250 days ago",
+       "title": "Aqua Customers - Boil Water Advisory (Fayetteville Public ...",
+       "type": "web_search_result",
+       "url": "https://nextdoor.com/agency-post/nc/fayetteville/fayetteville-public-works-commission/information-note-aqua-customers-boil-water-advisory-74117680/"
+      },
+      {
+       "encrypted_content": "EqgKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHEN8L52pSPqJbF5jBoMDIaU1P/UXP6kpeWRIjDIxhksssRa08oYx7H7OeB7hxYrRKQYf5oC2qvE1xOQbYdhuGkoE/SKZ0OinofMsTQqqwnvYRw6v+PMbJk2/scQu7rzpC0DQUGB8GrrMYme+Jh4PnfaNbKsmOVj10WDqbq+J6CE9UoOt/MFBnwFT5AKKV78hRw50BjX96mWLgo4JQ9shXKWGHenH3dheleuKvbAdzwnEOFmolw39bkkxdhlZsS3ByADaGGVz3GS5aX7EncPlJIVZbBCzFlhq7gudsjIc0dwwWZc3QxlrlwSTeMIXvrXzgyF6QUAjeIMBq5/oiNMS+rM3HIMx3r/EAMB7c9lVndqIHvltssw3nH83v1CTqb3y1yDGcLUMI53C3kW1yg0JEznXnGAT8+xC8/GOLCIj3fgOcDW11F3VFOscHt4WDgJnaR18izzBBJ8IVjtfRmCCDkMxLBl26WsI1nbTvkisbp9MbPCt3Aja0ZKoIhvyYQUTqK9DiVXqxy4OHm3ndRNxBnboDH7Ebf8pvqkzcFXgxxLbf33xY0p6suKd2epl2Oi94voeSKbiF884aWARLCjoBQtcikO99mTnPZv6UXI9QSB8+zho44k0SAmOT7ZllBrXFyTcdodg+FbzplhIbPQuJzYVzH8WDno4WDcrMfXKKdRAr2CoE8FB96o6XGw0FZev13XYnm1tpgcnbheztCGk/32a/9BQZl/mdskmH9YOaVdKM2QaByAGVdbQuFRKMFIm8o4RMdi+glqu5hQe07dFkbC/YN7SQYoijavuRdeHYTJ4UqMmEOSHbOkXv3bFKX9HAUvc3tS2Q/xm7Grp5AFTpGeITrlYW29BA63+eN9A0Cfx4K4NczwNyTfeE3L+aXZ9JSAbySIYmV+fnlcDSMt9Mf9K+l8PY7KSh09IpMsXwPherzEqzL+1d8yibTon5e5mvDJK0Szib1Sf7AGbNIMc/n+H59Cb01JILHTPia0cLxvb8bomgor6cPw30vPQVY2fGBW4tH6uwpyIJmRiERRntWkOymolCMFnr89ELh0sz0ljmXi9+kTTapdRCCcGF/TXcqz6l2UyBaYtdWjY8h4KH7sxmb4GhoTZ7/1u+RHLH6Qgayq/4gRGglC7f61dP7nWfymA7D6vbqTq7lHjJsz5zZ15b670xpN46aHeGGo6g0alji1IXvJWMfYDveZyonMCEJdeDyFsLCSQ9z+LtgiQ6nyjzXsMUDf4z2vOWX8/PyajyXKAwtUNPnnI8+2gx0NoTRsDgROb9oYV9TE0ccBevFusCvw1nMfhfH7YlTtRJKW+QVn/rMPn5vwfEQW4wN49AyD3Cydmk6TY1cEOUlZhpJ4zzP2aqqq3ivceZD2DP5anRTAdon5+NyeVKHOX9WNL5k0oZff47WT4fzHmHVlfDFyRwvRabWoLbkNUOIy57b7LO5VMeEGijkZQHgi5xdrJRIr21mnBGRv/D+nJS5LQT+3Vj/A95uf3GMa47joaNXclxHZikg2Lo6LDn7VwmKA6GprpNw3LxOvAdwEXWl3aFq/Nhnu0SQu+S2wQHqST0Zutnxw8daaR57kGWhvORd/X/b+3yCBNAbBndOucdRngVl0FQK/uZRWUVuv2SGx1tYAuO7soYKTA1Mh3Soqb2nCS5zqvo7Twad0UkMjRdG8bFl3JqH0LvBTRIs5GAM=",
+       "page_age": "5675 days ago",
+       "title": "Four water, wastewater systems in NC, VA bought by Aqua America",
+       "type": "web_search_result",
+       "url": "https://www.waterworld.com/drinking-water-treatment/infrastructure-funding/article/16209983/four-water-wastewater-systems-in-nc-va-bought-by-aqua-america"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH DOCKET NO. W-274, SUB 465",
+       "type": "web_search_result",
+       "url": "https://starw1.ncuc.gov/ncuc/viewfile.aspx?NET2022=&id=6bd88686-c35f-4902-a7b2-766be64e43d6"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "STATE OF NORTH CAROLINA UTILITIES COMMISSION RALEIGH STAFF CONFERENCE AGENDA",
+       "type": "web_search_result",
+       "url": "https://starw1.ncuc.gov/ncuc/ViewFile.aspx?Id=0c678a3c-dd5d-43fd-b832-591961f87745&NET2022="
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Aqua America - Brookwood Community Water - Contact, Pay Bill, Start or Stop Service and more",
+       "type": "web_search_result",
+       "url": "https://waterzen.com/water-providers/aqua-america-brookwood-community-water/"
+      },
+      {
+       "encrypted_content": "Eo8DCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOYKU3QQ7xYvxq4jWRoMaoFQiun6rUJ+Q9dGIjAmlJD00lrXsrSN6d+tyjXhBkvkdo3GnLQJir7kl8aKgkmJkww2ahkleFWhYs20wa0qkgL1bFZmrz4A7Ofl+pY5dAHsbbbVLazMwliChFhxCxzewL772qnsKxkmez6wvK2CaQ1ygymsUuM6k7VAj0RFDPNdxZvQrfJCzAFZT7qc/bf4m48gG8kUlex0aNuz5SP6CV59xiPmRmBFRfafA5aBfDGSzXysDehXblVIibDo4T7XdCr+7KmJFwmWTktrFmzWYfJkvGr90vW2p5gGtyApWDeSO3fEStqfpP5cgKr+qHnyhxo+m3oBxkONTr0mV2uX/k4Rxxp4RiUoPXS4c6tgi8Q3/9gGzJVHMwHSFE45CzZqM9HVXOY67a79g1uH1LCnF/daV8NnErwlZgSEzUDYWy5ei3agD3CNYFfYEllV5GRK69kQGAM=",
+       "title": "Cary Tap Water Quality Report 2026 \u2014 Safe to Drink?",
+       "type": "web_search_result",
+       "url": "https://tapsafetyreport.com/north-carolina/cary"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Aqua North Carolina Installs 7 PFAS Treatment Systems to Protect Drinking Water for Thousands of Customers",
+       "type": "web_search_result",
+       "url": "https://www.businesswire.com/news/home/20250130808225/en/Aqua-North-Carolina-Installs-7-PFAS-Treatment-Systems-to-Protect-Drinking-Water-for-Thousands-of-Customers"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01BHNyaxUvdpH4K7w9mfNdC1",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01KEh7VcAWXB6NBwwzHAvGTs",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCFDSHJS2SStD+CFwhoMj0oLHFSyFxw2DgSBIjD4MgW/ho4gRbymdKHN9boRYK1UUOIv02+D38NbfvLrBAPG+r2A8jwievNv3NyTZssqEoYfwf/p7T+1jX6TKyTZ0ufk1hgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "cc1e4776266089a4322ea431e69568b3a9c9cdfc75b4d9a0fb8982c070f1d6ff"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01KEh7VcAWXB6NBwwzHAvGTs",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Search results are inconclusive beyond the news item, but they do indicate Brookwood South buys from PWC.\n\nThe only evidence I found is a Fayetteville PWC notice about a boil water advisory. It says Aqua issued the advisory for its customers because they buy water from PWC. The notice lists Brookwood South among the affected neighborhoods. I couldn't confirm from SDWIS that the connection is permanent rather than emergency, or that both systems are active. The state water-supply planning page I fetched for Fayetteville was cut off before any sales table. Given the evidence, I'm answering true.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

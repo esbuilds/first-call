@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First Call: every river in North Carolina</title>
+<meta name="description" content="The call list for a discharge or a dropped pin on any river in North Carolina: every water system downstream, in river-km order, including the systems that buy their water.">
+<link rel="icon" href="data:,">
+<!-- web/sw.js caches every same-origin file this page fetches, so after one visit it answers with the network off. -->
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js"));</script>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+/* The page's own faces and palette (web/index.html). Vendored fonts, OFL-1.1. */
+@font-face {
+  font-family: "Archivo"; src: url("vendor/fonts/archivo-latin-wdth-wght.woff2") format("woff2");
+  font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono"; src: url("vendor/fonts/jetbrains-mono-latin-wght.woff2") format("woff2");
+  font-weight: 100 800; font-display: swap;
+}
+:root {
+  --paper: #fdfdfb; --land: #f3e9c6; --line: #c9cdd0; --ink: #131c24; --muted: #535e67;
+  --sewer: #173b5b; --water: #0061a8; --water-wash: #e7eef4; --hydro: #5b8db8; --tidal: #6f7a82;
+  --body: "Archivo", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--body); }
+header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 18px; padding-bottom: 12px; border-bottom: 3px double var(--ink); }
+h1 { font: 700 30px/1.1 var(--body); font-stretch: 75%; margin: 0 0 6px; }
+h2 { font: 700 22px/1.2 var(--body); font-stretch: 75%; margin: 20px 0 4px; }
+header p, .muted { color: var(--muted); margin: 0; }
+a { color: var(--water); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--sewer); outline-offset: 2px; }
+label { display: block; font-weight: 600; margin-top: 14px; }
+input { font: 16px var(--body); width: min(100%, 520px); padding: 6px 8px; border: 1px solid var(--sewer); background: #fff; }
+#status { margin: 10px 0 0; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+#examples { margin: 6px 0 0; font-size: 14px; }
+#map { height: 440px; margin-top: 12px; background: var(--water-wash); border: 1px solid var(--line); }
+.pin-icon { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 2px solid #fff; }
+#start { margin: 0; }
+.placed { border-left: 3px solid var(--sewer); padding-left: 10px; margin: 8px 0; font-size: 14px; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+td.km, td.people { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+td.phone { white-space: nowrap; }
+button { font: 600 14px var(--body); border: 1px solid var(--sewer); background: var(--paper); color: var(--sewer); padding: 6px 10px; cursor: pointer; }
+button:hover:enabled { background: var(--water-wash); }
+#two { margin-top: 28px; }
+#two td ul { margin: 0; padding-left: 18px; }
+pre { font: 12px/1.45 var(--mono); background: var(--water-wash); padding: 10px; overflow-x: auto; }
+td.people { text-align: right; }
+tr.state-line td { background: var(--land); font-weight: 600; }
+footer { margin-top: 28px; padding-top: 10px; padding-bottom: 28px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+footer p { margin: 0 0 6px; }
+@media (max-width: 760px) {
+  #map { height: 320px; }
+  thead { display: none; }
+  tr, td { display: block; }
+  tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  td { border: 0; padding: 1px 0; }
+  td.people { text-align: left; }
+  td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font: 600 13px var(--body); }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Every river in North Carolina</h1>
+  <p>The call list for a discharge anywhere in the state: every water system downstream, in river-km order, and the systems that buy water from them. River km only; hours are on <a href="./">the Cape Fear page</a>, where the dams and gauges are in the graph.</p>
+</header>
+<main>
+  <p id="status" role="status">Loading the statewide graph</p>
+  <label for="q">Outfall (permit number or facility name), or click any river on the map</label>
+  <input id="q" list="outfalls" placeholder="NC0029033001 or Neuse River" autocomplete="off">
+  <datalist id="outfalls"></datalist>
+  <p id="examples">Try: <a href="?start=NC0029033001">Raleigh's Neuse River plant</a> ·
+    <a href="?start=pin:36.16220,-81.13390">a pin on the Yadkin at Wilkesboro</a> ·
+    <a href="?start=NC0024911001">Asheville's plant on the French Broad</a> ·
+    <a href="?start=pin:36.03023,-78.93553">a pin on Ellerbe Creek, Durham</a></p>
+  <div id="map" aria-label="Map of North Carolina's rivers. Click a river to start a call list there."></div>
+
+  <section id="answer" hidden aria-live="polite">
+    <h2 id="head"></h2>
+    <p id="start"></p>
+    <p class="placed" id="placed" hidden></p>
+    <table>
+      <thead><tr><th>River km</th><th>Water system</th><th>How the water reaches it</th><th>People served</th><th>Phone (SDWIS)</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="muted">Each row is where the water goes, by the river and the sale records. A permit is not a finding about anyone's water.</p>
+  </section>
+
+  <section id="two">
+    <h2>Two rivers</h2>
+    <p>Water systems that the sale records connect, through permanent sales up to three deep, to intakes in two different river basins (NC DEQ's 17). One Cypher statement on the statewide graph, run in this tab. Systems in name order.</p>
+    <button type="button" id="two-run" disabled>Run it</button>
+    <p id="two-sum" class="muted" role="status"></p>
+    <table id="two-table" hidden>
+      <thead><tr><th>Water system</th><th>People served</th><th>Where its water comes from</th></tr></thead>
+      <tbody id="two-rows"></tbody>
+    </table>
+    <details><summary>The statement</summary><pre id="two-cypher"></pre></details>
+  </section>
+</main>
+<footer id="foot">
+  <p id="graph-size"></p>
+  <p id="asheboro"></p>
+  <p>Outfalls in the Cape Fear are where the main page puts them (USGS NLDI). Elsewhere they come from EPA ICIS-NPDES permit records; each one says how it was placed. North Carolina systems only: intakes in other states are not in any file this page reads.</p>
+</footer>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="nc.js"></script>
+</body>
+</html>

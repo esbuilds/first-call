@@ -1,10 +1,10 @@
 # Sources, licenses and prior work
 
-Moved out of the README on 2026-11-28 so its first screens stay short. The words are unchanged.
-
 ## Data sources and licenses
 
 All raw data was fetched on 2026-11-13 by `pipeline/fetch.py`. None of it is committed except what `make store` derives from it.
+
+The last four rows came with wave 7 (2026-12-02) and are read by the page or by their own scripts, never by `make store`: the store is the same either way.
 
 | Layer | Used for | Where it comes from | Terms |
 |---|---|---|---|
@@ -16,6 +16,11 @@ All raw data was fetched on 2026-11-13 by `pipeline/fetch.py`. None of it is com
 | EPA Community Water System Service Area Boundaries | Only the end points of the buyer lines on the map (service-area centroids). Not used for any count. 11 of the 67 Asheboro buyers have no boundary there and are listed without a line. | US EPA ArcGIS layer `Water_System_Boundaries` | US government data, public domain |
 | Census 2024 cartographic boundary file, states, 1:5,000,000 | The North Carolina outline on the map | US Census Bureau | US government data, public domain |
 | NC DEQ press release, July 22, 2026 | The ten notice names, 2,010 ppb, 22 ppb | [Linked in numbers.md](numbers.md#what-it-does-and-why) | Quoted |
+| EPA Envirofacts, SDWIS `WATER_SYSTEM_FACILITY` (`data.epa.gov/efservice`) | Source check's sale hops, asked live on a press; the sweep of every sale record in the store | US EPA; one call per seller, at most 8 in flight from the page, one at a time 0.5 s apart from `tools/epa_sweep.py` (no Disallow in robots.txt). Dec 2 responses in `web/data/second-opinion.json` and `eval/second/epa-sweep-2026-12-02.json` | US government data, public domain |
+| USGS NLDI, downstream-with-diversions navigation (`navigation/DD/flowlines`) | Source check's river hops: is this reach downstream of the start? | USGS, `api.water.usgs.gov/nldi`. robots.txt keeps crawlers out of `/nldi/linked-data/`, so the page asks once per press, never on load; build scripts made 2 requests in all, cached | US government data, public domain |
+| SDWIS, four archived copies of EPA ECHO's `SDWA_latest_downloads.zip` (files dated Jul 23, 2021; Apr 13, 2022; Jun 10, 2024; May 8, 2025) | "As EPA's records stood": sale records and system activity as each file had them | US EPA, via the Internet Archive's Wayback Machine (raw `id_` captures, fetched one at a time on 2026-12-02 by `tools/build_snapshots.py`; zips not committed) | US government data, public domain |
+| EPA UCMR 3 occurrence data by state (`ucmr3-occurrence-data-by-state.zip`, file `UCMR3_All_MA_WY.txt`, NC 1,4-dioxane rows) | Lab record: counts of samples and detections per tested system, no result values | US EPA, [epa.gov/dwucmr](https://www.epa.gov/system/files/other-files/2024-04/ucmr3-occurrence-data-by-state.zip), fetched 2026-12-05 (one request); zip not committed, SHA-256 in `pipeline/ucmr3.py` | US government data, public domain |
+| 40 CFR 141.201(c)(1), eCFR, current as of 11/30/2026 | The rule quoted in Notice chain | [eCFR, 40 CFR 141.201](https://www.ecfr.gov/current/title-40/chapter-I/subchapter-D/part-141/subpart-Q/section-141.201) | US government work, public domain; quoted |
 
 The water-sale links (`BUYS_FROM`) are the `SELLER_PWSID` of active consecutive-connection rows (facility type `CC`) in EPA ECHO's SDWIS `SDWA_FACILITIES.csv`, for active buyers (`load_sales` in `pipeline/sdwa.py`). Local Water Supply Plans cited on the page were opened by hand; no script fetches ncwater.org's LWSP pages.
 
@@ -25,7 +30,7 @@ Vendored code:
 
 | Library | Version | License | File |
 |---|---|---|---|
-| relate-wasm (`@relate/relate-wasm`) | 1.1.0 | Apache-2.0 | `web/vendor/relate-wasm/LICENSE` |
+| relate-wasm (`@relate/relate-wasm`) | 1.5.0 | Apache-2.0 | `web/vendor/relate-wasm/LICENSE` |
 | Leaflet | 1.9.4 | BSD-2-Clause | `web/vendor/leaflet/LICENSE` |
 | Archivo (variable, width and weight axes) | 2.001 | OFL-1.1 | `web/vendor/fonts/OFL-Archivo.txt` |
 | JetBrains Mono (variable, weight axis) | 2.304 | OFL-1.1 | `web/vendor/fonts/OFL-JetBrainsMono.txt` |
@@ -35,6 +40,27 @@ The fonts are served from `web/vendor/fonts/`, so the page looks the same on any
 The chart sheet (wave 3 A) adds one face and one small data file, both inlined in `web/index.html` so a load stays at 28 requests; `tests/web/inline.test.mjs` checks each inlined copy against its file. Newsreader 1.003 (OFL-1.1, `web/vendor/fonts/OFL-Newsreader.txt`, The Newsreader Project Authors, github.com/productiontype/Newsreader) sets the headlines and the river and town names. Its 16pt roman and italic were cut to weights 400 to 650 with fontTools `varLib.instancer` and to ASCII plus a few marks with `pyftsubset`; the woff2 files sit beside the licence. The town names on the map are not placed by hand: `web/data/places.json` holds each town's internal point from the US Census Bureau's 2025 Gazetteer Files (NC places, `2025_gaz_place_37.txt`, fetched 2026-11-26), and river names follow the named NHDPlus reaches already in `rivers.geojson`. `web/map.js` sets each name in the first spot clear of the lit river, the other names, the sheet edge and the map furniture, and `make layout` checks that on the Asheboro, Greensboro and Coats sheets at 1440 and 390 px. The water below a start is navy with a cream casing and arrowheads pointing downstream; the legend says what that means: "Downstream from this start; not a water-quality reading."
 
 The npm package for relate-wasm ships no LICENSE or NOTICE file, so the Apache-2.0 text beside it is copied from the same project's `relate-db` 1.0.1 Python package (Relate Authors, github.com/relatedb/relate). There is no NOTICE file upstream to carry.
+
+## Source check: the graph against EPA and USGS
+
+"Check against EPA and USGS" asks the agency that owns each fact on the list on screen, live, on a press (`web/second.js`, loaded only then).
+
+- **Sale hops.** A hop "buyer buys water from seller" matches when EPA Envirofacts lists a consecutive connection (`CC`) from that seller to that buyer with the facility and the buying system both active. The page makes one call per seller, 8 at a time, with a 15 s timeout and one retry after 2 s.
+- **River hops.** A river hop matches when USGS NLDI lists its NHDPlus reach downstream of the start, diversions included: the outfall's own reach, the reach where each segment edge enters the next segment, and the reach each intake is snapped to. That confirms each reach on a row's path is downstream of the outfall. It does not confirm the route between them. The page asks NLDI once per press, from the start most rows share; in storm mode the counter says how many river hops from other starts it leaves out.
+- **When an agency doesn't answer,** the page uses the responses recorded on Dec 2 (`web/data/second-opinion.json`, trimmed to the fields the check reads) and says so, seller by seller.
+- **Dec 2.** Asheboro: 139 of 139 hops matched (67 sale, 72 river, 18 sellers). Without Johnston Co-West's purchase from Harnett Regional: 123 of 123 on 61 rows. The tour's storm box (29 major outfalls): 119 of 119, with 53 river hops from 5 other starts left out. `node tools/second_opinion.mjs` reruns the check; `/usr/bin/python3 tools/check_second.py` checks every number on the page against the recording, with no agency requests.
+- **It can say no.** "Try a sale that isn't on record" asks EPA about Fayetteville PWC (NC0326010) buying from Chatham Co-SW (NC0319050): two community water systems on the list, with no such record in the graph or, on Dec 2, at EPA.
+- **Every sale record in the store.** On Dec 2 `tools/epa_sweep.py` asked Envirofacts about all 340 sellers in the graph, one at a time, 0.5 s apart. All 879 sale records (`BUYS_FROM`, any availability) were on EPA's record as active, and EPA listed no active North Carolina connection from those sellers that the graph lacks. 7 sellers returned HTTP 500 on the first pass and answered on a retry. EPA's responses are committed as `eval/second/epa-sweep-2026-12-02.json`, and `tests/eval/test_epa_sweep.py` recomputes the tally from that file and `graph.json` with no network:
+
+```sh
+.venv/bin/python tools/epa_sweep.py --tally eval/second/epa-sweep-2026-12-02.json
+```
+
+```text
+879 of 879 sale records confirmed active at EPA; 0 active NC CC rows at EPA missing from the graph
+```
+
+Where the graph and an agency differ, the page says "EPA's record says X; the graph says Y" and leaves it there.
 
 ## Sales links checked against outside sources
 

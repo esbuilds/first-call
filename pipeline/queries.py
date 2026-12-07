@@ -471,6 +471,11 @@ ORDER BY pwsid""",
     "outfall_picker": """MATCH (o:Outfall) WHERE NOT o.stormwater
 RETURN o.id AS id, o.name AS name, o.npdes_id AS npdes_id, o.comid AS comid, o.lat AS lat, o.lon AS lon, o.major AS major
 ORDER BY name, id""",
+    # Permits ICIS marks terminated (PERMIT_STATUS_CODE TRM) and the year of TERMINATION_DATE. The picker and the
+    # upstream panel tag their outfalls "permit terminated <year>"; they stay in every count.
+    "terminated_permits": """MATCH (p:Permit) WHERE p.status = 'TRM'
+RETURN p.npdes_id AS npdes_id, p.terminated AS terminated
+ORDER BY npdes_id""",
     # Stream names for a breadcrumb: the segment ids in a path's segs, with their names.
     "seg_names": """MATCH (s:Seg) WHERE s.id IN $ids
 RETURN s.id AS id, s.name AS name""",

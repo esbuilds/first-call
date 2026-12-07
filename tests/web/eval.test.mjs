@@ -1,7 +1,7 @@
 // The eval board's in-tab grade (web/eval.js) against the harness: same truth, same score, row for row.
 import test, { before } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { openDb } from "../../web/db.js";
 import { extractAnswer, grade, gradeLine, truthFor, render, preregLink } from "../../web/eval.js";
 
@@ -78,4 +78,40 @@ test("the footer links the pushed pre-registration and names the commit the rows
   assert.match(preregLink({ ...c, pushed_before_rows: false }), /pushed to GitHub on November 27, 2026\. Its tree/);
   assert.doesNotMatch(link, /15:28/);
   assert.match(preregLink(undefined), /dry run/);
+});
+
+test("the two-agent section's every number is eval/web's: SCORES.md, questions.json and the transcripts", () => {
+  // Wave 9 A3: static HTML at the top of eval.html, so it paints first. Recomputed here from the committed files.
+  const kinds = Object.fromEntries(JSON.parse(read("eval/web/questions.json")).questions.map((q) => [q.n, q.type]));
+  const yesno = Object.keys(kinds).filter((n) => kinds[n] === "yesno").map(Number);
+  const lists = Object.keys(kinds).filter((n) => kinds[n] !== "yesno").map(Number);
+  const scores = read("eval/web/SCORES.md").toString();
+  const rows = [...scores.matchAll(/^\| (graph|web) \| (\d) \| \d+ of 25 \| \d+ of 25 \| [\d.]+, ([\d.]+) \|/gm)].map((m) => ({ agent: m[1], run: +m[2], recall: m[3] }));
+  const misses = [...scores.matchAll(/^- (graph|web) run (\d), question (\d+):(.*)$/gm)].map((m) => ({ agent: m[1], run: +m[2], q: +m[3], unknown: m[4].includes("answered unknown") }));
+  const runs = 3;
+  assert.equal(rows.filter((r) => r.agent === "graph").length, runs);
+  assert.equal(rows.filter((r) => r.agent === "web").length, runs);
+  const right = (agent, qs) => runs * qs.length - misses.filter((m) => m.agent === agent && qs.includes(m.q)).length;
+  const recall = (agent) => rows.filter((r) => r.agent === agent).sort((a, b) => a.run - b.run).map((r) => r.recall).join(", ");
+  const page = read("web/eval.html").toString();
+  for (const [agent, label] of [["graph", "Graph agent"], ["web", "Web agent"]]) {
+    const row = `<tr><th>${label}</th><td>${right(agent, yesno)} of ${runs * yesno.length}</td><td>${right(agent, lists)} of ${runs * lists.length}</td><td>${recall(agent)}</td></tr>`;
+    assert.ok(page.includes(row), row);
+  }
+  assert.ok(page.includes(`<th>Yes/no (${yesno.length} questions x ${runs} runs)</th><th>Lists and counts (${lists.length} questions x ${runs} runs)</th>`));
+  // The web agent's right list answers: one question, in every run.
+  const webRight = [1, 2, 3].map((r) => lists.filter((q) => !misses.some((m) => m.agent === "web" && m.run === r && m.q === q)));
+  assert.ok(webRight.every((qs) => qs.length === 1 && qs[0] === webRight[0][0]), JSON.stringify(webRight));
+  const webListMisses = misses.filter((m) => m.agent === "web" && lists.includes(m.q));
+  const unknown = webListMisses.filter((m) => m.unknown).length;
+  assert.ok(page.includes(`The web agent's ${right("web", lists)} are question ${webRight[0][0]} (which systems Oak Island buys from), right in all three runs. `
+    + `Of its other ${webListMisses.length} list and count answers, ${unknown} were "unknown" and ${webListMisses.length - unknown} were wrong.`));
+  // The timeout hint: graph answers whose transcript holds the tool's 10 s reply.
+  const dir = "eval/web/transcripts/graph";
+  const files = readdirSync(new URL(`../../${dir}`, import.meta.url)).flatMap((r) => readdirSync(new URL(`../../${dir}/${r}`, import.meta.url)).map((q) => `${dir}/${r}/${q}`));
+  const hinted = files.filter((p) => read(p).toString().includes("Query timed out after 10 s")).length;
+  assert.ok(page.includes(`In ${hinted} of the graph agent's ${files.length} answers, at least one query ran past 10 seconds`), `${hinted} of ${files.length}`);
+  // It comes first in <main>, before Hop Decay and the spill eval.
+  const at = (id) => page.indexOf(`id="${id}"`);
+  assert.ok(at("two-agents") > 0 && at("two-agents") < at("hops") && at("hops") < at("spill") && at("spill") < at("board"));
 });

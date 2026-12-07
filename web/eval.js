@@ -3,7 +3,7 @@
 // call list for each outfall in relate-wasm with call_list_one and grades every answer again, with
 // the rules eval/grade.py uses: the last JSON object holding "pwsids", ids trimmed, upper-cased and
 // de-duplicated. tests/web/eval.test.mjs holds this grade to the harness's row for row.
-import { openDb } from "./db.js";
+import { openDb, EDIT_STOP_MS } from "./db.js";
 import { callListOne } from "./calllist.js";
 import { esc } from "./esc.js";
 
@@ -124,7 +124,7 @@ function column(data, event, arm) {
   <p class="facts" data-key="${esc(event.id)}/${esc(arm)}/${med.run}"></p>
   <p class="meta">Median run, run ${med.run} of ${runs.length}: ${count(med.tool_calls, "tool call", "tool calls")}, ${n(med.input_tokens)} input tokens, ${n(med.output_tokens)} output tokens.${status}</p>
   <h4>The model's recorded words</h4>
-  <pre class="words">${esc(med.words || "(no words: the run ended before an answer)")}</pre>
+  <pre class="words" tabindex="0" role="region" aria-label="${esc(`The model's recorded words, ${ARM_LABEL[arm] ?? arm}`)}">${esc(med.words || "(no words: the run ended before an answer)")}</pre>
   <p class="runs">Every run, graded here: ${runs.map((r) => `<span data-run="${esc(event.id)}/${esc(arm)}/${r.run}">run ${r.run}: grading</span>`).join("; ")}.</p>
   ${links ? `<p class="links">Transcripts: ${links}.</p>` : ""}
 </article>`;
@@ -246,8 +246,8 @@ export function renderOpen(open) {
   </dl>
   <p class="runs" ${slot(e.id, "runs")}></p>
   <details class="words-open"><summary>The model's recorded words, median run of each arm</summary>
-    <h4>Files</h4><pre class="words" ${slot(e.id, "words-files")}></pre>
-    <h4>Graph</h4><pre class="words" ${slot(e.id, "words-graph")}></pre>
+    <h4>Files</h4><pre class="words" tabindex="0" role="region" aria-label="The model's recorded words, ${esc(ARM_LABEL.flat)}" ${slot(e.id, "words-files")}></pre>
+    <h4>Graph</h4><pre class="words" tabindex="0" role="region" aria-label="The model's recorded words, ${esc(ARM_LABEL.relate)}" ${slot(e.id, "words-graph")}></pre>
   </details>
 </section>`).join("");
   return `<section id="open-board" class="open-board">
@@ -316,8 +316,174 @@ function fillOpen(root, open, truths) {
   root.querySelector("#open-prereg").innerHTML = openPreregLink(open.prereg.at(-1));
 }
 
+// ------------------------------------------------------------------ any answer, checked against the graph (A1)
+// Text from anywhere that names water systems, marked against one call_list_one run from the chosen outfall. No model
+// runs and the text is never changed. Seeded with three recorded answers from data/eval.json, as recorded.
+export const SEEDS = [["osborne", "flat", 3], ["asheboro", "flat", 2], ["asheboro", "relate", 1]];
+export const SEED_ARM = { flat: "same public files, no graph", relate: "with the graph" };
+export const seedId = (r) => `${r.event}-${r.arm}-${r.run}`;
+export const CHECK_ASK = "Which public water systems are downstream of the Asheboro wastewater plant (NPDES NC0026123), by river or by buying water? Give each one's PWSID.";
+
+/** Every system text names, checked from outfall startId: {chips, path, none, notInGraph, notChecked, absent}.
+ *  absent: the call list's rows that no "path" chip names. */
+export async function checkAnswer(db, startId, text, aliases) {
+  const { checkClaims } = await import("./agent/tools.js");
+  const list = await callListOne(db, startId, {});
+  const chips = await checkClaims(db, startId, text, { list, aliases });
+  const named = new Set(chips.filter((c) => c.status === "path").map((c) => c.pwsid));
+  const count = (f) => chips.filter(f).length;
+  return { chips, path: named.size, none: count((c) => c.status === "no path"), notInGraph: count((c) => c.why === "not in this graph"),
+    notChecked: count((c) => c.status === "not checked" && c.why !== "not in this graph"), absent: list.rows.filter((r) => !named.has(r.pwsid)) };
+}
+
+/** The summary, one sentence per line. With any name not checked, the absent count is an upper bound: that name may be
+ *  one of them. */
+export function checkLines(r) {
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const has = (k) => (k === 1 ? "has" : "have");
+  const lines = [`${n(r.path + r.none, "system", "systems")} named. ${r.path} ${has(r.path)} a path from the outfall${r.none ? `, ${r.none} ${has(r.none)} none` : ""}.`];
+  if (r.notInGraph) lines.push(`${n(r.notInGraph, "PWSID isn't", "PWSIDs aren't")} in this graph.`);
+  if (r.notChecked) lines.push(`${n(r.notChecked, "name wasn't", "names weren't")} checked.`);
+  const k = r.absent.length;
+  lines.push(`${r.notChecked ? "Up to " : ""}${n(k, "system", "systems")} on the graph's list ${k === 1 ? "isn't" : "aren't"} in this text.`);
+  return lines;
+}
+
+function chipLine(c) {
+  if (c.why === "not in this graph") return `${c.said}: not in this graph`;
+  if (c.status === "not checked") return `"${c.said}": not checked, ${c.why}`;
+  if (c.status === "no path") return `${c.name} (${c.pwsid}): no path in the graph`;
+  const km = (Math.round(c.riverKm * 10) / 10).toFixed(1);
+  return `${c.name} (${c.pwsid}): path, ${km} river km ${c.salesDeep === 0 ? "to its own intake" : `via ${c.riverName}`}`;
+}
+
+function wireCheck(root, data, db, aliases) {
+  const $ = (s) => root.querySelector(s);
+  const events = new Map(data.events.map((e) => [e.id, e]));
+  $("#check-start").innerHTML = data.events.map((e) => `<option value="${esc(e.outfall)}">${esc(e.name)} (${esc(e.outfall)})</option>`).join("");
+  const seeds = SEEDS.map(([event, arm, run]) => data.rows.find((r) => r.event === event && r.arm === arm && r.run === run)).filter(Boolean);
+  $("#check-seeds").innerHTML = seeds.map((r) => `<button type="button" data-seed="${seedId(r)}">${esc(events.get(r.event).name)}, ${SEED_ARM[r.arm]}, run ${r.run}</button>`).join(" ");
+  const run = async () => {
+    const out = $("#check-out"), text = $("#check-text").value;
+    if (!text.trim()) return (out.innerHTML = "<p>No text to check.</p>");
+    out.innerHTML = "<p>Checking.</p>";
+    const t0 = performance.now();
+    const r = await checkAnswer(db, $("#check-start").value, text, aliases);
+    const ms = Math.round(performance.now() - t0);
+    out.innerHTML = `<p class="check-line">${checkLines(r).map(esc).join(" ")}</p>
+<ul class="check-chips">${r.chips.map((c) => `<li class="chip-${c.status.replace(/ /g, "-")}${c.why === "not in this graph" ? " chip-not-in-graph" : ""}">${esc(chipLine(c))}</li>`).join("")}</ul>
+<details><summary>The ${r.absent.length} on the graph's list and not in this text</summary><p>${r.absent.map((x) => `${esc(x.name)} (${x.pwsid})`).join(", ") || "None."}</p></details>
+<p class="check-ms">One call_list_one run from ${esc($("#check-start").value)}, ${ms} ms in this tab.</p>`;
+    document.body.dataset.checked = String(Math.round(performance.now()));
+  };
+  const seed = async (id) => {
+    const r = seeds.find((x) => seedId(x) === id);
+    if (!r) return;
+    $("#check-text").value = r.words;
+    $("#check-start").value = events.get(r.event).outfall;
+    $("#check-from").textContent = `Recorded answer, shown as the model wrote it: ${data.model === "claude-sonnet-5-5" ? "Claude Sonnet 5.5" : data.model}, ${date(r.started_at)}, ${events.get(r.event).name}, ${SEED_ARM[r.arm]}, run ${r.run}.`;
+    await run();
+  };
+  $("#check-seeds").addEventListener("click", (e) => { const b = e.target.closest("[data-seed]"); if (b) seed(b.dataset.seed); });
+  $("#check-run").addEventListener("click", () => { $("#check-from").textContent = ""; run(); });
+  $("#check-copy").addEventListener("click", () => navigator.clipboard?.writeText(CHECK_ASK));
+  $("#check-ask").textContent = CHECK_ASK;
+  $("#check-run").disabled = false;
+  $("#check-wait").textContent = "";
+  const want = new URLSearchParams(location.search).get("check");
+  return want ? seed(want) : null;
+}
+
+// ------------------------------------------------------------------ the graph agent's statements, rerun (A2, one line)
+// data/reruns.json (tools/export_reruns.mjs): every Cypher statement the board's graph agent wrote on Nov 30 that
+// returned rows, with the SHA-256 of those rows. "Rerun all" runs each in the Edit tab's worker, with its 5 s stop,
+// and counts how many give the same rows in the same order. Loaded only on the press.
+
+/** Rows as one string: keys sorted, numbers to 12 significant digits, so the same rows hash the same in any engine run. */
+export const canonRows = (rows) => JSON.stringify(rows, (k, x) => (x && typeof x === "object" && !Array.isArray(x)
+  ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : typeof x === "number" ? Number(x.toPrecision(12)) : x));
+export async function rowsHash(rows) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonRows(rows)));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export const stmtName = (s) => `run ${s.run}, question ${s.q}, statement ${s.n}`;
+
+/** Each statement through run(cypher, params) -> {ok, rows} | {ok: false, stopped}, counted. onStep(done, same) as it goes. */
+export async function rerunAll(file, run, onStep = () => {}) {
+  const out = { same: 0, other: [], stopped: [], failed: [] };
+  let i = 0;
+  for (const s of file.statements) {
+    const r = await run(s.cypher, s.params);
+    if (r.ok && (await rowsHash(r.rows)) === s.sha) out.same++;
+    else (r.ok ? out.other : r.stopped ? out.stopped : out.failed).push({ ...s, error: r.error });
+    onStep(++i, out.same);
+  }
+  return out;
+}
+
+/** The line, in sentences: the count, then each statement that didn't match, with its note from the file if it has one. */
+export function rerunLines(file, out) {
+  const n = file.statements.length, why = (s) => (file.notes[s.id] ? ` ${file.notes[s.id]}` : "");
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  return [`${out.same} of ${n} give the same rows, in the same order, in this tab.`,
+    ...out.other.map((s) => `${cap(stmtName(s))} gives other rows.${why(s)}`),
+    ...out.stopped.map((s) => `${cap(stmtName(s))} was stopped at 5 s.${why(s)}`),
+    ...out.failed.map((s) => `${cap(stmtName(s))} didn't run here: ${s.error}`)];
+}
+
+/** run(cypher, params) in the Edit tab's worker (edit-worker.js), ended at EDIT_STOP_MS or a trap and rebuilt for the next. */
+function editWorkerRunner(db) {
+  let w = null;
+  const engine = () => (w ??= new Promise((resolve, reject) => {
+    const x = new Worker(new URL("./edit-worker.js", import.meta.url), { type: "module" });
+    x.onmessage = ({ data }) => (data.ready ? resolve(x) : reject(new Error(data.error)));
+    x.onerror = (e) => reject(new Error(e.message || "edit-worker.js did not load"));
+    x.postMessage({ open: { wasm: db.wasmModule, graph: db.graph } });
+  }));
+  const end = (x) => { x.terminate(); w = null; };
+  const run = async (cypher, params) => {
+    const x = await engine(); // the clock starts once the engine is built
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { end(x); resolve({ ok: false, stopped: true }); }, EDIT_STOP_MS);
+      x.onmessage = ({ data }) => { clearTimeout(timer); if (data.trap) end(x); resolve(data); };
+      x.postMessage({ cypher, params, recorded: true });
+    });
+  };
+  return { run, close: () => w?.then(end, () => {}) };
+}
+
+function wireRerun(root, db) {
+  const go = root.querySelector("#rerun-go"), out = root.querySelector("#rerun-out");
+  go.disabled = false;
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    out.textContent = "Loading the statements.";
+    const t0 = performance.now();
+    let file, res, runner;
+    try {
+      file = await (await fetch("data/reruns.json")).json();
+      runner = editWorkerRunner(db);
+      const n = file.statements.length;
+      res = await rerunAll(file, runner.run, (done, same) => (out.textContent = `Rerunning: ${done} of ${n}, ${same} same so far.`));
+    } catch (err) {
+      out.textContent = `The rerun stopped: ${err.message}`;
+      go.disabled = false;
+      return;
+    } finally {
+      runner?.close();
+    }
+    out.innerHTML = rerunLines(file, res).map((l) => `<span>${esc(l)}</span>`).join(" ")
+      + ` <span class="rerun-ms">${Math.round((performance.now() - t0) / 1000)} s in all.</span>`;
+    document.body.dataset.reran = String(Math.round(performance.now()));
+    go.disabled = false;
+  });
+}
+
 async function main() {
   const root = document.querySelector("main");
+  const dbP = openDb(); // the graph loads while the board paints; the answer check and the grading both wait on it
+  dbP.catch(() => {});
+  import("./agent/tools.js").catch(() => {}); // the answer check's checker, fetched alongside
   const data = await (await fetch("data/eval.json")).json();
   const open = await (await fetch("data/eval-open.json")).json();
   root.querySelector("#board").innerHTML = render(data);
@@ -326,8 +492,15 @@ async function main() {
   root.querySelector("#prereg").innerHTML = preregLink(data.prereg_commits.at(-1));
   document.body.dataset.painted = String(Math.round(performance.now())); // ms since navigation start
   try {
-    const db = await openDb();
+    const aliasesP = fetch("data/aliases.json").then((r) => r.json()).then((j) => j.aliases);
+    const db = await dbP;
     root.querySelector("#statement").textContent = db.queries.call_list_one;
+    try {
+      wireRerun(root, db);
+      await wireCheck(root, data, db, await aliasesP);
+    } catch (err) {
+      root.querySelector("#check-wait").textContent = `The check didn't load in this tab (${err.message}).`;
+    }
     const truths = {};
     for (const e of data.events) truths[e.id] = await truthFor(db, e.outfall, data.raleigh_pwsid);
     fill(root, data, truths);

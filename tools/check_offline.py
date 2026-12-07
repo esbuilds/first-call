@@ -26,6 +26,7 @@ sys.path.insert(0, HERE)
 
 from check_layout import launch  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
+import ui_reveal  # noqa: F401  (opens the tab or menu that holds a control before pressing it)
 
 OFF = "Network off. Still answering: the graph and Relate are in this tab."
 DONE = "document.body.dataset.stage === 'done' && /call_list_one/.test(document.getElementById('proof-run').textContent)"
@@ -89,6 +90,13 @@ def main():
             page.click("#proof-rerun")
             page.wait_for_function("/rerun just now; the same systems/.test(document.getElementById('proof-run').textContent)", timeout=30000)
             check(True, "offline: Rerun runs call_list_one again and gets the same systems")
+            # Lab record (wave 10 B), still offline: lab.js and data/lab-record.json come from the worker's precache.
+            t0 = time.time()
+            page.click('.lenses [data-lens="lab"]')
+            page.wait_for_function("document.querySelectorAll('.lab-lines li').length === 4", timeout=5000)
+            secs = time.time() - t0
+            check(secs < 1, f"offline: Lab record shows its four lines in {secs:.2f} s (under 1)")
+            page.click('.lenses [data-lens="list"]')
             page.click("[data-strikeall]")
             page.wait_for_function("window.__firstCall.strikeAll", timeout=30000)
             check(page.inner_text("#strikeall-check") == "Each count matches rests_on, a separate statement.",

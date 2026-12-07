@@ -1,0 +1,506 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": [
+  "SANFORD, CITY OF",
+  "FAYETTEVILLE PWC",
+  "HARNETT COUNTY",
+  "PENDER COUNTY UTILITIES",
+  "CAPE FEAR PUBLIC UTILITY AUTHORITY",
+  "BLADEN BLUFFS WATER SYSTEM",
+  "PILGRIM'S PRIDE WATER SYSTEM",
+  "BRUNSWICK COUNTY"
+ ],
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 2,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "code_execution",
+    "code_execution",
+    "code_execution",
+    "code_execution",
+    "web_search"
+   ],
+   "uncached_input_tokens": 18,
+   "cache_write_tokens": 6552,
+   "cache_read_tokens": 73773,
+   "output_tokens": 2374
+  }
+ ],
+ "tool_calls": 9,
+ "web_searches": 2,
+ "usd": 0.0675,
+ "wall_s": 33.7,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Asheboro WWTP NPDES discharge Hasketts Creek Deep River downstream water supply intakes"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"Asheboro WWTP NPDES discharge Hasketts Creek Deep River downstream water supply intakes\"})\nfor x in r[:5]:print(x['url'],x['content'][:500])"
+   },
+   "tokens": 486
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 690
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for x in r[:3]:print(x['url'],x['content'][:6000]);print('---')"
+   },
+   "tokens": 228
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nr=json.loads(r) if isinstance(r,str) else r\nprint(r[0]['content'][:5000])\nfor x in r[1:]:print(x['url'])"
+   },
+   "tokens": 1159
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for u in [r[2]['url'],r[7]['url']]:\n    for x in r:\n        if x['url']==u:print(u,x['content'][:3500]);print('---')"
+   },
+   "tokens": 1412
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for x in r:\n    if '2026' in x['url']:print(x['url'],x['content'][:3000]);print('---')"
+   },
+   "tokens": 1082
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "PWSID NC0326045 OR Fayetteville PWC PWSID NC04-26-010 SDWIS Cape Fear intake"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"PWSID NC0326045 OR Fayetteville PWC PWSID NC04-26-010 SDWIS Cape Fear intake\",\"Harnett County Regional Water PWSID Cape Fear Bladen Bluffs Pender County Utilities Brunswick County CFPUA PWSID\"]:\n    for x in await web_search({\"query\":q}) if False else json.loads(json.dumps(await web_search({\"query\":q}))):\n        c=x['content']\n        import re\n        print(x['url'],re.findall(r'.{40}NC\\d{7}.{40}',c)[:4])"
+   },
+   "tokens": 595
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 1,
+  "tier": "E",
+  "type": "list",
+  "area": "downstream",
+  "question": "Which water systems have a drinking-water intake downstream of the Asheboro wastewater plant?",
+  "cypher": "MATCH (:Outfall {id: $asheboro})-[:DISCHARGES_TO]->(s0:Seg)\nMATCH (s:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(u:Utility)\nMATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)\nRETURN DISTINCT u.pwsid AS pwsid ORDER BY pwsid"
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 1 (answer with a list of systems): Which water systems have a drinking-water intake downstream of the Asheboro wastewater plant?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "signature": "CAQSmwkKEAgUGAI4AUIIdGhpbmtpbmcSDOQ/uUSi1QeKzqIy8xoMvQ5AKyZDRFmTMY72IjDxBNFDumfXuDeD6/isyGDC1t92BSOFjiFn0FcHIUUJ/uHTHe8R4BRv7KO86dUh8hQquAhpAw2nxZMG77qxahnNP29tylsSkn2w3TWJjSalEPKgGyLAtuUAHafiQLYVr1oKYhpTYnOfz4NPwDbCznBUUoQyQqxUt4eXx+Bb3cGLsL341LhwxNKmOh5Cz22nAUKE4Yt08QUQdcMoVec8CFzMl+h/EVY7RZvtrFRx+ck/8IdQeGAiB/FYhjV/QicSnnHtgM7f3uPBV59q5triOxTN95BuAdVkdjLh2Q0SuXekZ7OzgK4JZYM8hr665PdZ/7PUYSRbdruU6dUcpe+j+1V4aBSUZ/rjwKVTglNy66+O3YdGzLqihWJh8A2CmjWzCmCz6l4k/CGLsa+FC7803kdbkcNok21BaHYzVAQOgwpsOhFvgUzbGh+eZJPfgzK7YBiJ+3okzGLv4WCkRqwE4bpdEEXODaGSRM62IgZooCR4AxpldRMMBQrZT974/aSg8yCBhv6pdwyqVxwwgUXF2hhRUTIbC8MYktALFnouNzFOpIpyUZd9VREbqXQbPrGJ0WKfpk3uK1V4MvmyTYvLSPP0tc2NAPpjNMVOLh0+PGx0UHmvRObFOyT8CzvwG+61cPtfCqK9foey36sdB+z3Vdf3oJC9l5LcKy50TPSgGty+FDrubE0LFUFHPq3Y5vjAKhmyruXO+4stUFMyICAXS0K7yj62elKsxZgvPItNckSY4YsMr8La4+KFTo6tR54Wl/+lwaLhPi9UIHaVmmeaTrqQKckaQMDnDfEHfc2bLx4CBHLGrXchULq61NvjeYAJHztTi0tIjpyZLu2V9V5yemIXEI+fa49toftBoCvQtHUpSM3GdaWILsG7dKgtSmDIJC/7IxnkExNKltV9RjCW59tJLh2sd+BmosCNmk+LjMu2fLOJ5UmiqC8EKK6FXSP2oXKT4rA3ArpeACljx4NgDKE4mddh/O87mZEKXbuOa0eJcfNT+/V6WSAYqvKss8hBp4p+zOjnGdnR0VSbc2B+zNmwQUtrXMu1KSGN7n/fxc1emF/La2SoNqNG4bxLt2O65PmRG5m6sAp7Zz/+gumv4GTPukOK3WkntvbJbC47Xmr0yHUyei2HM3OIYK22JV2O7F7XN0/p99fjHO7+pDAbhmx1f0rnyQQtqDbxAeCRAksOXNks6TUBZJPd+Fl+7RPApYLuAkwphJMo1UCwK9+hLD5WsYEi7C+w4F/YF7KBfPJsjLpktbNjFyMRZohVZ/uM0Bj9/9TkIDLgqyiLqkeVfIzmsh/0vDRoEIUm7WSYml+TQ5YDZ2DXBND3xiq154RJRT6UwylxvoWsvpguriRN2N+HhHM//c1ac9Vl/m48ERdf8kgCN2G50zDhSit9oFp2PvDI5m6QVso4JnwUcAxsmLiTp4ViCy7qaKdCw9lnaY0MQFQlufQ3XTzkf3YaKNxxWiDqE2J2O2daKNxiKw/flN272eB72lEVwZSxFsgYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01Q8gWMf6TCVTQuXPdEXoKEg",
+     "input": {
+      "code": "r=await web_search({\"query\":\"Asheboro WWTP NPDES discharge Hasketts Creek Deep River downstream water supply intakes\"})\nfor x in r[:5]:print(x['url'],x['content'][:500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01NzaCTVTHWGV2DFYoeUQAKy",
+     "input": {
+      "query": "Asheboro WWTP NPDES discharge Hasketts Creek Deep River downstream water supply intakes"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Q8gWMf6TCVTQuXPdEXoKEg",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "January 27, 2023 Nick Coco NCDEQ/DWR/NPDES Water Quality Permitting Section",
+       "type": "web_search_result",
+       "url": "https://www.selc.org/wp-content/uploads/2023/08/2023.01.27-Asheboro-WWTP-SELC-Comments.pdf"
+      },
+      {
+       "encrypted_content": "EvYKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDA4O3oYSGskmT9GStxoM5lJ+dYLJZ48k5rtMIjBRtuLThwQA7YI0RzrgMhh/Kvf8SLgy4hwPoC7PoWRQmfgyIqVhebfDOAk2IUDbXtEq+Qm0sz7zzJ/8hXpRH+YyjS4KrzMNULnZij/+e9uZkfZALGZqLW7jXYbs7stg9lECYde2O0RiSuRWrNodBsx5owvH7apjuTC65oPiOyd4iFWUqmrT/SNFr8vkdOh7nOsiX5FZXLljjE52YYeKyEAD99p1sPSBa/aTQ0z1zwctnW/YLZveVlsm4HWXEq4bx3ISpH351q9dxl8jR+qPCfuutiSQBG44IpvnO5eH9qjk3vDB+qzpVjIZ05yWnl7jJZgaucgJNUMf+6XQs4zO2cHTgjg6JpPL7yXzqfol/aRxvhAZfVTRJcUpgYC3dfsQQBxQx0/yhs6pEzzabpRW5XHpvF3xlvzKkdDEM4YQiMGmaXKL1F9TgWNJgDekmd4dymn/av7xFF9nFSjtYU+HPktST9BrI/JlnKkyzAxocaacu7TVUHdPRypG6KtZM4yLfqS8dC6a5Q3GwRGRfopuQiPMr68apHjrk23ddiAgFVUpZV18vcJLXsINBV/yZ8SXr3NlHrHTZ+dsKbAmX+9M0EfcYLuNBSNT5ZM6mVFFCUYU1X4onihNzK1RhTbXmJ8Z8MQiyoMB4fXVRPoBr6pjrKSUjx5uwemuFNTUqoDS+7AjgHPaqQ2YjtKX3xG7WwHLD6uwz51pZ52pu9GigkyA4VMgTT68U+baS8QeTbwJhpwWV0Oj9C6/jf8pZkuoclt5vJikCIGhcSAsmgWeKzy25gHmzGnCoPTfxgozmqgPbY42NcA1zLC794lsFvrPTV2VfxQCxJXeVrNW8FX0dT2O/L2DkMpJ0qk8E7/GvH8OqJAWDg0i6GAdQt4SbU+4FqrP9UZ9n77FTEhM1wmml3Ie72qlmT9ve1g8wq/KaDdxRLm+zhzDpnQVHKXynxHva8SmlIwU7zL9+DUKBwdiW9QBSf6gsZVrmyyJXvNdUBFWa908BebW4acRQSpyg7HglyCqDiBvUqftq64tvAY2LYXKg00wlvaR/QYXWAAvJWY130f8vmvJiMkI/JptXG5AifHMdAfT8TKHuO79D9cTT2G0h6Qo+Vyv3bXG999arbqjQb9MJrMuydaCqFALmFE38SAhkwRjqeafKMUkVRphdH/tRTLcThYK8HJBsqc/UyFp3loSS278ngWQIQ4ry+BNxa1BwAcs5nWR2clJpRs9xfsgsEbKMmIq67V2/lYn8NZaEEBmc94FilHzYoFq6m7lIBgkHXkiPtAccxq9ZP7sPCbBE8FBLv1wV86Q+NG1ofwpMxAKIlSZMvu5mPhIz3W0N+DdCNgBqoRWcgC/LrNhlvDoyBWmQ56GigslFXuFsPyJa+dOMUNTDcwIXbm95Obe1/4aTbqvCxE00sYDngRKz22RkacN/Ns7GfWPXFe7r45Chfwkfut4zscs/6Q3Ek5rPNf+aPu43119+dPLO1lcUpoQKWMYpRbkV0n8610txsSGhaKUTK0ca9VCWjfKzSMbqbYFIvDSmeBmjVkDOw8ZZAj+V9xwWJujbtGlPF+3QPWG3hQ2VU15H1fP91jsJHs/hLor7WR6XZyS8v0yI/ODqwISGgPJXDvezjLofASrFpVQ4VUNoQUOjdA0OgkdaALYzuxwh5rFCjjKU/0GrvyJY9u+yKD9hiO+43mxpF5+ODLL/VN5XziOJyegvuqcH0AQHZGjWlwbLFZVc7g6hIfgVyvKYYdltjDISP4fOo1pkeGiGAM=",
+       "page_age": "455 days ago",
+       "title": "D\u018c\u0358\u0003Richard Rogers Director, Division of Water Resources",
+       "type": "web_search_result",
+       "url": "https://www.epa.gov/system/files/documents/2025-09/epa-signed_specific-objection-for-asheboro-nc0026123.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "661 days ago",
+       "title": "NCDEQ Division of Water Resources identifies elevated 1,4-dioxane levels in Asheboro WWTP\u2019s wastewater",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/press-releases/2025/02/07/ncdeq-division-water-resources-identifies-elevated-14-dioxane-levels-asheboro-wwtps-wastewater"
+      },
+      {
+       "encrypted_content": "EuULCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMntt1WBfyzSLdfEGxoM3aQ3bkr/HrhV0DVqIjCf03EA1Pgq9VLhgrDtSkaxfbNu/U092BMRW1PFMAm4gPppT/CjrSFsBBOohNCvIuQq6ApkwfjU4uqZjs7TrF20RBFRsh1i+m67QTWnXdngPZ+vzZQ3ozuJ43/zr3JZM5ppj4hCz654zNA/8PYSX93yZMuNV6ZAD/eX90KEMQ/mR4t3aVEmG3KPCIZF0kmB48XdyVwo96/nk/tJWTJYI8e4xFHeHa+53+lCXxyPUI0EiGiVQMlE/qxAiXNENrEHaQ5m7UTFAsOV9S5qKyADGA57+Xffijur5ydWAhRCHsSwc2ZqxLY2b1/zqN4mI+zBtGwInqmjqwXkucjEli1gl98sF0UPBIK3Z15Lm4Gce9zipiEsC0EWYJuHp/M96Dy1DrMN8nYyMLLdwycPMouSAe/gUSTi3aSCAM1vfgwC72s9866S3x456d5o/HZBU1MSxRwF411JSqDdtOnSfkAEdrqYJWm0DF3xwMI8i8BufeXHW5ijvRZcBwxhqI9yeDzo4qcaUuyuPRjJ1FV6lH4qKcYCjMQucvlnBBtd8UxTFt5ArxLn0AkTBrnerEttHGtB3mJi25Ataffs4mZ/4cVyPncUA1ZPxdIAvgCbgzpvKpmOQVBeqx8VLK1XsoAUpJrQ0NUa6BbWpTprWW7kQH3+D2iBTZnTjX2uk5L3WfykSXfzi/lDb1cTHg7AdhaasyAMCWBVeLIiLI8YHOhI/IE3jI4tnUE3IEK+8BUyMGtA0vYbZwDQ3HQMR8bXYkKnTSL2hajJYMyY2OWpM5HoStMC4HdbxjauTVVGAe9dsUf+x+f5OU8brbuDqvxkAMwdPrJKYkfOwp5BhzHUPbdAoevcW0v+WTT2GgBbcVW4Tzm5DDyr9pT7oqSXonS+3JtzA2jjbhYot93NrdYaaEtN7qw6Lbh09qy15iDP2L6ClS0JqzYibFPhIJrAz36tTfkiXfi6uF2fK4wKWVJzi3kLGJDn3IaCHYmHGQQZR4porYZIF9211o4lIFhbwGekK/6DPvdI+SkzHDG0xcZTbeV2LOHqsji0Mpb50XdQOkIT6ew72BQs2VvHgnkgBqm8D8JMq8c09B52g9iK1WHfXP4HbktOFqqeB3aDJ/G5k+4RsYO1U/8HYw4aJYBWkbt3y5rGFkmaHHRYSouuFzvskD7Mkms9zpuKsOh2fZKRawMSt+n8bP9utgonyYyTa6S1STmT7XoNNXURwCQyIMVxo7ZgaN9bOEIFBD8PHsd3otIGbsl1eBjRj019Ahp1iJy+HS9ssdH1jLVv3SSEUdLS3UeH825MfXRPxe1mOIQKUkLXPQXPuGxiFVB1/Jdl4usfrvnS+Pqc5aAa86GqvmTr4x8stGrGR/3vNwAJvAMToCF4dmFf3Z8lBNVKSRtyvI8BIpnnSGUGm2t7vmdC1qIwPGGRDXsqx0c2AdFoQ3WzZO5UNTGk0K0KuZFBuHf5BxPvMMuhaXUFX1OsBPc8jP98xu0lEE0g8KJs036lomIGmrTyiRSQ+hanxORpwVTb8YNZ3AaefaE06wxmmW8UapO3kBbxW7gfsSmvODREivmjrKaOcPx438GxQZYTZDuwY3iPFWqvwQw8qHDuzk05m5N/xv9HdF8j23/H5Ol8+VSpc55l6eXYGerngmG9J4FM0LIKzWrBq2rA7wgp2HWRCKcj9Z28rDDiH+1eDWViMXjObTKVg5G3jRUWMh2zBqk22GkeQOmohRkkBN4giTtBsmOu/FYkItTRigUgI4fKnHUfnP/FCDdGPDv4N3nlIa4EZ6jFOptisxivueVwi+UBtRSA+q/C9XSqm93yV5Ec6aCetGtfAAgY06MDDAXJxqFWqkj2Izi8tjLAWtbiL91fqFb81qxbX02rimIYk9BRd1m0EOQ72Ebt7r8HZYgLURK8D3NB0uTyGAM=",
+       "page_age": "381 days ago",
+       "title": "NCDEQ Division of Water Resources identifies elevated 1,4-dioxane levels in Asheboro\u2019s WWTP\u2019s wastewater",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/press-releases/2025/11/14/ncdeq-division-water-resources-identifies-elevated-14-dioxane-levels-asheboros-wwtps-wastewater"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Nc",
+       "type": "web_search_result",
+       "url": "https://edocs.deq.nc.gov/WaterResources/DocView.aspx?id=2807525&dbid=0&repo=WaterResources"
+      },
+      {
+       "encrypted_content": "EooKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDG6ui68SZvz4kbn8fhoMgX0msmGNnb++OXkZIjAkbnczTyAHRr6AVojsQbCEnbko9dIX2j0Xb6qJucbJaTr+TnmYijOxNaIu3uthc3YqjQmNYxUUockQwyVHzJRhEnUoaZpGun9U2aC1ex9G0EFwOf7WK+Jm96CgX3hsp642/jv/6DSKpoW8Ylr73zdZF7HKTn9I+6viN0FT8wk6LX6O86zXZvswzgw21uYpMzjZSrMjSp7SBX9sR8Jr1lYRZBUlcaAEZz1t1sdU8eFOUR/Qpcgw8s3U9z/eQ02ZZ3onNIM9wo3LZDcIMaCqbTRwYTSzgI+1k9QegpV5Vfy2EHB5ysUhoyqzH+HzkyFQwHkzWhDsYd9RaLVuRaqaL2FoaH2V0z698ZeRtRAVtrl6ijQA1Q4UF+j39DkrRiJduvCvrC+KEzXlzHjJtPyGxzv0vm3bMaDBeAERgNsuRSQVXMLpi1zWZ2HcCYUh3XnfuyZVLLzi8I4tCfzoVGKw7iRtpdIcY4P9c+kSFSBVkTNCsYNj5Ez7AohjG8xuJy3MzIbxBWcXPAf2jvFA3dDMTvYtSyucVd1MUgzgTPfx6pEZlxb24j4koNaV96Xbqdur0Mf2W1WmJjD3A4h2pOh7tXqJRuC9fhLvegdCi9ep/ihfZqvRFXTHpFRRupCFqXKJ9mx8DVpOj8eIJ4AQ9OTtSMBP6y6SyK9HwnSQXGAGSvFtlm5MU8+icyVDWaOVt+etRCo4YqsYf44n9zJ316miexaEj/qsiqC7pYgWW3i+xgf5xgWSmwzO4+4LiNoh0O9m3jI1lUqtp/j7crppmKT4hbiXWnaHvQFkgAZreXUkmsayOfC8cS7otQOvdwLiGRuvZK2PTNFSZ/3mJp2gAsALe9c4e0u0AUrU7RiMcBW6EYMacESPox6wT04lrdHQ2p8pRPTskpeYU8ggxartGwUoKNgSHommqUGW570rOe2AFkgCCGNY7Ajw3Xz9hlc6xNDkcA1ESAVWf+XQcdAyTeCE3dHdf0MCg6cNU0pbLK7Li34gM0e+t9pDgKx7TyAzeTjn86SQLgsIIsC6JTtmQHlNrW8r4RaBwlHUCbcvgtGPCUVAQGyjlf+G67dKEWeAA5VsRqXZBnywwu3Tpuz5hocIV4BLkMj9CyOA/8NEB+nE9xEag72cbVS+spAgG/boFPQwDHrQd8WmCZi/dQxpWePYrLsnLcAbhe3oVKO2F6AM4lKem48t9HmB/UqIdlWrnPewwP5WvkTnWJWlH/IV8rW1HcoWYpCf+4PDmS8ogyLxRtklseScRQuptDNai6NbN2VsWHQAzJlLbdRUpZZ69Yy2xTSVF7x8qloHHwoCgfgpL/Kq7sBpilmMRXCsphQYifo9SAxqAc5PYa4ec54conktZiUaTcDXlGwUmVk6zlVkwJyDek0i4bG0SaWD8yJry1sV2EZ3y2Dxye/IN6oQisrFoW45iPuDdtoYDLbGHoJlocRXzXxoBXUMIFBjQUrrEL/ZuMzA4fZcPz3ab5JvOlfob5jfLPlBW7YJcxJOO6z3BDWVznONTBGI/LsY/qkZOr4+9NcuwlKWSiqP6hKIhFk8y/tffpdLpN1TqFrHHyar8j3rGK9YaL49b6S3071yxcaZDoHn087BwvlGoBaRCsTMMEUMGAM=",
+       "page_age": "1403 days ago",
+       "title": "Notice of Intent to Issue a NPDES Wastewater Permit NC0026123 Asheboro WWTP",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/events/notice-intent-issue-npdes-wastewater-permit-nc0026123-asheboro-wwtp"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "131 days ago",
+       "title": "Cape Fear area water utilities notified of elevated 1,4-dioxane discharge",
+       "type": "web_search_result",
+       "url": "https://coastalreview.org/2026/07/cape-fear-area-water-utilities-notified-of-elevated-14-dioxane-discharge/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "398 days ago",
+       "title": "Opponents urge EPA to uphold objection to Asheboro permit",
+       "type": "web_search_result",
+       "url": "https://coastalreview.org/2025/10/opponents-urge-epa-to-uphold-objection-to-asheboro-permit/"
+      },
+      {
+       "encrypted_content": "Ep8HCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDMokBrZzA3kTK3rEHRoMxLeeyCnlw50WXK3yIjBIr9FCZtAkL2DFUcTJtR307jU0QX/yTvztPYJrY/6mhR2X/jzxvxxa4Y7ReUhkXwcqogarkZ6PakrE8KIZkpdmoJtK2MEzeG3cHlKSRsWVqv93vWgL6IKscnxic79Y+LSX4ZW+9FmnPspfWYT+e8eYfiZRnO6ooHil60xpGIGkK7BsS6Dz2o4+kH3MGCJ6YDh2Kuf9UQVnWpz+nnwiVsiZGwLkqvJEAA3XxwV5V1t1OAEVVuVuuTgRQN4tI/2aX0iKOFUinsLdKjZHD2o7mziOSLPYfnXZw3qb2jOllGfdarHWsEXIO/IMuY7N5knS8LY7/gazNPPd2Dc5myN3Rd/cPwdRQ29Ge+6sOk5h4kg4rNtuCGU9Ca03STRtItgkbcLxz12KMuy1q4P4sorGlkML0d6qM4vboq62gJ8lrrDLz+/ctD7ODAIsJKXWUfg0HT+BJsVpZU6U83eEydXQE1YhR47jkedsM17gi3WYZCP3jpc4QNR8RHFbQzbRqeM76Ciop8ph40BSdpaoq+ZnldFsB5D8DuWWLcslNGxP6gZdWoP5D5C0/JZCC3xieeI2GgrokHcnzmewOlndM16Gnjr2dCgkuJMgzv/w7bpvR4x2nSFe5aKVuNuKCfJoZfdrjeLH9c//1WXdf5sd6OFMnuJyNd894hsoJv7c05UhAYnyq8tZoEJvW4k1xVnOrDFxRTqalS84EOUW7uQZSUG0xTfzviqlCQ8dIYO8o9AnWWeGReAIDn1XSOKI6FbOziB79Ojjpq+3y82OqLHEIkeDgCQPd1VmKYFhbxtuu184cQwOne+7tGYzZLvRQqGPeFQxaAJORUpNVH0kZEVdr645kld6cp1otcIH7VvvJRYYVKXgpLHq3raF3XKc8CeWflYqjm+8fPhRjwJiRHE44Gpc+5Ohd6fjZOXREwF1rQz6VM8iNtpshcHNjL5pEwDzeZQ6EpDD+vcvIQsBlRCcQTB4JwHsyzi+HBfeRGG8jbM+aojOmO+lXUHjA7n30ZLZ6A4s/vVvptsduqPjF1BQo4hM9n4HS19JJKLBTHpXpfkjpASVj1EJW+LcogRkEaxKWsqZuCj9Id5cMwq0BmBXa+eu4gOvV3eFKF3auUDg3XolVNe6yqwrqrWlGAM=",
+       "page_age": "131 days ago",
+       "title": "DEQ notifies water systems of elevated 1,4-dioxane levels in Asheboro\u2019s wastewater",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/news/press-releases/2026/07/22/deq-notifies-water-systems-elevated-14-dioxane-levels-asheboros-wastewater"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "121 days ago",
+       "title": "1,4-DIOXANE discharges to water supply in Piedmont North Carolina prompts formal EPA warningMore 1,4 Dioxane spikes & wastewater violations for - The Jamestowner",
+       "type": "web_search_result",
+       "url": "https://thejamestowner9.com/epa-ashe-greensboro/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01NzaCTVTHWGV2DFYoeUQAKy",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Q8gWMf6TCVTQuXPdEXoKEg",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJBHdVEplxFqgM1BexoM2ceeEwOgXJ8mTnh6IjBnrlZ0p7dYK/40T0MrgqorBoKYFDV6sEFuuf/NVN/bScrJiqUofZHA7HCrq3B/3VQqEqtQxkmbLOsoYWZ6nXowrgKydhgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 694,
+       "sha256": "bc3d4e6e74633fdf537955b7e5e23299631961d0ae53a26017cbb7520db5478d"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01Q8gWMf6TCVTQuXPdEXoKEg",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01APDWZavR5N5FBiw1REzeJv",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"January 27, 2023 Nick Coco NCDEQ/DWR/NPDES Water Quality Permitting Section\", \"url\": \"https://www.selc.org/wp-content/uploads/2023/08/2023.01.27-Asheboro-WWTP-SELC-Comments.pdf\", \"content\": \"Discharge Elimination System (\\u201cNPDES\\u201d) Permit NC0026123, i",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "e8d4e505d4de019716f55eaf3f68c8863009961ef66fac6971cd2d0317737ab5"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01APDWZavR5N5FBiw1REzeJv",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01MExJrCzNkR9nTvu9QGcj4i",
+     "input": {
+      "code": "for x in r[:3]:print(x['url'],x['content'][:6000]);print('---')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/tmp/srvtoolu_01MExJrCzNkR9nTvu9QGcj4i/cell.py\", line 12, in <module>\n    for x in r[:3]:print(x['url'],x['content'][:6000]);print('---')\n                         ~^^^^^^^\nTypeError: string indices must be integers, not 'str'\n",
+      "stdout": "",
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01MExJrCzNkR9nTvu9QGcj4i",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01ACZof7bYHXcQ366wEWVuSP",
+     "input": {
+      "code": "import json\nr=json.loads(r) if isinstance(r,str) else r\nprint(r[0]['content'][:5000])\nfor x in r[1:]:print(x['url'])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "Discharge Elimination System (\u201cNPDES\u201d) Permit NC0026123, issued by the North Carolina\n\noperation of its wastewater treatment plant.^1 Asheboro discharges into Hasketts Creek, a class C\n\nwater and tributary to the Deep River.\n\nwater from the waterways downstream.\n\n**II.** **Asheboro\u2019s pollution threa",
+      "stdout_trimmed": {
+       "chars": 2581,
+       "sha256": "2e64d6f875ae65042bae7118ae4ba0ff527413026a82b4a5acb0e46b0d043a28"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01ACZof7bYHXcQ366wEWVuSP",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_015WKJhKdVATs1sarXqViph7",
+     "input": {
+      "code": "for u in [r[2]['url'],r[7]['url']]:\n    for x in r:\n        if x['url']==u:print(u,x['content'][:3500]);print('---')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "https://www.deq.nc.gov/news/press-releases/2025/02/07/ncdeq-division-water-resources-identifies-elevated-14-dioxane-levels-asheboro-wwtps-wastewater The North Carolina Department of Environmental Quality\u2019s Division of Water Resources (DWR) has identified elevated 1,4-dioxane levels discharged from t",
+      "stdout_trimmed": {
+       "chars": 3486,
+       "sha256": "4b274df77c22db08b8941e62e7daa7c8fd354ef63836b6065df752bcc701fca8"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_015WKJhKdVATs1sarXqViph7",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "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",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_0193TuPmhLYjrToYomycUHHZ",
+     "input": {
+      "code": "for x in r:\n    if '2026' in x['url']:print(x['url'],x['content'][:3000]);print('---')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "https://coastalreview.org/2026/07/cape-fear-area-water-utilities-notified-of-elevated-14-dioxane-discharge/ The N.C. Department of Environmental Quality\u2019s Division of Water Resources announced Wednesday it had been notified that elevated 1,4-dioxane levels were discharged from Asheboro\u2019s wastewater ",
+      "stdout_trimmed": {
+       "chars": 2603,
+       "sha256": "ab21e7706d0e63f943c2c3cf9106591d2c64640e1bfef0af78ccf2adc071047d"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_0193TuPmhLYjrToYomycUHHZ",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSmggKEAgUGAI4AUIIdGhpbmtpbmcSDHBC8xhPAxY4KlbkMRoMpt4oyFOp/F9YHeuFIjCUOFtxXO8MQoZR00tmvp14M/AGMXpX8tV1ugz/EfgGm/Cez3ca3vjCTchUZge6Mi0qtwfxxQGKMsTxsOGCOPlUGuAuEbqIFG7ut1uN5x7UiQc8xajPjCErrCTXgJ7JhlzGIpD9Qq+h3yASOfp7mSNJ4LmGyiVcNCZSZMrxiuYB47APmZmZ3O7DSQa0ROc3OS/9L1xpWS/xtkV6buyyW0Jjdo7+fN7Twd3eMHY3mFS3sTlCQPmk67R601fuFg/uSyftJ1mMdmtZGcCLEm/jNu/aXjBq5mh3Kol7XQ72exa9dbgllJ5P/drv4s5t2BKLuokzNixQ9Z86StxeAOLzk57MaSZxwU2NeZJkZNYshiUNkTLbioXgkEi2jEWoNYnzeZG5Vvz5doBVUhkc/8x5v+EiaPaw7jVJr6dIc7Bs0npE9E/LToRiEStFtFsry9gM7xnn58SxXWGsZ9beCNLUOskH1O2lOQAvmCRjQI+f9mX5en14btza4+2Sk/p/TGjhWu67jw7ny1u3OnbOHipGPZ/uXoxZIei8VbNcwUxqf0My3tPUSwlsxIrgDtfOM3GJiUmeJ7uOA+FVWxUzQVxgCvRCS6Kf/3I8rfeVkdHofkWAQItpeKOK8TkOSpDs12ZehGdzBfY+4Gfu9mEp4bW3oeJfH89+FbjIYBbicu2DaU6Nms/EPj6mb7RQqeWXaIFKD0BI1YglRhaZ7xbEmPqRSc3Ne33Pe1qpw8dBLqv5mFAOzZlQufX64Q3BdmUuQ2w5WAqib5sHMh+dfAD8L7FnJW1GBLV2r9ywpX+fsGHS5xFUu5w7JEaGoclYhM7366/ZkUqV3PiQwMRcoDJhqxFPqXt+amxaS9CsdSfiXGDiD0FQ6mYdPk+WrSMO776p/HlvnIKNZx/jYECmZXDqpjRkzDM4t4WXldPNC6i7rhbXuzH36TkpOLYmgzgiqIglC+tijfZqtx9XqnOstHYVNj1CWDoPbf8t93/HzTJ7P2lKw1bI3xoNT1UurP5dYWF05KdRzJTADqOso6AOlCq6XTRX0AC+XTaxfyrjxyBlZSzoMpc2YBAzKVi6dlpik2pxqg8lDjXyKTpT6Xje0WnqMhW56Oczp/siM5hVAFdr4kFF2Sdji3qnzB5LyvWcrh4eby2XjT4afy+FZHljKsRGnL44JJ7xwHUIINR8A7RvdlrARbFz6oYlhRa+oPhEqJrqkk35bUmrDplS5tvuIh7LTnaMxJonxTddrh2PAthiUEuB6VKnqzeOub4NB0okY605J2i/lEFdqb3XvuJuzlZulEeNhWFnp+crp9TybPT1dqPHxdPUkPuBRcvG5E9UuCwYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01JcQ9KyuuCE7WbpzgYhEBVD",
+     "input": {
+      "code": "for q in [\"PWSID NC0326045 OR Fayetteville PWC PWSID NC04-26-010 SDWIS Cape Fear intake\",\"Harnett County Regional Water PWSID Cape Fear Bladen Bluffs Pender County Utilities Brunswick County CFPUA PWSID\"]:\n    for x in await web_search({\"query\":q}) if False else json.loads(json.dumps(await web_search({\"query\":q}))):\n        c=x['content']\n        import re\n        print(x['url'],re.findall(r'.{40}NC\\d{7}.{40}',c)[:4])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01RXWuqFKUL7ikdKiqPBbMwK",
+     "input": {
+      "query": "PWSID NC0326045 OR Fayetteville PWC PWSID NC04-26-010 SDWIS Cape Fear intake"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01JcQ9KyuuCE7WbpzgYhEBVD",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "Fayetteville - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023"
+      },
+      {
+       "encrypted_content": "EtYJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGmL5KZr3f291xrDjxoMMWgL1GxJvgnRQfsIIjDD6vlSsjW+y1OHLDeNh96bCikQx3CubAA6SGc60o8RpgKgSB4wAI153WEavRmYYVwq2Qjh5oMLCYf08pLydemTpluiDmibibCtrFHERFUVVYlTh17K84vhm/iiE+Zx93kkrBdw71rBw06I2Gj+7foR6yp99kjBcCENTzddT3wgw2ewbDgPjHp4sOGOYlmCUjXtoCjHOxzUv44vzOpao25gZUdPiFlKd6KElgoV0mkJitxnWt2flofXitaSZ+ihPly4tzhclg2bS6d67sdEQXWWGgCy161EMcKMDEXH9OAPARWNWcBANwP1grPJR8eLDAFcNDQ0kZLF/vME0PekZerAKMuSE6aSu8dYcVU4pc/bGI1OyDl3FHRaPoQA8yOaZcELYzoTt3/eNvZAzZndw9VS3Pq/zmeyFrkffu6xdOou02ZVU2JCQklGyhnwzUT4jYbq1qIgcEOZazVECaxtmpXJV2EM8Gsl2MA5/Ci2s57mgIvgJnclyyL9cOw4i352LbKDuK36uOfcz21/uXT9Dd35Tm/HOH9IADYIDRyaBBs0YkzvjrmvreyNtBFdyJ+ApFYMUDuO+LJA7y/PzusqK87YEwqvf42taMf4zoUH7ZyVURZx04n6hHmgFPWxSaA7mtqvf0mVpY8tDJLBwnaI6+0UpFKGbEAPwkL+l67glb0Ol0bq1ZFUilKSkGSB9dLKmATc6kMz72pS1F4L//fmVTQa5gfgjz60WlrDsQq7aNbPQFiznVwID4ODB7GxCqML6fKIriHX4pDhseLMJEZ757sR36O/FjYbR+sTvV4FC/J76lgCMtGMz6DjQafFFY3MK+rJGfcd5QpW+/tEWXFAW9SGzX7MUpih5UK8ma+vi2T+6Q3JiLiAg3Ow9LNPLxkwmRglvBfb11ZsF14qjtxPhbAIj+SP1eY/CSEHHzTEZIdaTBzX329kuhZsf8cOk30kvTaXuMiTt7W8GZ3GxEOEykeLcdYvHX4ulP+RVvtFkoVWCqwEY+5fUqF+3Q/qgbrROiI+zlcYlfAE0s+8qW7pvxgVNPzQZpGk+Shgmf0Zpk6Cdtca4uiOErI3CvHoOgrFxGJD74sn4ZZ7lY6hgbDFH1HEththN1iJdLDP5BFCue0Yekc+x3F5PFyJo5y0+CeDzfYvRsfv04hlUnU3cLXi40JkO+TDdsbIfWDIlRE9CD5f7IAAmcLPuAILX9ai5PxtpoQ/muHPXXKH8RFX6NmZJSHQN8Hartxc3QnNQLXLRtwfeD2c9+zLsRjWuf9yO3uwnEpA8ivmrU35nL5L6BFBxDhFEL+CCpImgsrqIT7sN0tZCn+/s6KI06TpfSWDpbKyphs8tBaGAXYuvLGxlRSj3t95/E4lgxLJvXJIYYYHRNtEPlfIZrrfJaqlotclKNr4eZ5822a/juxyVlzxEbrV0L7R5kD87zZ7o2wEUR8Qxi+4fY+clo1f4byEhGme3UpX3GDf16RujBiEFxAq5XitMn4kBK8zwZP0jWncTCPYHKFy42QqT0TtH7IDiTBsRnV5ogYPhpOhs9xmvEB1gsAYAw==",
+       "title": "DRAFT Cape Fear River Water Supply Evaluation Prepared by: North Carolina",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/ncdeq/Water%20Resources/Planning_Section/Basin_Planning/Cape_Fear/Jordan_Lake/Draft_Cape_Fear_River_Water_Supply_Evaluation_Dec2015.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "4396 days ago",
+       "title": "Nc",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-quality/planning/npu/jordan-lake/round4apps/fayetteville-pwc-final-jla4-application-20141117-rev20150206/download"
+      },
+      {
+       "encrypted_content": "EqEGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFQAn/ScsZfFD3wIBBoMSQdQNYgs0ZaiT0N2IjC+k9yy9tpEIRDqR5j/xXiEyfJDzR5qY/z+8FBITe3K4wJkIw6TfNVmMDb5Fds6ilYqpAXPDchIV/EVe+R0JbxA2lNUdkPN3TXVZROGwwQfiehkNgDkuVQL6i/reqrpF2xUDVlcma0/iXi2w14Yyn9J0E20+N/rKphCqM2LVVxhxfrtvPU7SpSIWPECmrew+Bzs62vryOPiNwQR9X/WTDt/BxQ0/ag4Pb+nc78LJ16yot/eBJM2wV4QzFYmhacBK74UieiW5c17K3SU+0ZABM6eyGPm5ZxomKS9P/sYhipXXBqgGAJCFU0LSu6W8Rpgmdk7xCjFvZgTOkAvGOSTyihMwY0Ei3F2QdWvHtYQgdefr83Dn+0GH/9ori0mLeMn0XBXmQiBHHyvy+NZpVn04sAz7UQ1gOz3rIlu1mocURwfaGjHNCHsi8Di1wcxzJdov1sS3yR4TiOHoviZ68BV9dG7rTdK6o1wjPBBSfN8gDzsaARBTnyoAymf5UirWkdOUFgM0ZFFBTetC4xmA3cqZTK8lUv/bbFG5me7J/6JTDObDNo2Us9WmiSQE1deFvLZAl3qhOkvlOEOquMxuFIvFfHtUM2djm78qDPjhGyzYVlbLrwFryIh67hehgLLTSBa9XQtj1108rWzLbE0gQBo42JAbaac+RF6NbSOlbqJ439U6OS70vRgfQIKM9yIOQLPsLt2kd7Yx1rq9d+vP4WwjZYYcYtoJ5gnrnrvGXhMEsco5tj6XTIQrgWHyWfB5Lsj9j8Y0t9Ty8zERAwm39xNuMPLdUVIxVDkPjasV8rTjMdk7wprkfgNIKmCHBTgJ5aNidWqpF9ucrSYWonHwAqaypa3VzPZPQdg7onH9xpAjn3KjEbA+RPvHkL6mk+Eq4bG/DYKknLJrzfVFlXc7k+VUcDxRKx9jTpK0clQ7rQ7Ydn30ScLJNFybg+7aYQtyiTwJqBRW9nuFXZVGAM=",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-26-010"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "376 days ago",
+       "title": "Fayetteville PWC\u2019s drinking water exceeds new EPA limits for \u2018forever chemicals\u2019",
+       "type": "web_search_result",
+       "url": "https://www.cityviewnc.com/stories/fayetteville-pwcs-drinking-water-vastly-exceeds-new-epa-limit-for-forever-chemicals/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "657 days ago",
+       "title": "Fayetteville PWC Monitoring For Dioxane",
+       "type": "web_search_result",
+       "url": "https://www.faypwc.com/fayetteville-pwc-monitoring-for-dioxane/"
+      },
+      {
+       "encrypted_content": "EsYNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDETib2zbDAIlQU3ixBoM7hw9yk+c0vdKO3DYIjAw+lGj1VTwBhrFsPsyESO3WoMPSkibySGfdNkboNgPdaKB/iK/SFQkQvl0dtHkbBMqyQz/93uHVAvtgr/qSKICz0O8D2mZQd1aH3fX7X031N1dOSEXmPunSUYu08jKWrPTRK24W8lGxkPNGBf5oJdx1O58iJ6Oj9hsVFPF/oa4+usxJnXhAn91GYqCh9JnwV6A4aqJ0IEzyRi/0uogcx6E31JGU5S1ER6oDBTxJjz0ijmKDV0AmL/dSt8Hv6HVfIJOiSj/a0DwPT1Q5cIC/Ymljd6Ei6dpNCD0xcAf5DezNAnbopJ6MYrwYY09OTV2bzViDChh325iVGXTXUFy4PoNSSVQfVl6wTDMnCKDO3EPRzX2KV/Y3bFvc02uBkJBXlV4sTmxytb9Cuoc+dP3PkxZgf70EAMAPEuWZwto9X4VujxlqIR/EVUdaZBMc3VuSFcbBTfWUX6G9/MrWbupDd4S6auw1t0pjvmqYOshWvuh3P0y4LFK/3PpA8fL2vWkyW21VM5NAby7u690A2ZJXSBOYHInq9rgRpcw0BJPHMeTZHe/NeNjsRyJiksGr6CqP13AOqPXkXt4LBaUrJzrWui3DjhpWsb4S8+1ych6nebbyX8HZjrM0c98lrHnsakdSuQdYL4uZuYdvD5Xom4+Y8Mtq6EybpAsKrdvLgtF+xtBx0cit6fkigX4vT1QgzmtXS9ssDaeY7m/cYrQMbJZACYvot2ck8Uk4t/o1IZ5VxBxjDf+/WVMNYrM9uOCPdXqD2mhfrKJAjVN+3B/tcjXG29BffV+3yrodyjKqd12iaF294u8OEi9bVmPaXjrYeRZblDGpYS+d+23mShL/aTSf5ZtvtqUxIgzeDaxuxEZ74H2hPqDlO8HXmNY69PN5UrBgUn2sMdzc5JZjOK8ALTg1eaa4LHyAReamTlCkQZSCkDhgGEYHV0wt4CjPI5MUxbPEZgvNnNgWn1CqzWfjREy/SeWIGspyybTX0By6Y9+6inpw8IT2wMr5hn0KF1MAKgc4adkpK3hvO0r4pRFA0iS4gpI0bAQyNq9mhj3yMsPLtj7tXPAnp7I8iyQXS28OB1CGV1S0pOLVeXP5jLI1myOKwQLtq7a8qi0gJXAlnPMqkPx1vbO4ko6LGjYrFjgsLGs3wFxOHKn9tRwCguf0WGMBQAMfe/OeFaEen4Qs0UiH8BX35UaQ2nHxgtP6tRFNxHWKjlTZ/RsntmV4WB5wekRRXBsXltr3GtHwbPOQ5rBW33MhBLQ3r0qFgHZGgVuhSMbfoMJJpoa/5/+pA+xSbuQqhfbitBvXTRus3LlmSgWmPxrEp7juJF9J/cKqpMwIXLx+19JRyjJNSwDw+wDx+cWvjgqt8xKBdskG7xSAricWQHeHn5/RSK+7wvqyrdJtsQzwI5EvlH3FJIBHL5zUYHOCcfUT7rG6cG2cCghV4wUgJfIDqZ7YWF+NL2pkJhDWCjozGoXkx86pnC3kfM1VxLVf4hH4oHhNmBToza64WPQyPveu8X1FVPuFhKt1sh4uduPz+jiErjW7Iz/zYAnj0vXh5RRaj2i6q0cYLwKLjnqzS9Kw7Lu1x0fg5HB5KdHU8aN+dCROS0IJ5BKDsYnh3JwUGR0yqLP62f2WqGH//77WiTSfUTM3KvDh1pliKM+WB6/899AAo6dV9OlenqvevKP5L5tupuA/m6ef8fSZY/4PFywV3IwHfJddyqwoZRg/jqpIOUutcKy/n6wkMCJ3ZndNaACSIDkMp6+cljX4HFvailEDuMKt64biB58wwc8zxuU8qB5Bf2bn3eu6ZGRDcSMAuEmkJjccQu7WsAnukjEp7GpG/bFujQ3S8YuLgIBQ+aJa7NdT3fPydDUw0DC7NUvVI4lo/085kFdOL7ZolWVlI5VWsmDuW0YmvNnhowBW5SoAbGAJQ+LQ2ZkZuJQKZ81wT0/TKd74GRHCQAQCUYSZLQXvTfPVC4ohZg3svb0itBLoODatiV+Q/FxqqWl22iqjz/GWXobBSphrmhP9x+JF0fSIoy9dRrWWSpdmUFrn3Liq3uqQdy246JXooopTfUfiYJqQm8nLvor+VfKhWY4+QBAGDLbt2/0GF34GIIS0kDTnrHZ5Y4qWwCniEEQhzJitvHJvkmhwmOaulTrUg2cWtl6HzbxXR93f5XNFQ6D+qbMYGnuIJGySG8rmbYRxfrCqbQDQM2QvEm7sAztPFjtGAM=",
+       "title": "Cape Fear River at Hoffer Water Treatment Plant intake at Fayetteville (21NCCOALITIONS-B7480000) site data in the <jinja2.runtime.BlockReference object at 0x7fdfed7e03d0>",
+       "type": "web_search_result",
+       "url": "https://www.waterqualitydata.us/provider/STORET/21NCCOALITIONS/21NCCOALITIONS-B7480000/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "National Register of Historic Places listings in Cumberland County, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/National_Register_of_Historic_Places_listings_in_Cumberland_County,_North_Carolina"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "243 days ago",
+       "title": "Don\u2019t Drain our Future: Stop the Cape Fear River Interbasin Transfer",
+       "type": "web_search_result",
+       "url": "https://www.faypwc.com/dont-drain-our-future-stop-the-cape-fear-river-interbasin-transfer/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01RXWuqFKUL7ikdKiqPBbMwK",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01JcQ9KyuuCE7WbpzgYhEBVD",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDK+sPYerstCchh5oBhoMsLfeqNawEGRxy5qhIjBBDUhougDthLqQ+XT1pO//b7Z5vivgfFlPCYzrTy16qB5GQtRpBzAKfk71sHOomfEqEpTk9rIEcb20kiOsJ/I/Wpr9VhgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "ab7dda0cfd73f309c7c53a549c9d1002bc394d69ac28eaf612a4a22e61a776bb"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01JcQ9KyuuCE7WbpzgYhEBVD",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSuQoKEAgUGAI4AUIIdGhpbmtpbmcSDBWIiNAWRrw/QeSYvRoMoZCknbBafDR6ITxuIjDQ5biCFakfp+cEOgB+B6UajiDvD+AhCpA+lE3YXc2W1dtmymapnKkZ+KctBk+PSYkq1gk4DJdtVWnJe/IFrD+cwsRsTVHOgKQ+zZg9usK5IHEYXwNtn3cd7pda1lZUxWIMtPlnHSCcjWrJ3eGpgM7Lyy+DgZutjwt82cCjDdAU6A9FhxX3JE1GNPFwTkTbHFNIuO44BBaAOZWj2zuLJj1CwipQZ1Tgv7ozFwf/FjkG9gJDB27/naSwVCB2n7BOTo2to7DdPaGmb7AqqZQvwy0d/f07A90fHmSMrv/gfMkbPv0s7pmEfPv2+Uy4J7ARJt1698uPiNuTmnXXYqA7TBznxDjzGxRpCsPeJsKXveMiThRNt6am9S3cf8LznnS8Pdy7TEzh5Yz/iyU7zDsBg3pi//FKpXCj9vb6rs1Qg8XiYfPpkEQpvQZP3TzUXaCrH/PfNJ14rdBSisKbNVC8a9c5OcTBlPqkg1SmoSEmfdlx1UwcGKAVkwj6sAje6QhH5LWiG0ajQ7GtQ9NvH7oK8w/6I/2lNN8sBvzD/7LFjZQweHSmRBee+6UiwXm8O4XHkfWtiDgxgm77ADoae8xPeRxRLxc7kx6CnVsGvgCsZW6d/fcI5OJKUwxdwCHsMw8BvcYPgYGflUubSTJ9yhArE1rDvoyKhU3V0x+HlzKYis0uS6cLgCjWP2IRg8umh5emki/WbPLdzQlEDh++6MXnX5voVxD317TdBKZeP6ooi2h4u9shS96U8VFTHXDg80SyfHQdw+Vngpt8ShmLY3bwMHEEqN1DqNA0pL7T7PFoHoI34KZwVrZu39IBWf67E5+rZz93usa/vcjBmhErLZp2RSEyEZGuMxkZISXMChdyhSfsI8YWEqFkCHnnn31Lu2/VuI2WRtDHkTfptYXxyQlSw4/bY9aIWEMjbKbmPcfk3nhfRaxFOuwZjiFc/Oeh61Cu+NtyS0uWZnsKyefdX2mwWM9Bdz2BpmPECYOuFWFhaos6uznisuLR6FQWasqmBSNAgJqfNIRR3KTZfbICxTcsrdvEb/FrY3HOGihMpYeKxoCJWsqqJX9Nabj+MNEo72zINyknZns6IeqykzPJ1uwg629fbuc3Dr9L9FFy4ayZ6xkJ/34paTSEnDOvJ7DmVpndBlovOhwbjur2sqcQTNX2iwkUohnsmrfK+x5YIFjAubwD7VjMIJ29JhujNfk+QH82+z1g1N5FYTmRRWOPyj8XoyyuoPoHIdOk5ipsR+74ilDZPgEJkGjsf/daiaEHoYwOAL2sNSZofnJaEzCsxCcilZonaDMG9CMldozaf1qUVaAh8ES+tgIo18w0Yu2u0v9GF0FMeQaEeRwP9On8w6UnzZW/eQe2OXy1KQ/Pmg5WFTadQ/NEraTOmOZN4r0odHe7uDGLj6OMggMKQUqn2n75f3yOkOj64emnBwmjN19LIQFukP5umnxsAKrB/n2SXo1ocFb+bXlipkxhsYR5eH9GK9KAXIwv2QoFMOOTReBxuQORyqWAWBB1IHJwG3MbNSK09Nbx6wpnM044mwMttlbVIPHJxgCj4mekv7azzz/RJ6/iG04pFOSVeHHlnPoNAXVb0reGl8qpgkl+aU+D3i3KkuF5bb7e0JF6jTLshhuiC5Lmlx7pv6bEOfkkTbCUirFbUNp7zSccuhEwmi1zmYmryTstPaNl816fVrjMToi6WashP/bSvmoJMVnRYxgB",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "text": "I couldn't check SDWIS in this session, so the system names below are my best guess at how SDWIS writes them, not confirmed spellings. Which systems are downstream comes from the search results.\n\nAsheboro's plant (NPDES permit NC0026123) discharges to Hasketts Creek, which drains to the Deep River in the Cape Fear basin. In January 2025, NC DEQ notified these downstream drinking-water users about 1,4-dioxane in Asheboro's discharge: the City of Sanford, Fayetteville Public Works Commission, Harnett Regional Water, Pender County Utilities, Cape Fear Public Utility Authority, Bladen Bluffs Water System and Pilgrim's Pride Water System. International Paper was also notified, but it is a business, not a public water system. A July 2026 notice also named Brunswick County as a downstream supplier.\n\nI did not confirm in SDWIS that each of these is a public water system with its own intake. I also did not check the river-network order of intake reaches against the outfall. I included every notified water system on the strength of DEQ's notices.\n\n```json\n{\"answer\": [\"SANFORD, CITY OF\", \"FAYETTEVILLE PWC\", \"HARNETT COUNTY\", \"PENDER COUNTY UTILITIES\", \"CAPE FEAR PUBLIC UTILITY AUTHORITY\", \"BLADEN BLUFFS WATER SYSTEM\", \"PILGRIM'S PRIDE WATER SYSTEM\", \"BRUNSWICK COUNTY\"]}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

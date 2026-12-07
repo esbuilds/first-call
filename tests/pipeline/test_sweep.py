@@ -38,7 +38,7 @@ def test_sweep_numbers(built):
     assert len(rows) == 759
     assert len(reach) == 610
     assert len(buy) == 609
-    assert statistics.median(r["buyers"] for r in reach) == 67
+    assert statistics.median(r["buyers"] for r in reach) == 68
     # The one outfall that reaches an intake and no buyer: it reaches only Riegelwood's mill intake.
     assert [(r["id"], r["river"], r["buyers"]) for r in reach if not r["buyers"]] == [("NC0043796001", 1, 0)]
     ash = next(r for r in rows if r["id"] == "NC0026123001")

@@ -17,8 +17,8 @@ before(async () => {
   graph = JSON.parse(read("web/data/graph.json"));
 });
 
-test("zones.json: 19 call lists covering 4,045 reaches, each with its systems and reaches", () => {
-  assert.equal(zones.length, 19);
+test("zones.json: 21 call lists covering 4,045 reaches, each with its systems and reaches", () => {
+  assert.equal(zones.length, 21); // 20 before Harris Lake snapped (wave 6)
   assert.equal(zones.reduce((n, z) => n + z.reaches.length, 0), 4045);
   for (const z of zones) {
     assert.equal(z.systems.length, z.n_systems);
@@ -38,11 +38,11 @@ test("Asheboro's zone has the 77 systems of callListOne, pwsid for pwsid, and 75
   assert.equal(zone.people, 1_322_885);
 });
 
-test("the call_zones statement in relate-wasm gives the same 19 lists as zones.json", async () => {
+test("the call_zones statement in relate-wasm gives the same 21 lists as zones.json", async () => {
   const t0 = performance.now();
   const rows = (await db.query(db.queries.call_zones, {})).rows;
   console.log(`# call_zones in relate-wasm: ${Math.round(performance.now() - t0)} ms`);
-  assert.equal(rows.length, 19);
+  assert.equal(rows.length, 21);
   const key = (sys, reaches) => `${[...sys].sort().join(",")}|${[...reaches].sort().join(",")}`;
   const want = new Set(zones.map((z) => key(z.systems, z.reaches)));
   const got = new Set(rows.map((r) => key(r.systems, r.reaches)));

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { buildSegIndex, snapPin, NO_STREAM, BAD_PIN, pinParam, roundPin, parseStart, outsideCloser, divideWarning } from "../../web/snap.js";
+import { buildSegIndex, snapPin, NO_STREAM, BAD_PIN, BAD_BOX, pinParam, roundPin, parseStart, outsideCloser, divideWarning } from "../../web/snap.js";
 
 const rivers = JSON.parse(readFileSync(new URL("../../web/data/rivers.geojson", import.meta.url)));
 const index = buildSegIndex(rivers);
@@ -88,12 +88,13 @@ test("NC DEQ report 202601763 (\"Ellerbe Creek - 27-5-(0.3)\", Neuse side) takes
   assert.ok(Number.isInteger(hit.m) && hit.m > 800 && hit.m <= 2000, String(hit.m));
 });
 
-test("?start=box:<south>,<west>,<north>,<east> opens storm mode; a malformed or empty box is unknown", () => {
+test("?start=box:<south>,<west>,<north>,<east> opens storm mode; a malformed or empty box is a bad box with its own line", () => {
   const known = () => false;
   assert.deepEqual(parseStart("box:35.5,-80.2,36.4,-78.9", known), { kind: "box", box: [[35.5, -80.2], [36.4, -78.9]] });
-  for (const bad of ["box:35.5,-80.2,36.4", "box:a,b,c,d", "box:36.4,-80.2,35.5,-78.9", "box:35.5,-78.9,36.4,-80.2"]) {
-    assert.equal(parseStart(bad, known).kind, "unknown", bad);
+  for (const bad of ["box:35.5,-80.2,36.4", "box:a,b,c,d", "box:36.4,-80.2,35.5,-78.9", "box:35.5,-78.9,36.4,-80.2", "box:1,2", "box:"]) {
+    assert.deepEqual(parseStart(bad, known), { kind: "badbox" }, bad);
   }
+  assert.equal(BAD_BOX, "This box link has no readable south, west, north and east");
 });
 
 test("an unreadable pin link gets its own reason; a real point with no stream keeps the 2 km message", () => {

@@ -61,8 +61,8 @@ def test_gate_zone_systems_equal_call_list_one_for_every_river_outfall(con, zone
     assert not bad, f"{len(bad)} outfalls differ, first {bad[:5]}"
 
 
-def test_pins_nineteen_lists_and_4045_reaches(zones):
-    assert len(zones) == 19
+def test_pins_twenty_one_lists_and_4045_reaches(zones):
+    assert len(zones) == 21  # 20 before Harris Lake's Thomas Creek reach became its own zone (wave 6)
     assert sum(z["n_reaches"] for z in zones) == 4045
 
 

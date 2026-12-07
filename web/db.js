@@ -70,6 +70,40 @@ export function writeOperators(plan) {
   return found;
 }
 
+// ---- Edit stop (wave 6 A). Edit runs go to a worker (edit-worker.js); the page ends it at EDIT_STOP_MS.
+// A path query with no bound on its paths runs 60 to 90 s on relate-wasm 1.1.0 and 1.5.0 and then traps
+// ("unreachable"), and a trapped instance answers nothing again, so the worker is replaced either way. A chain
+// of 20,000 "+ 1" traps both versions in milliseconds, which the checks use for the early-trap path.
+export const EDIT_STOP_MS = 5000;
+export const EDIT_STOP = "Stopped after 5 s. If it's a path pattern, add ALL SHORTEST or anchor both ends.";
+export const EDIT_TRAP = "Relate gave up on that query (the engine trapped). The next run gets a fresh engine.";
+
+// The Edit view's one-click examples (judge.md J3): each fills the box, clears the params and runs in the
+// worker. All three return rows well under 30 ms on 1.1.0 and 1.5.0 (sales about 5 to 10 ms, the others under 2). Rows come in name or label order, never ranked.
+export const EDIT_EXAMPLES = {
+  sales: "// Sales one deep: systems with their own intake, and each system that buys straight from one\n"
+    + "MATCH (:Intake)<-[:OPERATES]-(u:Utility)<-[s:BUYS_FROM]-(b:Utility)\n"
+    + "RETURN DISTINCT u.name AS seller, b.name AS buyer, s.availability AS availability\nORDER BY seller, buyer",
+  brunswick: "MATCH (b:Utility)-[s:BUYS_FROM]->(u:Utility {name: 'BRUNSWICK COUNTY WATER SYSTEM'})\n"
+    + "RETURN b.name AS buyer, b.pwsid AS pwsid, s.availability AS availability\nORDER BY buyer",
+  // ponytail: labels(n), not labels(n)[0]: the whole list keeps the count fast path on 1.5.0 (0.1 ms against 12 to 23).
+  labels: "MATCH (n)\nRETURN labels(n) AS labels, count(*) AS nodes\nORDER BY labels",
+};
+
+/** Whether an error from relate-wasm means its instance is dead. A copy of isWasmTrap in relate-wasm 1.5.0's trap.js, so 1.1.0 gets it too. */
+export function isTrap(err) {
+  if (err instanceof WebAssembly.RuntimeError) return true;
+  if (!(err instanceof Error)) return false;
+  return /unreachable|memory access out of bounds|call stack exhausted|maximum call stack size|too much recursion|recursive use of an object/i.test(err.message);
+}
+
+/** "Relate couldn't parse that: <engine message>" for an engine syntax error, else null. The echo drops the guard's EXPLAIN prefix and moves its caret to match. */
+export function parseError(message) {
+  const m = /^relate: syntax error: ([\s\S]*)$/.exec(message);
+  if (!m) return null;
+  return `Relate couldn't parse that: ${m[1].replace(/^( *)EXPLAIN /m, "$1").replace(/^ {8}( *\^)$/m, "$1")}`;
+}
+
 // A failed fetch names the file, whether the server answered with an error or never answered.
 async function fetchOk(url, what) {
   let r;
@@ -95,10 +129,14 @@ export async function openDb(opts = {}) {
   const queriesP = opts.queries ? null : json("data/queries.json");
   graphP?.catch(() => {});
   queriesP?.catch(() => {});
+  // The compiled module is kept so the Edit view's worker (edit-worker.js) gets its own instance without a
+  // second fetch or compile. opts.wasm is bytes in Node, the page's compiled module in that worker.
+  let wasmModule = opts.wasm;
   if (opts.wasm) initSync({ module: opts.wasm });
   else {
     const wasm = await fetchOk(new URL("./vendor/relate-wasm/relate_bg.wasm", import.meta.url), "vendor/relate-wasm/relate_bg.wasm");
-    await init({ module_or_path: wasm });
+    wasmModule = await WebAssembly.compileStreaming(wasm);
+    await init({ module_or_path: wasmModule });
   }
   const graph = opts.graph ?? (await graphP);
   const queries = opts.queries ?? (await queriesP);
@@ -126,11 +164,15 @@ export async function openDb(opts = {}) {
     queries,
     loadMs,
     counts: graph.counts, // the page footer reads these, so a cold load fetches graph.json once
+    // ponytail: the parsed graph stays in memory (a few tens of MB) so the Edit worker builds from it
+    // with no second graph.json request. Drop it after the worker is built if memory ever matters.
+    graph,
+    wasmModule,
     /** opts.profile: run it as PROFILE (the statement still executes) and return the engine's plan tree too. */
     async query(cypher, params, { profile = false } = {}) {
       if (!profile) {
         const r = exec(cypher, params);
-        return { rows: r.rows, ms: r.elapsed_ms };
+        return { rows: r.rows, ms: r.elapsed_ms, ...(r.plan && { plan: r.plan }) }; // EXPLAIN plans for web/engine.js guard
       }
       const r = exec(`PROFILE ${cypher}`, params);
       return { rows: r.rows, ms: r.elapsed_ms, plan: r.plan };
@@ -140,25 +182,33 @@ export async function openDb(opts = {}) {
      * {ok: false, refused, error}: refused is true when the guard stopped it before it ran, false when
      * the engine failed while running a statement the guard let through.
      * profile: run it as PROFILE and return the plan tree (the statement still runs, so the guard applies).
+     * recorded: a statement from a committed recording (eval.html's Rerun all), not typed text. The keyword scan is
+     * on for every write word but CALL, since the recorded statements call the read-only full-text index and use CALL { }
+     * subqueries. In the plan check a ProcedureCall passes only when every CALL in it is that full-text query, and a
+     * CallSubquery passes because the keyword scan found no write inside it (a SET inside CALL { } plans as the
+     * CallSubquery alone). Any other write operator is still refused.
      */
-    async editRun(cypher, params, { profile = false } = {}) {
+    async editRun(cypher, params, { profile = false, recorded = false } = {}) {
       const text = String(cypher ?? "").trim();
       if (!text) return { ok: false, refused: true, error: "Nothing to run." };
-      const word = keywordHit(text);
+      const word = keywordHit(recorded ? text.replace(/\bCALL\b/gi, " ") : text);
       if (word) return { ok: false, refused: true, error: `Not run: ${word} would change the graph. Edits run read-only in this tab.` };
       let ex;
       try {
         ex = exec(`EXPLAIN ${text}`, params);
       } catch (err) {
-        return { ok: false, refused: true, error: `Not run: the engine could not plan it, so it cannot be checked. ${err.message}` };
+        if (isTrap(err)) return { ok: false, refused: false, trap: true, error: EDIT_TRAP };
+        return { ok: false, refused: true, error: parseError(err.message) ?? `Not run: the engine could not plan it, so it cannot be checked. ${err.message}` };
       }
       if (!ex.plan?.root) return { ok: false, refused: true, error: "Not run: EXPLAIN gave no plan, so it cannot be checked." };
-      const writes = writeOperators(ex.plan);
+      const fulltextOnly = recorded && (scrubLiterals(text).match(/\bCALL\s+[\w.]+/gi) ?? []).every((c) => /^CALL\s+db\.index\.fulltext\.queryNodes$/i.test(c));
+      const writes = writeOperators(ex.plan).filter((op) => !(fulltextOnly && op === "ProcedureCall") && !(recorded && op === "CallSubquery"));
       if (writes.length) return { ok: false, refused: true, error: `Not run: its plan has ${[...new Set(writes)].join(", ")}, which would change the graph. Edits run read-only in this tab.` };
       try {
         const r = exec(profile ? `PROFILE ${text}` : text, params);
         return { ok: true, columns: r.columns ?? [], rows: r.rows, ms: r.elapsed_ms, plan: profile ? r.plan : undefined };
       } catch (err) {
+        if (isTrap(err)) return { ok: false, refused: false, trap: true, error: EDIT_TRAP };
         return { ok: false, refused: false, error: err.message };
       }
     },

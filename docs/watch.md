@@ -18,6 +18,6 @@ The copy committed on 2026-11-28 holds 104 reports. A report is routed only when
 
 ## When a record exists
 
-State law asks the owner of a discharge of 1,000 gallons or more to report it "no later than 24 hours after the owner or operator has determined that the discharge has reached the surface waters" (G.S. 143-215.1C(a1)). In the 2026-11-28 copy, the 3 routed reports that started after DEQ loaded the layer in bulk (Nov 1, 2026) entered the feed 22 to 26 hours after they started. Reports that started before the bulk load carry the load's time, so the page shows "in DEQ's Nov 1 bulk load" for them instead of a time.
+State law asks the owner of a discharge of 1,000 gallons or more to report it "no later than 24 hours after the owner or operator has determined that the discharge has reached the surface waters" (G.S. 143-215.1C(a1)). The page computes, from the copy on screen, how many hours the routed reports that started after DEQ loaded the layer in bulk (Nov 1, 2026) took to enter the feed. In the 2026-11-28 copy, its 3 such reports took 22 to 26 hours. Reports that started before the bulk load carry the load's time, so the page shows "in DEQ's Nov 1 bulk load" for them instead of a time.
 
 The river can pass the nearest intakes below a report before DEQ's record of it exists. A record is most use to systems further down the river and to the buyers behind them.

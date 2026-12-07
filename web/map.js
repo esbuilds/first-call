@@ -4,14 +4,17 @@ import { esc } from "./esc.js";
 const L = globalThis.L;
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+// The map is drawn on its own dark plate: --map-<name> where the page sets one, else the page's --<name>.
+const mapVar = (name) => css(`--map-${name}`) || css(`--${name}`);
 const ll = ([lon, lat]) => [lat, lon];
 
 export function createMap(el, { nc, rivers, intakes }) {
   const renderer = L.canvas({ padding: 0.3 });
   const map = L.map(el, { renderer, preferCanvas: true, zoomSnap: 0.25, attributionControl: false, minZoom: 6, maxZoom: 14 });
   new ResizeObserver(() => map.invalidateSize()).observe(el); // the Cypher drawer changes the map's height
-  const c = { land: css("--land"), line: css("--line"), hydro: css("--hydro"), sewer: css("--sewer"), casing: css("--casing") || "#fff",
-    water: css("--water"), tidal: css("--tidal"), ink: css("--ink"), muted: css("--muted") };
+  // halo rings a filled dot against the land; hollow fills an open one.
+  const c = { land: mapVar("land"), hydro: mapVar("hydro"), sewer: mapVar("sewer"), casing: mapVar("casing") || "#fff",
+    water: mapVar("water"), tidal: mapVar("tidal"), ink: mapVar("ink"), muted: mapVar("muted"), halo: mapVar("halo") || "#fff", hollow: mapVar("hollow") || "#fff" };
 
   const allLines = rivers.features.flatMap((f) => f.geometry.coordinates.map((line) => line.map(ll)));
   map.fitBounds(L.latLngBounds(allLines.flat())); // the view is the rivers' own extent, so no second bounding box lives here
@@ -19,8 +22,8 @@ export function createMap(el, { nc, rivers, intakes }) {
   // The NC outline is drawn darker than --line (a UI border color) so the state reads as a shape on video.
   L.geoJSON(nc, { renderer, interactive: false, style: { color: c.tidal, weight: 1.2, fillColor: c.land, fillOpacity: 1 } }).addTo(map);
   // Every reach in one polyline: one canvas path is far cheaper to draw than 6,521 layers, one per segment.
-  // 0.8 px at low opacity: a 0.5 px hairline shimmers after H.264 compression.
-  L.polyline(allLines, { renderer, interactive: false, color: c.hydro, weight: 0.8, opacity: 0.4 }).addTo(map);
+  // 0.8 px, not a 0.5 px hairline, which shimmers after H.264 compression; 0.55 so the network reads on the plate.
+  L.polyline(allLines, { renderer, interactive: false, color: c.hydro, weight: 0.8, opacity: 0.55 }).addTo(map);
 
   // Lettering. Nothing is placed by hand: towns sit at their Census Gazetteer internal points (data/places.json),
   // and river names follow the named reaches in rivers.geojson. Every name takes the first spot that clears the
@@ -291,7 +294,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     lightIntake(id) {
       const m = intakeMarks.get(id);
       if (!m) return;
-      m.setStyle({ radius: 6.5, weight: 2, color: "#fff", fillColor: c.water, fillOpacity: 1 });
+      m.setStyle({ radius: 6.5, weight: 2, color: c.halo, fillColor: c.water, fillOpacity: 1 });
       m.bringToFront();
     },
     /** Upstream of a tap: the river above its intakes (lines of [lon, lat]) and every permitted outfall on it.
@@ -302,8 +305,8 @@ export function createMap(el, { nc, rivers, intakes }) {
       L.polyline(line, { renderer, interactive: false, color: c.water, weight: 2.4, lineCap: "round" }).addTo(lit);
       for (const d of [...dots].sort((a, b) => a.major - b.major)) {
         L.circleMarker([d.lat, d.lon], d.major
-          ? { renderer, radius: 5, weight: 1.5, color: "#fff", fillColor: c.ink, fillOpacity: 1 }
-          : { renderer, radius: 2.6, weight: 0.8, color: c.ink, fillColor: "#fff", fillOpacity: 1 })
+          ? { renderer, radius: 5, weight: 1.5, color: c.halo, fillColor: c.ink, fillOpacity: 1 }
+          : { renderer, radius: 2.6, weight: 0.8, color: c.muted, fillColor: c.hollow, fillOpacity: 1 })
           .bindTooltip(esc(d.label)).addTo(pipes);
       }
     },
@@ -324,11 +327,11 @@ export function createMap(el, { nc, rivers, intakes }) {
     showSweep(dots, on = true) {
       sweepLayer.clearLayers();
       if (!on) return sweepLayer.remove();
-      const fill = [null, css("--sweep1"), css("--sweep2"), css("--sweep3")];
+      const fill = [null, mapVar("sweep1"), mapVar("sweep2"), mapVar("sweep3")];
       for (const d of [...dots].sort((a, b) => a.bin - b.bin)) {
         L.circleMarker([d.lat, d.lon], d.bin
-          ? { renderer, radius: 4, weight: 1.5, color: "#fff", fillColor: fill[d.bin], fillOpacity: 1 }
-          : { renderer, radius: 3.5, weight: 1.2, color: c.muted, fillColor: "#fff", fillOpacity: 1 })
+          ? { renderer, radius: 4, weight: 1.5, color: c.halo, fillColor: fill[d.bin], fillOpacity: 1 }
+          : { renderer, radius: 3.5, weight: 1.2, color: c.muted, fillColor: c.hollow, fillOpacity: 1 })
           .bindTooltip(esc(d.label)).addTo(sweepLayer);
       }
       sweepLayer.addTo(map);
@@ -343,10 +346,10 @@ export function createMap(el, { nc, rivers, intakes }) {
       for (const i of order) {
         const lines = zones[i].flatMap((id) => segLines.get(id) ?? []);
         if (!lines.length) continue;
-        if (i === lit) L.polyline(lines, { renderer, interactive: false, color: c.ink, weight: 8, opacity: 0.55 }).addTo(zoneLayer);
+        if (i === lit) L.polyline(lines, { renderer, interactive: false, color: c.halo, weight: 8, opacity: 0.55 }).addTo(zoneLayer);
         L.polyline(lines, i === lit
-          ? { renderer, interactive: false, color: css("--water"), weight: 4.5, opacity: 1 }
-          : { renderer, interactive: false, color: `hsl(${(i * 137.508) % 360} 34% 50%)`, weight: 2.2, opacity: 0.85 }).addTo(zoneLayer);
+          ? { renderer, interactive: false, color: c.water, weight: 4.5, opacity: 1 }
+          : { renderer, interactive: false, color: `hsl(${(i * 137.508) % 360} 34% 62%)`, weight: 2.2, opacity: 0.85 }).addTo(zoneLayer);
       }
       zoneLayer.addTo(map);
       for (const m of intakeMarks.values()) m.bringToFront();
@@ -374,14 +377,14 @@ export function createMap(el, { nc, rivers, intakes }) {
     showSources(box, points) {
       L.rectangle(box, { renderer, color: c.ink, weight: 1.5, dashArray: "6 5", fill: true, fillColor: c.ink, fillOpacity: 0.04, interactive: false }).addTo(result);
       for (const p of points) {
-        L.circleMarker([p.lat, p.lon], { renderer, radius: 4.5, weight: 1.5, color: "#fff", fillColor: c.sewer, fillOpacity: 1 })
+        L.circleMarker([p.lat, p.lon], { renderer, radius: 4.5, weight: 1.5, color: c.halo, fillColor: c.sewer, fillOpacity: 1 })
           .bindTooltip(esc(p.label)).addTo(top);
       }
     },
     /** lines are plain text (buyer name, "buys from" seller), escaped and shown one per line. */
     pipe(from, to, lines, pwsid) {
       const line = L.polyline([from, to], { renderer, interactive: false, color: c.water, weight: 1.2, opacity: 0.6, dashArray: "5 4" }).addTo(pipes);
-      const dot = L.circleMarker(to, { renderer, radius: 4, weight: 1.5, color: c.water, fillColor: "#fff", fillOpacity: 1 })
+      const dot = L.circleMarker(to, { renderer, radius: 4, weight: 1.5, color: c.water, fillColor: c.hollow, fillOpacity: 1 })
         .bindTooltip(lines.map(esc).join("<br>")).addTo(pipes);
       if (pwsid) pipeOf.set(pwsid, [line, dot]);
     },
@@ -404,7 +407,7 @@ export function createMap(el, { nc, rivers, intakes }) {
       map.invalidateSize({ pan: false }); // the Cypher drawer may have just resized the map; the ResizeObserver fires later
       const bounds = L.latLngBounds(points);
       const box = el.getBoundingClientRect(), card = caption?.getBoundingClientRect();
-      const pad = 28;
+      const pad = box.width > 600 ? 56 : 28; // room for a town's lettering beside the start on a wide map
       // ponytail: the card's height changes per beat and is measured before the new beat's text lands, so floor it.
       // The card only costs room where it actually overlaps the map (at phone widths it can sit below it).
       const over = card && card.top < box.bottom && card.bottom > box.top;
@@ -445,12 +448,12 @@ export function showTrace(m, t) {
   }
   layer.clearLayers();
   if (!t) return layer.remove();
-  const ink = css("--ink"), sewer = css("--sewer");
+  const ink = mapVar("ink"), sewer = mapVar("sewer"), halo = mapVar("halo") || "#fff", hollow = mapVar("hollow") || "#fff";
   for (const line of t.lines) L.polyline(line.map(ll), { interactive: false, color: sewer, weight: 5, opacity: 0.85, lineCap: "round" }).addTo(layer);
-  for (const d of t.dots) L.circleMarker([d.lat, d.lon], { radius: 4, weight: 1.5, color: "#fff", fillColor: sewer, fillOpacity: 1 }).bindTooltip(esc(d.label)).addTo(layer);
+  for (const d of t.dots) L.circleMarker([d.lat, d.lon], { radius: 4, weight: 1.5, color: halo, fillColor: sewer, fillOpacity: 1 }).bindTooltip(esc(d.label)).addTo(layer);
   for (const s of t.samples) {
     L.circleMarker([s.lat, s.lon], { radius: s.state === "ask" ? 8 : 6, weight: s.state === "ask" ? 3 : 2, color: ink,
-      fillColor: s.state === "found" ? ink : "#fff", fillOpacity: 1 }).bindTooltip(esc(s.label)).addTo(layer);
+      fillColor: s.state === "found" ? ink : hollow, fillOpacity: 1 }).bindTooltip(esc(s.label)).addTo(layer);
   }
   layer.addTo(m.leaflet);
 }

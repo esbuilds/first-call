@@ -1,44 +1,45 @@
 # Devpost gallery: images and captions
 
-Upload in this order, simplest frame first: 03, 14, 07, 08, 10, 01, 12, 13, 11, 09, 02, 04, 05 (06 is held for an agent replay). Paste each caption under its image; each is 20 words or fewer. Every image is 1440 x 900 and under 400 KB. Images 11 to 13 use the fixed "Hours at" choices, never the live one. All twelve images were re-captured on 2026-11-26 after the chart restyle (wave 3 A), with builder B's answer strip in the screen frames. All come from the page served locally in headless Chrome, with no key and no network. Nothing in any frame was edited; image 5 places the two printed pages side by side on a plain background.
+Upload in file order, 01 to 13, and paste each caption under its image. Each caption is 20 words or fewer. Every image is 1440 x 900 and under 400 KB. All thirteen were captured on 2026-12-02 (wave 7 J), after the calm layout, the dark map plate and the de-AI pass, by one command:
+
+    /usr/bin/python3 tools/gallery.py
+
+It serves web/ on 127.0.0.1, opens each frame in headless Chrome with every other request aborted (no key, no network, no model calls), waits on the page's own done signal, and refuses to save a frame whose key line isn't on screen. Image 02 runs with the browser reporting itself offline, so Source check answers from its recorded responses and says so. Image 09 is the schema figure, rendered from docs/img/schema.svg by `tools/schema_figure.py --png`. Nothing in any frame was edited. The thumbnail (`thumbnail.png`, `/usr/bin/python3 tools/logo.py --thumbnail`) is separate: the river Asheboro's list walks, 10 and 77 with their labels and the people served, no text under 13 px at the gallery's 268 px width.
 
 | File | Caption | The number, and the test that pins it |
 |---|---|---|
-| `01.png` | Oak Island buys water from Brunswick County, downstream of Asheboro: one click opens its path and the proving statement. | 77 systems: `test_call_list_one_counts_the_77` (tests/pipeline/test_hero.py) |
-| `02.png` | Raleigh draws from the Neuse, so "Check a system" answers no path. | No path to Raleigh: `test_no_path_to_raleigh` (tests/pipeline/test_hero.py) and "reachCheck: no path to Raleigh, path to a reached utility; radiusContrast numbers" (tests/web/calllist.test.mjs) |
-| `03.png` | A 50-mile circle around the outfall holds 51 intakes, and only 2 of the 10 systems the notice names. | 51, 2 and 2 of 10: "reachCheck: no path to Raleigh, path to a reached utility; radiusContrast numbers" (tests/web/calllist.test.mjs) |
-| `04.png` | Close Sanford's intake in the tab: 4 buyers, 9,026 people served, have no other permanent seller in SDWIS. | 4 buyers and 9,026 people: `test_stranded_buyers_of_sanford_are_the_direct_four` (tests/pipeline/test_hero.py) |
-| `05.png` | The call list prints as a two-page call sheet, each system with its public administrative contact from SDWIS. | 77 rows with a phone column: "callListOne rows carry the SDWIS phone: 77 for Asheboro, most with a number, all in the (919) 777-1800 form" (tests/web/calllist.test.mjs); letter paper: "the print sheet: US letter, the warning labels kept, and the footer counts from graph.json" (tests/web/page.test.mjs) |
-| `06.png` | PENDING. A keyless agent replay, opened from a `?ask=` deep link. | Lane A's replay test, once its branch is merged. |
-| `07.png` | Flip it: from Oak Island's tap, up the sales and back up the river, 609 permitted outfalls upstream. | 609 and 46: `test_upstream_of_oak_island_numbers` (tests/pipeline/test_hero.py) and "upstreamOf: Oak Island has 609 permitted outfalls upstream, 46 major, nearest 7.8 km above Brunswick County's intake" (tests/web/calllist.test.mjs) |
-| `08.png` | Relate's own PROFILE plan for the call list, run in the browser tab: 14 operators, each with rows and time. | 14 operators, 77 rows: "PROFILE call_list_one for Asheboro: 77 rows and a relate.plan/v1 tree, ProduceResults down to a NodeIndexSeek on Outfall(id)" (tests/web/wasm_smoke.test.mjs) |
-| `09.png` | Storm mode: 29 major outfalls as starting points of one statement reach 86 systems serving 1,793,911 people. | 29, 86, 1,793,911 and 23: "the README's storm link, ?start=box:35.5,-80.3,36.4,-78.8: 29 sources, 86 systems, 1,793,911 people, Sanford first, reached by 23" (tests/web/calllist.test.mjs) |
-| `10.png` | Nineteen call lists cover the basin: the river colored by list, and Asheboro's 77 systems shared by 757 reaches. | 19 lists, 757 reaches: tests/pipeline/test_zones.py (the gate: every outfall's zone equals its call_list_one, pwsid for pwsid) |
-| `11.png` | A drill on Asheboro's list: Brunswick County has acknowledged; Oak Island, which buys water from it, is still open. | Brunswick County acknowledged, Oak Island still open: "drill: each system closes only on its own acknowledgment, a new revision reopens all 77, and the agent's reads do not change" (tests/web/drill.test.mjs) |
-| `12.png` | At July 10's recorded flows, Sanford's intake is 285 hours from the outfall, not 110. Gauges show on the map. | 285 h and 110 h: "clockAt: Asheboro at the flows from July 10, 2026 puts Sanford at 285 h (mean 110); a pin works too" (tests/web/calllist.test.mjs) and tests/pipeline/test_flow.py |
-| `13.png` | Diesel in a Greensboro creek, November 16: 78 systems. At November 24's flow, Pittsboro is 7.4 days downstream, not 3.4. | 78 systems: "the README's deep links: ..." (tests/web/pages.test.mjs); 7.4 and 3.4 days: "clockAt: the Greensboro diesel pin at November 24's flow puts Pittsboro at 7.4 days (3.4 at mean flow), the video's numbers" (tests/web/calllist.test.mjs) |
-| `14.png` | The whole graph in one picture: 9 labels and 11 relationship types, each count read from the store and tested. | every count: tests/pipeline/test_schema_figure.py (regenerates docs/img/schema.svg from store/first-call.rl) |
+| `01.png` | The notice named 10 systems downstream of Asheboro's outfall; the other 67 of 77 are reached through water sales. | 10: `test_asheboro_river_only` (tests/pipeline/test_hero.py, the 10 river systems are the notice's); 77, and 67 as 40 + 25 + 2 by sales depth: `test_asheboro_with_buyers` (same file) |
+| `02.png` | Source check, with the network off: 139 of 139 links match EPA and USGS responses recorded December 2. | 139 of 139 and the date: tools/check_second.py (counter line with EPA and USGS aborted) and tools/check_cro.py (card and proof line against web/data/second-opinion.json) |
+| `03.png` | One minimal set: 143 of 19,046 relationships give the same list. With only those 143 left, removing any changes it. | 19,046 and 143: "Asheboro: 19,046 relationships, 143 hold up the list (66 / 10 / 67), 143 of 143 change it" (tests/web/holds.test.mjs) |
+| `04.png` | As EPA's records stood on July 23, 2021: 77 systems, but not the same 77; 6 joined since, 6 left. | 77, 6 and 6, and Jul 23, 2021: "each change on Asheboro's list names the record that differs, and the headline is built from the runs" (tests/web/time.test.mjs) |
+| `05.png` | Notice chain: 10 systems draw from the river; 72 sale records reach 67 more. | 10, 67 (40 + 25 + 2 by depth) and 72: "Asheboro: the tree's roots are the ten systems the DEQ notice names" (tests/web/tree.test.mjs) |
+| `06.png` | A 50-mile circle around the outfall holds 51 intakes, and only 2 of the 10 systems the notice named. | 51, 2 and 2 of 10: "reachCheck: no path to Raleigh, path to a reached utility; radiusContrast numbers" (tests/web/calllist.test.mjs) |
+| `07.png` | Oak Island's row: it buys water from Brunswick County, whose intake sits 357.7 river km below the outfall. | 357.7 km via Brunswick County: "checkClaims: Oak Island has a path at river km 357.7 via Brunswick County, Raleigh has none" (tests/web/agent.test.mjs) |
+| `08.png` | From Oak Island's tap, up the sales and back up the river: 609 permitted outfalls upstream, 46 major. | 609 and 46: `test_upstream_of_oak_island_numbers` (tests/pipeline/test_hero.py) and "upstreamOf: Oak Island has 609 permitted outfalls upstream, 46 major" (tests/web/calllist.test.mjs) |
+| `09.png` | The whole graph in one picture: 9 labels and 11 relationship types, each count read from the store and tested. | every count: tests/pipeline/test_schema_figure.py (regenerates docs/img/schema.svg from store/first-call.rl) |
+| `10.png` | Relate's PROFILE plan for the call list, run in the browser tab: 16 operators, 77 rows, each with its time. | 16 operators, 77 rows: "PROFILE call_list_one for Asheboro: 77 rows and a relate.plan/v1 tree" (tests/web/wasm_smoke.test.mjs) |
+| `11.png` | 21 call lists cover the basin; Asheboro's list of 77 systems is shared by 757 river reaches. | 21 lists, 757 reaches: "Asheboro's zone has the 77 systems of callListOne, pwsid for pwsid, and 757 reaches" and "the call_zones statement in relate-wasm gives the same 21 lists as zones.json" (tests/web), and tests/pipeline/test_zones.py |
+| `12.png` | Storm mode: one statement starts from 29 major outfalls in a box and reaches 94 systems, 2,129,292 people served. | 29, 94 and 2,129,292: "the README's storm link, ?start=box:35.5,-80.3,36.4,-78.8: 29 sources, 94 systems, 2,129,292 people" (tests/web/calllist.test.mjs) |
+| `13.png` | Diesel in a Greensboro creek, November 16: at November 24's flow Pittsboro is 7.4 days downstream, 3.4 at mean flow. | 7.4 and 3.4 days: "clockAt: the Greensboro diesel pin at November 24's flow puts Pittsboro at 7.4 days (3.4 at mean flow)" (tests/web/calllist.test.mjs) |
 
-## Image 6 is pending
+## What each frame shows
 
-The sixth frame is a keyless agent replay. It needs the `?ask=` deep link from lane A (contract A2), which is not on main yet. Capture it after that merge with the same settings as the others, save it as `docs/img/devpost/06.png`, and replace the PENDING row with a one-sentence caption that states a number a test pins.
+1. `?start=NC0026123001`, the List tab as the page opens.
+2. Same start, the Source check card pressed with the browser offline; the right pane scrolled to the tab row.
+3. Same start, the Supporting records card pressed, after the run reports done.
+4. Same start, the Past records card pressed (2021, the first archived file).
+5. Same start, the Notice chain tab opened.
+6. Same start, the story's first beat, two seconds after the radius circle appears.
+7. Same start, Brunswick County's buyers opened and Oak Island's row clicked: its path and the statement behind it.
+8. As 7, then "What's upstream of this tap?".
+9. The schema figure.
+10. Same start, the systems count opens the Cypher drawer, then Plan.
+11. Same start, the Tools tab, the basin sweep opened, then "Color the river by call list".
+12. `?start=box:35.5,-80.3,36.4,-78.8`, storm mode.
+13. `?start=pin:36.08587,-79.79704`, the Tools tab, with "Hours at" set to "November 24's flow, if it holds".
 
-## How to capture them again
+A file over 400 KB would be reduced to a 256-color palette with no dithering. On 2026-12-02 none needed it.
 
-Start `make demo PORT=8733`, open each address in headless Chrome at 1440 x 900, click "Skip to the full list" unless the step says otherwise, and stop the server when done.
+## Earlier set
 
-1. `http://127.0.0.1:8733/?start=NC0026123001`. Open Brunswick County's "+5 buyers" and click the Oak Island row.
-2. `http://127.0.0.1:8733/?start=NC0026123001`. Type Raleigh into "Check a system" and press Check.
-3. `http://127.0.0.1:8733/?start=NC0026123001`. Do not skip. Capture about two seconds after the circle appears.
-4. `http://127.0.0.1:8733/?start=NC0026123001`. Click Sanford's row to open it, then "What if this intake closed?", and scroll the list so Sanford's row sits under its header.
-5. `http://127.0.0.1:8733/?start=NC0026123001`. Print to PDF on US letter, then set the two pages side by side.
-7. `http://127.0.0.1:8733/?start=NC0026123001`. Click "Expand all", click the Oak Island row, click "What's upstream of this tap?", wait for the 609 card.
-8. `http://127.0.0.1:8733/?start=NC0026123001`. Open the Cypher drawer on `call_list_one` and click "Plan". On relate-wasm 1.2.0 the header reads 16 operators (two untimed parts of the fused seek); recapture and recaption if that version merges.
-9. `http://127.0.0.1:8733/?start=box:35.5,-80.3,36.4,-78.8`. Do not skip. Capture once 1,793,911 is on screen.
-10. `http://127.0.0.1:8733/?start=NC0026123001`. Open the sweep line under the incident card, then "Color the river by call list".
-11. `http://127.0.0.1:8733/?start=NC0026123001`. Open "Communication drill" and click "Start a drill on this list". Click "Expand all", click Acknowledged on Brunswick County, and scroll its row into view. Click "End drill" afterwards: the drill is saved in the browser.
-12. `http://127.0.0.1:8733/?start=NC0026123001`. Set "Hours at" to "the flows USGS recorded from July 10, 2026".
-13. `http://127.0.0.1:8733/?start=pin:36.08587,-79.79704`. Set "Hours at" to "November 24's flow, if it holds".
-14. Not a page capture: `python3 tools/schema_figure.py --png docs/img/devpost/14.png` renders docs/img/schema.svg (drawn from the store by `.venv/bin/python tools/schema_figure.py`) at 1440 x 900.
-
-Files over 350 KB were reduced to a 256-color palette with no dithering to stay under the limit. The pixels are otherwise as captured.
+The 2026-11-26 set (01 to 14, with 06 held for an agent replay) showed the page before wave 7 and is in git history. Dropped from it: Raleigh's no-path check, Sanford's intake closed, the printed call sheet, the drill and the July 10 flows.

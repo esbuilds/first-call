@@ -1,0 +1,435 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 2,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution"
+   ],
+   "uncached_input_tokens": 14,
+   "cache_write_tokens": 5033,
+   "cache_read_tokens": 52087,
+   "output_tokens": 1058
+  }
+ ],
+ "tool_calls": 7,
+ "web_searches": 2,
+ "usd": 0.0484,
+ "wall_s": 22.1,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Village of Bald Head Island NC0410130 SDWIS purchases water from Brunswick County NC0410045 sales"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"Village of Bald Head Island NC0410130 SDWIS purchases water from Brunswick County NC0410045 sales\"})\nfor x in r[:6]:\n    print(x['url']);c=x['content'];i=c.find('Brunswick');print(c[max(0,i-300):i+500]);print('--')"
+   },
+   "tokens": 543
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:3000])"
+   },
+   "tokens": 1580
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for x in r[2:]:\n    c=x['content']\n    import re\n    for m in re.finditer('Bald',c):print(x['url'],c[max(0,m.start()-200):m.start()+300].replace('\\n',' '));break\nr2=await web_search({\"query\":\"Bald Head Island water supply purchases from Brunswick County emergency interconnection or permanent\"})\nfor x in r2[:5]:\n    c=x['content']\n    for m in re.finditer('Brunswick County',c):print(x['url'],c[max(0,m.start()-200):m.start()+300].replace('\\n',' '));break"
+   },
+   "tokens": 593
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Bald Head Island water supply purchases from Brunswick County emergency interconnection or permanent"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json\nr2=await web_search({\"query\":\"Bald Head Island water supply purchases from Brunswick County emergency interconnection or permanent\"})\nr2=json.loads(r2) if isinstance(r2,str) else r2\nfor x in r2[:6]:\n    c=x['content']\n    for m in re.finditer('Bald Head',c):print(x['url'],c[max(0,m.start()-300):m.start()+400].replace('\\n',' '));break"
+   },
+   "tokens": 575
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import re\nfor x in r2[:6]:\n    c=x['content']\n    for m in re.finditer('Bald Head',c):print(x['url'],c[max(0,m.start()-300):m.start()+400].replace('\\n',' '));break"
+   },
+   "tokens": 1452
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 107,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does THE VILLAGE OF BALD HEAD ISLAND (NC0410130) buy water from BRUNSWICK COUNTY WATER SYSTEM (NC0410045) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0410130",
+   "seller": "NC0410045"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 107 (answer with true or false): Does THE VILLAGE OF BALD HEAD ISLAND (NC0410130) buy water from BRUNSWICK COUNTY WATER SYSTEM (NC0410045) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01SsT64ANyUnhfpAx6P8fUu7",
+     "input": {
+      "code": "r=await web_search({\"query\":\"Village of Bald Head Island NC0410130 SDWIS purchases water from Brunswick County NC0410045 sales\"})\nfor x in r[:6]:\n    print(x['url']);c=x['content'];i=c.find('Brunswick');print(c[max(0,i-300):i+500]);print('--')"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01BcR4oMm5VVen2HddCxyLGX",
+     "input": {
+      "query": "Village of Bald Head Island NC0410130 SDWIS purchases water from Brunswick County NC0410045 sales"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01SsT64ANyUnhfpAx6P8fUu7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "EpgICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDK+3saTocbJ+/qHTLRoMRtehedsFRjS1up+mIjDQcKOLhej45SMzZDLmXMKcJ/MGqMZ7YUcZjYyIEGfqwrt6yDNW7S0pWAqYDS7zeZoqmwewBiXdLO+9Qm/i+xSHnKJDeIDT/MFnNpXAw7S28KI1gjgddqofyOsCdTw7VyIU8bLxziRxFoBq/9tzEdvRCG/SfZVACFgPJQ6lLaWlmaS7GupT94tQ2MvTZ0OfM7xq1mhvQpEv0mg8WLD1ynWU+Rt5k73HNr6opoAH5ukx/VD7ZkkAOAwQEkUEJI3Yi8VywGevCV7pzLeLaG5mmyWO86x7IVEqOIQUtnKf0zeYJmuNEuSAXzXphKXGEZS8puyv59l8//waOlLETRvd0JVz0pkWOTUloEUeqGwfIuRgCu9d1Jc3x7k/ag7K+a8kqcccvudWcfShlbiLyNkV2kN1bJbpZ8E0PsDvP+eSNSzvmhupg28D1ZA7n264MtvEUNv6dJR2RJ2iRvYQgqOsuHH4jKFgVrgSdLHNfCvmEpGYFllZdeyZ09rr9WbQivsvWXoiwvHCLDzkb2gZtBS3JURw6f1oKtTmUkYX7bB9NY09vVhODE2njR749UVSkLj/SWVT+uNoT5kd4aXkklB0cdy35budqcrecl2tHP36GD8MWBN//wrSr8O2I75WPDu2RbjxJPO4HQ9apu+K6QYtMQVbplnX3eAmBCUMp8+O4PNp12/D+xvhI6LlG6wbVIkN49peW+UiNWbikA90Xi95zyLs27JVWPM3OKSMax6vZouPmOMil/KBx8bUiXXfq99lePDtKHzfHNVR8SPZEZCS2livkF7KPVDzyeQ0XDHpQMBUHExE/PotjM+W/bTIe6yBInm+7xh99czY0RkVTBdIW7KAi0uv30qKg1CpMySMiA+I9MnnRiJnWCdCQqUW1Q3i44xTTOYAHHLM2bPQ1jhb+UloIh4ZJP1dyTxHgIei8KAQdv+4tT5pmthDz8TlDc8QVkzchzyCrV8+N/niwUPODz5X1kZP5xjPmQCvfL1eftpabJDg0RKsURegN7CSPQJLACCTjlcLXwTJgmTcMG6C8d3ifyYejpwqmb3fCF+NILRbum5tHE+VmnBFQO6BjTLzscjY0Q71SjE1x6xTRuNa4pjljs79Chr50M34Ug1HUe3NhRmwMDsQd/Exoztq+Y+IuVvTUYufvBicgvNwTq+CkVB5X4OxuMQQZ/U2cq2upDuA7P3woQH4Yp0aVcEeK+MQITbhH2ePO35KOlL9Xxn0sWsWI2PQRLzCerFy/LF928kTSUnw6r8y5muZ2OLTGweQG42zx59otvw6LNyHvfsWRBgD",
+       "page_age": "1521 days ago",
+       "title": "DEQ 2022 Municipal System Sampling PFOA, PFOS, GenX",
+       "type": "web_search_result",
+       "url": "https://deq.nc.gov/key-issues/2022-pfas-data-pfoa-pfospdf/download?attachment="
+      },
+      {
+       "encrypted_content": "EpYICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDB5qx32na1N+/OZmGRoMTPmND6KkidpNDNH5IjBr4qNgJXP1H4uWqT+RID3VFZT2LUv6KmSxCEVm8Wyz6/b1BqKV2WMOjzMOcyc5HGYqmQc8bSKWGtNHJRLGSNgbFqlxe9Lwcue6Y0DkSip4qfcyL0/6UBUa6VXIbZZ/fNCAU1OAJMSjaFpJRlE7RPlBm8LYITz7f4B+KwXhnqFlEXwZZrqXNsWMWHJ8uJhvEg4P3sdmYZVltmYlI9KBs6g+tFppS6jwwCmUthps0N14G7JzWq5KAHnxBxWPO5mbLgrHFDt5zqGvDEDtoBPfQMr2UJiIrcN+hT8taq8UBlwP7IjM+N7jmrvyr5u7OFEWnaP5YVlbnJP2BPP/G5U9m7PVUEhJk3JeX4BZ8Ssu57aH1Zr9t7UDtrS/AnYaAzEdXSz8sqsZmoQ0boLmzkOODZz149lqtyd4Hq+zdkwEpyp8MoUkVv10iCsrPYHCk+j+5zWO6cSTEw2XHIP2MqdcNAImrg6wgP95gsxm/BqkBY21VSwHbNR2ww55j252Q+j3Nu8JiVTD7tNfhd/tlWQ5rVIuKQGj2zNhrq92UMJK3FbztScTWxmPViCT+dnSVTrFJifFsWwjuHurqeayjUUDzVUmjPH6UA0/W1Qg9kWHKpKkXxpKfijO6aBbIs0+dFyhac6sc63NJwUQTFtJr7Bw0WLT2Hm0/xNTqUMovaxGR77JZ3ATMx7KbrT3lqei5jmKKsT8UUIWFuv/iG4HC0Y7GQtXcWe3NcgclwrpkqviuUk6azEnGv4NnfJbDUm7rd1gqxiTljqH2fF1b3EByNQJTz7gL2t6l08wuoW1b7cFFdRJRF5yZ9ob9989w1Ogvm3I0rVVnq5renD/jm2ddC7keo9wbprXoi8MgPVoTxausyadvdgpTIsfnpvXbjdsmoQ0hF3lEtdM1Et2mG4njNBbx9dASKGVHAiLyHKZn5Myspm1ggFi4EvMxVC487kBbjdfnmAZkfo6hgnH4Z+il0m7wIWIRyCZanW95M+MSqi6qsfC2lZ4ujSTIAKZLmIIfFwLH80E613cKtQ9cv+xyP+pWC9dYtIbKwT/tZQOAT8zRe2mU63r/Lghg83suI9TWWa9QYuwvo8QyLyIuez7gajDi0H+sbWYmGj9iyOFFsarqbws+qnFULFgUxR05YZzM94dc0CJACYawKews8j488zxCACICrCGdHEDRGX72NJpYf6AtAlj74fr5MGk5P+44BNbsLSHXefTtgphjpg0/e6H3CeS4+evjo9FCJMHTcGfnUvL+YpJtxxXaHE4E9UqmXn2BklYRW8IosxxFvxWrCQYAw==",
+       "title": "NORTH CAROLINA IN THE GENERAL COURT OF JUSTICE r?| rgOTERIOR COURT DIVISION",
+       "type": "web_search_result",
+       "url": "https://www.baldheadassociation.com/Images/bhinews/site/news/2023/8-2-2023_BHIT_Filing_Brunswick_County_Superior_Court.pdf"
+      },
+      {
+       "encrypted_content": "Eo8FCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGimgYQDFWpB+JoMHBoM8P8aJDTZCryuHJkWIjB/YQhfOsJu/BMI3FnDOMvds5ei/5KwU5u/1otZ+S8xzmf+zqXwfKmiq233O4ib3mcqkgRToW7bUrbLtIvqCyTGN7lk/cVm6df3YFm+meOmv87K7gfEmAYKORQjHR0Z0mW4sqVezPD1p/yo1CB5b/gGntRZFqJie44vpVR+CxTO6PszrlX70bk4CVYNWkjx60CWOM+n44oyrhub9vs0PzQ+eO3V+6/oyN3RBZvz46d58QPbOX8WyGlUxpACCIWW/34KTeX2sijOyXdNcJDM4Og4gXK5EK59V1taW8ysWHI4jsUhLAc8SJtlvtUXOvitFU2wLEsPRmlpOHzee8x/4RcKB4949fwYcIdRT/OIpBydv+k7BaWDI/wU5p743rmclbqRx28uW3QTr1sCIpEDgbDUDENQDfVOrhwoJEvTDxIzzZZ9cpLfZkH+7+L5UcVEUmgu8ypqWXxuIAeuxDwzATqiW2yssfXP+M7nx0S1+Vz2skYsdzDe4TfWz7Sggn3rEp755mTDr5Y8b81To83QcSpN6NXhDO4e7m4/umjmZvNGf1lyak+HKPZmjgS4TT8l1BT7zCiK226n/Qpc3x+fFflE3WkVpQoRkreZHBtfprWfodcCNxmW/e4Ai5vwX+PmPXnAnZbJISLWsJBdVrxeyZgM9ZKBQn4vu+LhV0RRKxFx9HOmynUiIM80vu6kqWNqzm15Lu0rO71XgiqkBeNwbXNTR1TibFrzMX298n8TSokgLzgR77x0QAgoHr1EWW/AmtRC2jskXhgD",
+       "title": "BRUNSWICK COUNTY PUBLIC UTILITIES 2023 INTERBASIN TRANSFER REPORT 910.235.2657",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-resources/planning-section/water-supply-planning/ibt/brunswick-county-2023-ibt-annual-report/open"
+      },
+      {
+       "encrypted_content": "EooLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDP5uju2jSfYNLlgUthoMg4/5l9vlv19mTBb9IjA0sHr5V6eExz0u9G/3CYOPVoLtcycsjkLHM5wCh0BiMYrrGV88DI723z1HCmpBBjkqjQqoSZB5WyBIgG3rz+PXFMoJlskOCIlw7TPJZ9kTQJ8zIzamcBa7z0k5Z2P2mmtreomXOfHT5DrXHjiA4XvzZPrD4ndtt/Q+DAh3gCAJiUd7xOplU0YYO4m3Nl+80STrgN/9prpJblNX3q/+EUBHAbTZKFya7qS6dQ7ol51aaQ7HCIg1x+bfdA7PEANRqigSGs7Bsmx8fP/hoI5wCbZmf0oEGmJaoaJVhsqZSMgN/k6ieHsjMRXO3ioif76h6fR9h03C6QxtSB3V0SRc62LIjyh5LvwLIfXj/a238HiSW8w0+wbJ+xvi1Bv6lQJBNwDkHttHPpfbFkIcDpa6KGFVklIRXb146kiNDkCU+3IV1PnzKk83e+OLIYCP8cPcbNKVISks8mj0gDVGqw0P9Y2h7rwHzQn7/nsagovK7pArZMu5eszU8XS6BWAe5aDkefwNjSlnRG/dvv2S7EnSXvk2rsdr54vI1UjIDqAIuChdOwxD+5pA3Z14ouIb/ALQjP+NRJdviwNxPnY5oLYP72j66Xr5PGU4VcXHT2VYkBwbWUafzpge5bgQLSVHUVnCAAG8K9KiEG7RyFlCsK4TnGxuqyr4DyXQviYCerdNrYjlKM0aFs/DTW5/1SEvC+oNnDMMVGthDSsbMp4p6owkySRslyrVgr+Gdc1QGLjW9y1WrEYOYUQJGtk/c7bdcPwgkNVjVRsbMF7R1ooRE43xYBiWGzzBICzKD/XTIgUpc89CAh2XBa5lDVTeLlF5D73kKC9swG0R4Ot/6lrHgpJXRI6AXP0k/S6oG3b8j54bqphT96nl525csm7AWy3qa+phhfrccKSdg1BzQ1egHPZm1QS4z4Vg6tKEhgV4fJQmme2UbrRwdBM9tD6bDDXqncWqMGb0CpKsZYafDzRtLSdpfyjpImJP3lrW29bH2m+0JuYyhiYbLX1wsVQCjXog7ksOUUtOU1LxZIBl2qpO6eXEjADWrCQYCRxMB8ypP0e2sEjHWpoopGlTOLWNJDR4GegF0th8XQAIHMniBSB8UvOkf3nlZBHi6HKrCHXo1LCUZTlTvDo2GcNiDkcWlEz8ZL3jdyd/IrI0lJQYRyc+l9Ib4k0LSKVG0l0Bg/UFb2bd3fBS58LTHb1hG17CajPogyOnAZxlInXZ8ZJr1OYAPbnsFKEH6l9xkx8b140xBGrtf8Hf+A6ETw09xlaKxR0BDIt4JPN4RdD9PTT57T3nURECizv8A92YrnUdATmpHD4xc8CEp9ibcm0sLubk9kd5e7NE40kbZ9kfS0onddh20FTzfWeRVDcVxVKbrCBWJHWAoz7GOmQ8fVxxNS+Qjf1KVDQ38WeSthB7W5Tmw58UKpwZxU/c6wiDfmEBXM6TCp0SYBpao6HPDE9bsRWhvpdETuk5S7wPrbmLy1WbBrtzY7CBzH4jOQAG2K8rcZM0L2Jb3Ft1zHetwD3aC6lxNmo0YPDz7x35nTCXowSYR9gsBVUkrL5zTcUlQQUXev0t2+VVN4b/xIdXQyeoGshDDjUe7NQEr6G91Xm+ymf2e5uHeViV07f92dr+RccnIQReThlxXh3q714/i6K3Ww9TVjCdjpyhyFF41ArJWyeR3+e7jpnQlj35YldQX8225IQKbkaHEPd+EXfBevQ8M958zPGK+3G2kFNQR4hPfkJJOeLXHXmvXsCJzSB9yXCv4i34c3Hf3iz5kWaBL2aY02SLcKdnwdOm3TcYAw==",
+       "page_age": "2494 days ago",
+       "title": "Brunswick County to spend $1.2 million replacing 45-year-old groundwater filters",
+       "type": "web_search_result",
+       "url": "https://portcitydaily.com/local-news/2020/02/03/brunswick-county-to-spend-1-2-million-replacing-45-year-old-groundwater-filters/"
+      },
+      {
+       "encrypted_content": "Eo0JCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEOauUTd5lMXxXx/TxoMdf4lmP+IS0qyHc9dIjDYKSUqOdwEvq+9jL7hzE3KE6MSOyRCkBp9eBeVwc6bs2LEC3bLgqMXAR30747vIyEqkAhBVk8+MaQAACoOaU5Dpx9PFpCZJh3x9XYMj8IMcMKbNzf6onZiTkXv82V4HjgWYUyzeUcMZZ2+FkkP7guZbCq6YbI98wZvBqiw/n5YMEUfYaqoJ4r8KjFKg6WOoLM6fNsxxwo+Lqj0M7nFjiTFUuIcJcRom/S+3YCJrO5aA/wraDzrVOL1By6yDKljB0s/mlq5+1DA2IM3H6j/ETYwhhvxFc50wqbL9sOnfuIepiLIZd33hN2+lqjKF6RFuuCiNv8CxsqejOdaBQT6aWivl5WaRUfuU70ZsunQpJdZCCyWymA4XjD+Pu0D++gMbyMzYkwWxttWG60bNAjJ/bMp25f9Djo7QTzCWNgWJsHKOXScDc8EeHlLDZilyL1uJ0gwSJX7+MZTtVMRGuNVOvntEDsI/HlRAnbvQMuT96Q7tYARMoZwyKQyq6z6+ZpQi+DV9H6+mOh29IEg0hlKmfwEzbZadt9WNqQ1umNQz7A9OcNeRqn/RrZlBk3YmlpU0nay8cpnxDwTBcIP06sLAw18PgYKxSErxBJo0wvziOuisokf9U3g5ZlHJEGc7br9JoYzXv16d9VbqGtZj8+yL+BVgDh1BrHk6YbCCqgGoL9sZQWYFd7uUawoKb+Xopyt8grpJb+Szmid3gowMWIYnAB7YYjWzf+sJU4wwhjAIg2tErBC3jA9cJ8/ErWl9lV2CQiAYfGhSQTPtK9bgepNPdyXCV3b1Bv52d9uSbfUruAp/XjD4fOEc0c8c74ASeaiSQbS4FxRqbwEgzejzUtdEvzi6d4tUjm/xv2NOeWF8sZqE8I/WYTHX3bIGc1OCtYZhYDnbHlQDJcoTY38D89WfQhn+gqN2vNyr5cNZknfs5bCLC2l3sSPIx99gWNvS2F2Myatvwf/ZFh1tJ7hLtNJV3BshdjMjM393h0RnbD53P7Pao9qdPasN43MhDGpm5cMeq8KuIt1uAaLycbQHp1Ez+sQge6mrSfoPFolrafqFGeZHjGN3G3umkiaTKqW/U/eCbnvJyxsA6UGyKXiwPUL4uja1rDhZG9UksXDsTeoVBaPe/VG2onQDvwvtQElBIXtgDofB4DudFYB7wwiEGvW0nMEQUvd5iZ0B1vCaI+0Q0dDrkvfe3Glxpd0hrTvFQ5dLyLE8g7B83MxVD6YPOPHhHkbkFtArbRiAIkA9jla35UNrvMcWveQP0aQii3R7+t6WuYhoGPQP/TdqRHUAg9OcZ5e32Ti4cvkY8TdDyhY6jaFAG4BKORTVcrNTj4UmtULxuJ7IQEt9nDx1r/2BWeAYxinDbE1aCVbD/khX/adwqxi8hK3xPVDyUip5XncFoH0RoFIyp5NVqHtWiHEL6JALNIY3l3zkshJ1R7uD8fZnya//3PhYBgD",
+       "page_age": "1631 days ago",
+       "title": "Follow Up to Letter from Chemours - Village of Bald Head Island",
+       "type": "web_search_result",
+       "url": "https://villagebhi.org/announcement/follow-up-to-letter-from-chemours/"
+      },
+      {
+       "encrypted_content": "EpkLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEg35H1ihFtjxOE2UhoMg396k9lkmTNTqSYJIjBau6R9W9zpVGU7eg46tIxO1MHJKv3Uj+Q7OcNqEwjbCXciKQjkmOO15RlVRLxXMvAqnArs0A+pDv3sAeMNKt/C/VV6jAp5AGxb3iFXEVti9LfoJbaQABZqxU2AZ08LNAQUMN0zEZohMFWM8KBRiIHGnmDMTBQHdjbzHO3DYPyDcXZ2dN34F3Gar8MNa/+97ji3q1xbPCiVuwh+kUAl63Hjmirm2qFhC4eshoCpE9/g1vzRc1ZIWZwqeOkvKvBCJ5U3x04adR9Yg7QAMwtUY247FWTjPOCP9OUVVsQTPoAWpHqaJqPVqYx2J86h07F3d0CRNDEceJLGErKMJzFKVqdTgKNqV8DpOdrEpyMdh70Jr7C48jnSyyzha+uDbqrl0n8wm102cUNP5Gs959tBXUinl89TRAVAoZMDwrZ3D1PEPxqMGNirTPS74tC8EHeST777W+0DeTU3RYTp23d6kz6YRLwBxaMWkfBJvG7lEzsgSqsFK48R4hIOuXIbczWJlVrQRKRW/OoSdOFBlW1K2kj5g+slFSIrPwC3pBsFkH9gBYAggAuXtPV8A8DUJrqPpeDKyg/A/XPCCacL+YLTncp3n/R+lTaWWjDRySQ95DUU1uqUr0oeSGbhdnROs5Wu00Po6RxUX3LjEVMa71udMEpLWzx4aPVU1tI5lNUGgw1Ft9ew+ouAhjWq9ACB92SjGjOkF5kF9ehX1dlH8Xm86dgdcQfW+2Xn54vjJwZTDLmPUkWfA7pxwOh6O0ZwtrBioGC4tuQ+a4RcBP9cimhgn8LiVqVsTuwAQ6DtCq2V+Yv8VfDY58i6J8K4p3hSGTe1AoWzFruQP2w7dHk5fFPb33nE5CVZA/fi/yA5dRE4vpfXlD74VVJtP/lrdoAgx0ZjAyUYmeixLcCvgSOmb4EPIKlC61dGKJSii9pBjkI9o20L5hwgNHrthuUC9oS3OuWgaFWx00/zc3Dv6uNuGX1084h9pOX0d0wEuihLHJs41Iagv+de6RW+1FP1HeXtX7zI9ux/hG/mpta2zrQOXylTEvOdvffVmt79ouwXO3x8Yt163fKdqb9+p7gcc5r5DoB/PZZtTiYg4tT5V1VdkjE/m93XT4nscNRc1PrRAkno3RLYe3TMcHIImYhjteeL/KUTShpLXb3fcVSfpJjIpbHo9/BPRg8g5INNBBIF9TvIiyhG7VCWpRnr7FEC/Sv+tt/5muZbg2IVGaHw18IClLpxdk3C1hqlkz/r35fheaKQnZhtyamHS0nDBJ6oGyEHqdQSSZNWVU8AgK8HnG5LWTnbIH7S9QIC4wCokVnkA8mCXOo8uNsjRRd3x/xvXYuExwszTb9AQJBtIzolcjM4Ul/2iL0IDlRQUeKgFxjtv+f6Nau0nVfkomft8b5ZrTCnPeTmGWAooPLJ4VZ6/+uIH8O3FxXPCuTwVe1VvNp0o4h75lmYshPF+J0IhSPyzsKx3ymv9qrqagN99h37IO4QOGu5SNeHXocOhpS+r2+AYR+3hTAsZ6zJlXlZqMAmIhAZHqj37pjW7TfJJRvT7IDG9G5I5+ESVGMNSztNWBUP3XwPCVrIQl+FBiNsXz1HLxySRjVM4TA/g6o3LS7VjPX5FTyuIq4LSQMIqXlr7P7lpaJhVwS02E5QjPXGUvykA/oajp2+vZcDw/7bpaI5lwprQsem5lsC+k4327Sx0O3f5z0TDVVjn3pCAzQn9lq/WW34oK8y4+FGCT+s3e6aRjz/XeGmACab6QMG2Bl7/fmYVY+gLcznxZ1DZNiJGYtV6XzvCAuJHwRm0OmyAh5jLD9Deu3qZ+sYAw==",
+       "title": "County of Brunswick",
+       "type": "web_search_result",
+       "url": "https://www.brunswickcountync.gov/Archive/ViewFile/Item/467"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "824 days ago",
+       "title": "Emerging Contaminants - Village of Bald Head Island",
+       "type": "web_search_result",
+       "url": "https://villagebhi.org/departments-services/utilities/emerging-contaminants/"
+      },
+      {
+       "encrypted_content": "EuoKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFU1HgBNd+jtgsHlnBoMVHBb8KwmQxP8o3voIjCGlZDJnR4J3n/9k34XpD8bYmGFFskidLIVUQScHlEvLIlt5fcW+AWyh8/AcKQVymUq7QlwSfTAAUnyVlOcaO3P4xrtcz4GktEFKk5+ulvNT+C37Z/9fCUi9YjB5Q6gHcLCVfGuBSHHjs2cwAo1Mw0iYcbICOENd4gqmngxTbR/F+7Hr5OKqgLq3c2nzazGWzd4Z9jfEFS3Mq+lHAZbz4yRVCz6leihvSt/4X/JOUQbw7QJhQa8/HYrpGZN3R5j1n2OIj4/Hfjd5PlhH9q2J1Uw4z3Byy3K87KD4td0mdWUCv9BD7tWSnOBJst2fWf+rCvabHkxnb6Pa4sKso3O9oYH3JwOMy0IufgS5lrTKipdoRzyQjBm0b5KN5O2rSXUc63c/4OV8RKj6c0lBHxStBTdBYxvSDHk/l2p+DhKpO3QsavmY3A0hrG8/vqN9R64IJUjKQXDWdZn32QxsHrxXpy2FT6yzZyb6g221ghuo2Yh+/0ba71Jq9sjNyNxw80LV6FU4DDnkDyvL0Q48fra3O2TJw3amrDVrYKYD0wMtNSqQMTml7ZvuSPTGVfBfb2YmY+oK+Wkq+FdInMVmZPxdTWACb1/vhtpHhTpCNzlszNwurdkXUk662Zd6+t314hGQ6fA33ndepImfOs9Mh6bBrWsbg8ZmHT4XhM8xkBFxMa79FkU0ya8u+jdEgiiwympSw71HW2o6H89/5T9NSxpTdbwdh0+/oGowoU/lqH1E/dIMWz4bQxi7QjAIf4txvFNfyTgy51nAEWo93Byph1Ml4mdEPsbX7Pm6wAta9yeMfUcPCWUTIZTqGK71FK2C+oazfatyOBhxSylZigAQXgXwkspj91A6mqZO6FSG8doS3dyBwKshJ8rjvyIGvnwzN75upQiLSCCnnsTdvHfzU2LrfhfKE+EiRCQL8qDovXfNJiQmPm7kIt8D9fIc4v9rWkog0AdBOKphnAPHMpICY3czbhYa/6MF46j9txNwz/1Lr1gihz39zqZgBtXc6J5hUoXcJvSFPhhGGs+IIpKxQnYILu8wKv7dxOo2kdpYuwtBFxdJFG0FVNSKKdnBESR7Zl62dXrv+TBS8tqfZRIgGQJez72ORP6unRNj7aqhT/WhQHm74+to85D8+bpPWtCOQNnAhqQcUDQmVMYPmp4kP3xCOWIMid/eGzpzm9C4pAcj+yqEb0uGyA/HKN6G4S69jVhz3q/XSjHjgtpaOs32UpUKaLHbyqWKR1N9OH0/vNFEneiFgeH4b6LSjejhEFnwSmWJwlCRca4ndvKQfiZyZGMnEO/+g69Kt97lNWll4xJ4HiqtVKvjzTtDudGtNgvRbBxn/RtAUZkULrHCBqXrg59uSANb7nyJqxo3QF9setG+JN39yFCuwLWpFFxyOpEvWHfv5aSZF7hXQqrFoRBGTXt5zrz34fEog5OPLjIY/SlgDvRXBz7QdTGbIACqc84H/cKTfmx/yFuWgff5nvjgzb8X08uZhnv3z3UDvV6kFO8DY2SW5EzNRZaPISjMDYGRufSkGmlyYg2ChlPNa22at/S/LDOzxHKePhLEtmiEvgcIEiH3slLCO+J8orW+RlA662dIzZRuUTNd0O+wvMFkPIR8SOb4R7xliTdwxn7wkeswZruBTsb2IUclbU0l4W/F04Nr/Jzq/c5KxGrNFI8SX/rnr/LHyLZcq4GMr7rAHTi5zTnEFJGB/vZSu3jhT4scjv08xJDKmnTMklcVsuFwRrdOLFwGAM=",
+       "page_age": "427 days ago",
+       "title": "VILLAGE OF BALD HEAD ISLAND, NORTH CAROLINA AUDITED FINANCIAL STATEMENTS June",
+       "type": "web_search_result",
+       "url": "https://villagebhi.org/wp-content/uploads/2025/10/Bald-Head-Island-2024-Audit.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "713 days ago",
+       "title": "Brunswick County Public Utilities WATER QUALITY REPORT 2024",
+       "type": "web_search_result",
+       "url": "https://www.brunswickcountync.gov/DocumentCenter/View/6738"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bald Head Island, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Bald_Head_Island,_North_Carolina"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01BcR4oMm5VVen2HddCxyLGX",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01SsT64ANyUnhfpAx6P8fUu7",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDP4HBsKamPG80OujFBoM8jwVv62LfRaTlxo2IjCJP466b2PFu5bLsS6AC87Cr/AWd5LwLNImg66BUddq8GJaSNuG5xxlDRfEVO+Q02YqEncjxS/OFuIKDa+6JBjtgZFcsxgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 723,
+       "sha256": "5837d1f3158dd7296957fd784fc5fb424afa2427e883f510c4c06c8ffd7aefbb"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01SsT64ANyUnhfpAx6P8fUu7",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_018u8Di7jgADfHCswfaJy1h4",
+     "input": {
+      "code": "print(str(r)[:3000])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"DEQ 2022 Municipal System Sampling PFOA, PFOS, GenX\", \"url\": \"https://deq.nc.gov/key-issues/2022-pfas-data-pfoa-pfospdf/download?attachment=\", \"content\": \"**Bald Head Island, The Village of Brunswick NC0410130** 0410130-RJ2-20221102-RW-PFAS NC0410130-RJ2 WSWE",
+      "stdout_trimmed": {
+       "chars": 3001,
+       "sha256": "8c3fcd62b144ad9a5e9a05e3eb2ef54928f204146697a703346dd5333349d012"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_018u8Di7jgADfHCswfaJy1h4",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSlgcKEAgUGAI4AUIIdGhpbmtpbmcSDN7T5ELcniMMkOhLqhoM/yQGdtl7HBNQBTRfIjBLM+8JNKZporhsVAIPhH+Va10B+odde3e8rd6otKSXj+b5+n70nPxtL1ySnLTME/8qswaCs80XdAgis8MUql/BJPQF3yTB0/zpr/2CLQC8b/HkDqi7RoGlMcCQpRQq7maHcf7qRFeBIKdU+/9ecr61r1aXCxlf/N10JtGowxiBR/gAb1D+LCtcPLcUynzOBd7U8bpsRc/cpOPW7dlUykxbJRgFxfK72iJJSuC1T1dGVKebMoJuwI9Q7AGfcp66tOYfnyhVzw3q+ixZG9SVXWtmaEs+vqYr86idTWOWZZDkPrLPPlR5dQcAHLuNC41JoKaOm9RpY4x71GBRuvBaczWlUtsmHpAQLHvNmH4QBA+FxESUszW7oz4C4q0zkBzrrRUT109hiM0PFlkBQOxRDdUBGehqPE9QYv9GMR78dRJcEesuY3tZMVndW+vvosogXkPpePRYgHsCrnxZfHPB7cOruKJC8ahF6ysgNI7ZjLX1EJ0Z3uLYmjlKwP9Xh+6fhZpeYILpa1v5n9dheGYrGHF04hrlBALDssyz+1NUEWuNmfzIGmc+1Ps0jylXQrxvahuW5r7gwvH+b2nNwFwejYTiU9EDw8OtK/aq9a8L8R1sJ60fkLAP2ezEaUUVpOvaUZOZDurYDz2n+0fqBtpSzYLPTlwhhNThDFh6x3+c65ExNB211krgY797OmM52C1JTPGnZY6RaKYYGll99/ByDQHIcjw/T4P7XLCDzrPM9o9mS5w6zwu9CkzYA8/ShqLvrjyfXOLsaWnMiEX/e4SF1ltduMmulDqiSGqwPv7l/V1NPSvtNhNejXQoO99jBP+TSwEjySz5KetoKH6ug+eaNBMXAhqiEg/Q5T6E8o69TFCSPy7oUzKWrpu3jtShhobbVDbH9ZPMVEPwzuABVz3zs01OgbgzUntVsozMqBGgy2jwUoFqAsDmz0fM6jM33wNzvZDIHMuXmahaX3OHs0M6NxVN9TK/6eepxET6y/eg9XrcULLu8n4hus/AaQLr//DNrD9F5J6Qw9E9ksh+hO5B2u/wxKw08JLJu4UuJKJJokHTNedH3nrstVb60xaskYeadrd5+yv3JSNtcYc4XsN1FTzgs7wLQezvCYrXYteGbrWp9uRT6uC7To/jUUZRFx1DvC4bPZIxnMIYAQ==",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01YFr2Rg1xcRQgdyTL8K4v4m",
+     "input": {
+      "code": "for x in r[2:]:\n    c=x['content']\n    import re\n    for m in re.finditer('Bald',c):print(x['url'],c[max(0,m.start()-200):m.start()+300].replace('\\n',' '));break\nr2=await web_search({\"query\":\"Bald Head Island water supply purchases from Brunswick County emergency interconnection or permanent\"})\nfor x in r2[:5]:\n    c=x['content']\n    for m in re.finditer('Brunswick County',c):print(x['url'],c[max(0,m.start()-200):m.start()+300].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "74abca80b3863765ad2f687ba8b89d3f7efa61b9f12db7f615a0903b7fb98821"
+      },
+      "stdout": "",
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01YFr2Rg1xcRQgdyTL8K4v4m",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Results seem to be a string; handle.",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_016Rr3LV7pW9bhV6GFgeKorv",
+     "input": {
+      "code": "import json\nr2=await web_search({\"query\":\"Bald Head Island water supply purchases from Brunswick County emergency interconnection or permanent\"})\nr2=json.loads(r2) if isinstance(r2,str) else r2\nfor x in r2[:6]:\n    c=x['content']\n    for m in re.finditer('Bald Head',c):print(x['url'],c[max(0,m.start()-300):m.start()+400].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_0138ntCSct1fUtcL63NUbvpZ",
+     "input": {
+      "query": "Bald Head Island water supply purchases from Brunswick County emergency interconnection or permanent"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_016Rr3LV7pW9bhV6GFgeKorv",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "3693 days ago",
+       "title": "FAQ: Brunswick County water main break",
+       "type": "web_search_result",
+       "url": "https://www.wect.com/story/33445678/faq-brunswick-county-water-main-break/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "BRUNSWICK COUNTY PUBLIC UTILITIES 2024 INTERBASIN TRANSFER REPORT",
+       "type": "web_search_result",
+       "url": "https://files.nc.gov/deq/documents/2025-06/Brunswick%20County%202024%20IBT%20Report%20Final.pdf?VersionId=UgSctZa1WFsWAImwNG9FUUf_z7jdCTGA"
+      },
+      {
+       "encrypted_content": "EvMJCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDK+hoU8lBCGAFb6UBBoMYP374pX+YM2nyP+uIjCOEOjWObswkO4tTBCNul2cakFdVAs3vj7pTHpRaUbjrufQuU2NMAwZ5QPy1TohP+gq9ghCKSQqAX6uS05TXXDpHnABY4kzsNi+FTSqk2+TO3pcOE5W7hhdyrqVghuVprw2ekS8fQF4FF04HnDuWK2pCCznMjAI4OZIaJc4cAsPB0/2+8/4vQOWZUfPvyXL9yoC0/mics6ZnZFJLW2eoJoyu7hnxwpeOtZApRVJ29Yh72sdmi0pTrGMlRomUPcyY300UBmXG0oX7PypRsm+ErIqz5mYCmjl6lxVdPVT/RJQTrX89FDzSTbco3vUAZhsX4kNImDOtYCWXrmpieFB28PdwJ1dfcQmmclbjde9CMgnyEJDJLZGm+lq9dCSgfIefHPgNFL+yU4jOqZHZ5Zd5z6gc9pSFmRHckwYnBuFfrX8o/pmr81laBOE9ANo11AsA5RrNBJt4Fs1emoSaJ6d7SO1m/90xnLWKluJf4+UIrcqPIACBxY/xJRNW6pzKBkfI2OLHIDLMV8bQ057hvgc6mDhnRKZA2XXgR5Xo6Zf9zcQ5IlgArEwg3IoHxTdYPeFQW/W73rCUuzwkq6HEHg8h8xo5MFS433ovT78rTz5CSLe+nNNEkcHziZcvLJYqy+xLmXUMPeJjnytEsgZ/Fh49WQJ7j25GaYj1yCq2I0sdeIUpJRawU0QChpMtYRkBOQyFxghxpmMZXyEDq36o8dza9xxo6pZ47f4hr7445hpDjKprmP5ESlgnhcSdnZTJ9KCv9q+nwN+uB+bBdVGB+Ngs+IVK4tJHogMq6F8YTEm/LolQ2rhQQDqeg2GUsvgySGTST3HJVmCV3JgCqfO8uSc0PSS7AUCtzwcsi3Ze2Ujivr3JNky3P4LOqljJ7DMI29VI7qK20wtxcfkglW0LKOR/+tv1M+Wl7k7PpUy3nvBbPhJKY3QazOI+kfMCrJd8upFhSHHMTMznsAKbQWHioQb5biRptM+htXTmxq5XtyBQaQK5IANMMlWPq7jkXxqSEUiQrohprhe5ksva5PRR09h8r51d60pEouJoRZLnPYtKFeRxF4SGuz7RWdGZIyEh5piVJ/mtfnZF6CYDkRTg4rZi3qkDvKuo7DNWvCFlXxh0nIDizNF660NHm6vtWlM8DWKN2res/f5EnujSZ6TY5KJMYyKaP8Il2/j0GXMbXV2q+/zhsJzYwxxciHz1Qv1VUwpQgyEy8NORBUItX+joP/gEA/Y+qzhtgIz2ji41+d5JoQ5iwYrYPvej8axnJNafVBrxWLLQEdnTE+IRbCGec/v6OPmSJbQYVjycg1j9U5BCWF0X5xJpHnlKx2OzHM3jXGG/LKjSiPa7pWBccOHWVL7GjjjEOSrqug9t9Pv1jFwVNvrJWTkex+UWXVDcHpOHHID81jEpF6E7jev4OO81qlcNLQNvjnRMoC5ngAtEMqCC861QIdHHWS4Rku1QHIHiY2MYT8LSdBQeOZQAQ+ezBK2zAfwyJds8lr5NrabP8DQQ6yb3qe9nJ6EJZMGEAzn2Hm5+aWBGlw2ffYeJ5f6vxZQLn+urAOJQY5YMcwv+gnOdS8leDmCEXOKvClg3hgD",
+       "title": "BRUNSWICK COUNTY PUBLIC UTILITIES 2023 INTERBASIN TRANSFER REPORT 910.235.2657",
+       "type": "web_search_result",
+       "url": "https://www.deq.nc.gov/water-resources/planning-section/water-supply-planning/ibt/brunswick-county-2023-ibt-annual-report/open"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Brunswickcountync",
+       "type": "web_search_result",
+       "url": "https://brunswickcountync.gov/DocumentCenter/View/4891/CCR-2023?bidId="
+      },
+      {
+       "encrypted_content": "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",
+       "title": "County of Brunswick",
+       "type": "web_search_result",
+       "url": "https://www.brunswickcountync.gov/Archive/ViewFile/Item/467"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Frequently Asked Questions",
+       "type": "web_search_result",
+       "url": "https://files.municipalone.com/oceanisle-nc/WaterConservationFAQsnews59531316102116-125624PMa.pdf"
+      },
+      {
+       "encrypted_content": "EpkKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNICKjpOC1wGe3rUVRoM/qa9c/hMGJ30DV4DIjBJHfO5XRcWx5l6qeXTxjT1vS5eQIHDqKyNZ/izPZrueVld59IzZG+rDEyuoKp2MaEqnAkUFqi01zDinp8P9tEEd0JR1UJql56WSBKEvWgYR7HBktEmnQd+XKTDOSWeIPXDzt00Keea454iKG2oXKSM8GIOTWMEaFeNcFHVDqPfzj0e3XUHFtpZLGE2Z4bhZ5I/ZiNNlEbA5+tdISUeKv55tEVv3eXX3vmJlUahQd1zGrshTdAtt7ImwmTRrJTEIW/AWKosruQF3QGFOmO+jONdTGBUR8K15vGofEe8NgNquRsP+gH57eRB2yqinJGnuyU5WkA4/FZU46L9shpcQkli8RKwyBvTXPaQzPOcPw+/kt0ikwLPZYe2qhd8gGTfRdmJ0mWijc0b5T0BMBNII4edVnaJ+0uoaIOcAOIkns1AeAe2NApB/+eHYILtO8BbAVbrHp3iuIF0WESzhNRbThrCgI016TqMbKzFSMjjqdRaNhI8/e+eNCY/eZ0c5+ur2zQPuej3UOiEmDnt17TLoC/1p2H8n/bKJ+PPcOkVpEey3dFl3iXD4YFfMpyczL/Gy0jTEWZfC/UJyHCgm4entgKjtVOl+yx9vVvLmteweiHs9MK0h3zjTLHpvSUQDQX61aPaTzvICJ1AremtpVHyE0l3W4i7jCwCbgkj6jO2FLCakZZHNchzkAxLKjodAVtc1+mDwohcFf7eCkI70DJ54zCpAnNzErdJljHt3EwqYzIZpaIFsAnHX3kJAqv4GCttSssTA8YFmHG1mbbbkxZ7nxcBx9IXfuMUGz4lmYTFwhZtX2iTrymJu45ZXbhHaE3N5AM+IoTTtD3EQ2JMRWxiGMD+/WxLGX3webwlFdwnySj3BcIv/WfBpJ5WcnVp1RKvQMX7dySRxZQ9WOD1iuJp2lcAFR48mfOP1s8jm4r9k9PSIWPWzhVMrDTx4p6fxGh+jgmP/df088GICbgbHhuVPC/triiK9/0B7aAAm6JYXx9PyQxZ8B8Cgmmpn61avYSgnAiNy+0b52z2q1j55j4qZ6Rlyj3xIYrBmCq5LgEH+h97xXnEkzTeCNryJY3N5cBIfcFjL0aG9r0DTTi3q1GxX7diAEogioTurNLBJzczjHEnU3Lv55Aipr/BFErqUjfu+BYkdLv4B2NrtQlNDI/cCe7SkdW16l/xN3nWrxdOopQoEI1ZLJnd780BIpLDGc1nAl9xAcjlsTCZzVYxvOiM1dJUDu2YykqkSyqyvLYwdxDXy+Ipsd6niuRDZKElm/Ias2F+jfTS6D3anBrPsXBYbEy8LIXJQlbwffMFZ55LKONQXu+wGV0QdMF8PyP+DwLl4ruc5zUQiMMH+NYGZowgeHNJSUP8oVdovpmxYLTaQZYv413J2tpZ3w9HVtNeVVJD2TL2tfFcQ3H1jPp7o4uV/kp5/2g9PgPH8kNRzXJ4ap5deb5rDlUjrQz+anuIwADYUpLFIRGNWyl1a2FOlidk3x+OFdfEq2A6DrDH+rJf4d33+H9CyN6bsDn4c4ufEgQjXd0mB9r15EHrs0FjBsfKe6dTMbVdKR72bQiJfMHlPavce8v8YzpQvrb5WHbJLTdHAtL+RYXBPkZjUmXXgcEjexTxzURKrqUMihFcFlp0hBoXGAM=",
+       "page_age": "713 days ago",
+       "title": "Brunswick County Public Utilities WATER QUALITY REPORT 2024",
+       "type": "web_search_result",
+       "url": "https://www.brunswickcountync.gov/DocumentCenter/View/6738"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Bald Head Island Utilities - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=04-10-130&year=2024"
+      },
+      {
+       "encrypted_content": "EtIKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEQRB6mpgrBP05bi7RoMG5dMhIz35h6CGVAPIjAf+of/kMtoSR/VOsdSB0rp+IEGhwl2RNfPcn6lKxtWg5jRROBhbkbUeOTV+3T2NPgq1Qmz21zMzU1wh5yF3ILY/8QCiqvuYGv58v4nbHA1z5VmJXFAkNDzJH5DMw3wjTa5wFMOuKvsCfoq9R3m2vkB4zDt7Js+FqIgmvZKMTVnXaNQlcaS++4qhEvlzm+V2XNCgRt/5QNRA5V86cZk65BaOpOEdFnBWaEIjgv3wQOsA88jw9VHBZQEvftXW//RwVkBLwlpaQsk44tLGPyc8mi9aTrhnm21PhFeiON7NWF8Bpn19B6ZfzaFUxyHNttLZ5CoxgtPaGUXvYuq/X/Sn7vvYk0WoBB0gh9/UC+JaXukcDLYZ7BYZia11zLP6N8RL0jdVVA/jTdQ1q3Dp/xQEsh6FZi0gbVsGR/jsH8VQ2ahLldCQNRXGNFVfnu/ni52P9wkfCTIyCVRSy503SV1vPst8ljEUNXIDo5dMG3B/hVeHYNUt8C1UWSjidIjOxKeh2gPU3GUtYiQv8gwOdCRGIfE4IhnTu48NF8qqXVupU0O01GRJtxE2DNmneccSnR3auSyAfYqvMVsRORThSbAXL++ulcKuncnIb1gTi7rQZbPtcyVimxefSLxBB6CcfoZntAJELTdbcJU9JOfzqJnRwt7MYaYbcnbaIlp6IGD/7zQ7llrpNs/DiiTIR6lARwv6EYSdlytTfFdTyJ+yh23UazHn18Li6hPq2It0FmfBtdxK2iGXl4H9qIAytmIqBgCGsZG7UP9OBZHcnVLBWZP9NPZIKvEHOXpwfKRlRuoLXqaiyesD22YmN8UT2iI+5v2vcU52yPiAIhvNOhlmD6aorKsUO9BXPMxtsc3StMM9HP1/Vc/nN4ziQJ8sjkx3LAYqCG7Yg7tHoWoyY4q5kpzJjaEgViumoywjvBVTH3WCRVV7l67eS6YBLO3CEm0ghFznJQSbkAAx3a2oaBps8jDYNtZTE/b6RhISQzVAZf21vwJeXU2gObmprVDTx19u5m0Bkpl2j44ehxY9tWlSEI1xgLE7NDKVzLlo2OEj6UehNfVEXk1OESzpJrmYFqMyUXCsp2AbBuZ97tP00dkd4pXmwcXhXElJb3E85CTlbyIO7aYLPZC1HP4rNz8jN8JE4Dm5qAqjwQOZS4+wosjmws/QfCR6o79aLI2ykPD8I+VjNXoQ2jXXIRzj3Bcb9TTnmRLO/WchJSqy6SVbBYgYDBqg26LLthWRhiYcUOYhEyqbKtW8qt44Z1NXO972/jcbrO9tqr2B/lOFMKL8XE6HDbHzkoiicEKSF78ZC6TxAM2HVqCzUer+er7oDR05pdMKrw7TBe62hBIcCe/92OHOG9mnN05VAI8ivWAo4/0uYWmZs09XCWeIH0Cuhix6ZgkGCl7FCgbd2Me83wb9y0KjdknFG5UuZUvGJn1nJUR626CjlE7T6e87siOi89LMmU3WbV7V/oDrPPXiu4O095pHSHzY2T8lFPkdav53iKb8OzqC5oSAs9TzShuAGmLNhIOuRBtHiiOz1Coyt6dEqf5alRIOblMi7wP1i0TrsvKQPJ9YhFIKdqjH9rCBSxNZmaEEuaI7B1OWDNEU/rpmWS4gTnpKV8YKcAQ8qnylwrdWJXCiqisoiwhJUMoVPSdWS7rjyuHPNAlWtDybcjfopkctORZCpWMxycTZJoyEh285D3QiVkxktdi+BVAja+7GAM=",
+       "page_age": "160 days ago",
+       "title": "Northwest Water Treatment Plant Expansion & Reverse Osmosis Treatment Upgrades",
+       "type": "web_search_result",
+       "url": "https://www.brunswickcountync.gov/672/Northwest-Water-Treatment-Plant-Expansio"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "141 days ago",
+       "title": "Brunswick County Issues Stage 3 Water Shortage Warning MANDATORY Restrictions - Village of Bald Head Island",
+       "type": "web_search_result",
+       "url": "https://villagebhi.org/announcement/brunswick-county-issues-stage-3-water-storage-warning-mandatory-restrictions/"
+      }
+     ],
+     "tool_use_id": "srvtoolu_0138ntCSct1fUtcL63NUbvpZ",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_016Rr3LV7pW9bhV6GFgeKorv",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJVcHfW3OSplC9NLDBoMSkc30PyJGPvpxIO2IjDwwx+kdq2X5GSB4+VJJhqBHu597H7pFo6nbIgBI4VD7IkQUcShIama3vgYRD8JAcYqEq9oAFaHd1Scql5MW1TDXvjaaRgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 722,
+       "sha256": "2abef39ceddfde6fc2a1d9fc593f4c0d0e7355873258d6c079308c67fae77f6c"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_016Rr3LV7pW9bhV6GFgeKorv",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01V3v69ouPnBTyE26SGgZJM5",
+     "input": {
+      "code": "import re\nfor x in r2[:6]:\n    c=x['content']\n    for m in re.finditer('Bald Head',c):print(x['url'],c[max(0,m.start()-300):m.start()+400].replace('\\n',' '));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "https://www.wect.com/story/33445678/faq-brunswick-county-water-main-break/  purchase water from Brunswick County Public Utilities, you are affected. Additionally, many utility providers in our area purchase wholesale water from Brunswick County Public Utilities; if you purchase water from one of tho",
+      "stdout_trimmed": {
+       "chars": 3345,
+       "sha256": "a4cda8059a85754f0a234200b83a879a54c4a5ae5a67c4f0a8814fc4a6929866"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01V3v69ouPnBTyE26SGgZJM5",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "I found no SDWIS record to check, but other sources point to a regular purchase. Brunswick County's interbasin transfer reports list Bald Head Island as one of its wholesale customers. Its consumer confidence report says Bald Head Island has its own treatment plant but gets supplementary water from the county's 211 plant. That describes an ongoing arrangement, not an emergency one, so I'm treating it as a permanent connection.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}

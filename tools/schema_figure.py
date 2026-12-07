@@ -2,7 +2,7 @@
 
     .venv/bin/python tools/schema_figure.py               # writes docs/img/schema.svg
     .venv/bin/python tools/schema_figure.py --counts      # prints the README's count line
-    python3 tools/schema_figure.py --png docs/img/devpost/14.png   # renders that SVG (needs Playwright)
+    python3 tools/schema_figure.py --png docs/img/devpost/09.png   # renders that SVG (needs Playwright)
 
 Every label, relationship type and count comes from opening store/first-call.rl read-only, so the figure
 cannot drift: tests/pipeline/test_schema_figure.py regenerates it and checks each count against the store.
@@ -21,8 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "img" / "schema.svg"
 FONTS = ROOT / "web" / "vendor" / "fonts"
 
-NAVY, BUFF, BLUE = "#173B5B", "#F3E9C6", "#0061a8"
-PAPER, INK, MUTED, LINE, SIDE = "#fdfdfb", "#131c24", "#535e67", "#c9cdd0", "#8a949b"
+# The page's light pane (web/index.html :root): --sewer navy for the walk, --water the one blue, --sewer-wash
+# behind the walk's boxes (wave 7 J: the old buff fill is gone).
+NAVY, WASH, BLUE = "#173b5b", "#e3e8ee", "#0061a8"
+PAPER, INK, MUTED, LINE, SIDE = "#f5f7f9", "#131c24", "#46515a", "#c3cad1", "#8a949b"
 W, H = 1200, 750
 BW, BH = 190, 130  # node box
 CX = [135, 445, 755, 1065]  # column centers
@@ -131,7 +133,7 @@ def svg(nodes, rels, font_dir=FONTS):
            f'<desc id="d">{len(nodes)} labels and {len(rels)} relationship types in store/first-call.rl: '
            f'{total_n:,} nodes and {total_r:,} relationships.</desc>',
            f"""<style>
-{font_css(font_dir)}.h {{ font: 600 30px Newsreader, "Iowan Old Style", Charter, Georgia, serif; fill: {NAVY}; }}
+{font_css(font_dir)}.h {{ font: 600 30px Newsreader, "Iowan Old Style", Charter, Georgia, serif; fill: {INK}; }}
 .s {{ font: 400 15px Archivo, "Avenir Next", "Segoe UI", system-ui, sans-serif; fill: {MUTED}; }}
 .nl {{ font: 600 23px Newsreader, "Iowan Old Style", Charter, Georgia, serif; fill: {INK}; }}
 .nc {{ font: 700 15px Archivo, "Avenir Next", "Segoe UI", system-ui, sans-serif; fill: {INK}; }}
@@ -155,7 +157,7 @@ def svg(nodes, rels, font_dir=FONTS):
 
     for label, (c, r, props, walk) in LAYOUT.items():
         x, y = CX[c] - BW / 2, CY[r] - BH / 2
-        fill, stroke = (BUFF, BLUE if label in ("Intake", "Utility") else NAVY) if walk else (PAPER, LINE)
+        fill, stroke = (WASH, BLUE if label in ("Intake", "Utility") else NAVY) if walk else (PAPER, LINE)
         n = nodes[label][0]
         out.append(f'<g data-label="{label}" data-count="{n}">'
                    f'<rect x="{x}" y="{y}" width="{BW}" height="{BH}" rx="6" fill="{fill}" stroke="{stroke}" '

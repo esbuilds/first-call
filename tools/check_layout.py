@@ -19,8 +19,8 @@ What it checks, on the Asheboro call list (77 systems, every buyer list open):
   sits under the caption, legend or a control, or has lit river under it; Asheboro names its five towns.
 - 390 px, a pin at NC DEQ report 202601763 in Durham: the incident block names Sandy Creek and its metres,
   and warns that a closer stream is not in this river network.
-- Print (US letter): no cell runs into its neighbour or out of its column, and the sheet is
-  two pages.
+- Print (US letter): no cell runs into its neighbour or out of its column, the sheet is two pages,
+  and every buyer row keeps a space or newline before "buys from" (print makes the note inline).
 - The eval board (eval.html) at 1440 and 390 px: the recorded answers paint within 2 s of navigation,
   every request goes to this server, the tab grades every run (with the graph on Asheboro names all
   77 in the dry-run fixture), and nothing scrolls sideways.
@@ -36,6 +36,7 @@ import tempfile
 import time
 
 from playwright.sync_api import sync_playwright
+import ui_reveal  # noqa: F401  (opens the tab or menu that holds a control before pressing it)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -99,7 +100,8 @@ START_IN_VIEW = """() => {
 
 # Map lettering, read from the page rather than from map.js's own placer: every shown town name and every
 # river-name glyph as a box, the names that share a box, boxes outside the neatline or under the caption,
-# legend, zoom, scale or start marker, and boxes with lit river under them (navy pixels on the map canvas).
+# legend, zoom, scale or start marker, and boxes with lit river under them (pixels of the lit river's colour on the
+# map canvas: --map-sewer, the dark plate's white since wave 7 H, else --sewer).
 LABELS = """() => {
   const map = document.getElementById('map'), box = map.getBoundingClientRect();
   const inset = parseFloat(getComputedStyle(map, '::after').inset) || 0;
@@ -123,13 +125,16 @@ LABELS = """() => {
     .concat([...map.querySelectorAll('.leaflet-control, .outfall-icon, .pin-icon')]).map((k) => k.getBoundingClientRect());
   const canvas = map.querySelector('.leaflet-overlay-pane canvas'), cr = canvas.getBoundingClientRect();
   const ctx = canvas.getContext('2d'), sx = canvas.width / cr.width, sy = canvas.height / cr.height;
+  const root = getComputedStyle(document.documentElement);
+  const litHex = (root.getPropertyValue('--map-sewer').trim() || root.getPropertyValue('--sewer').trim()).replace('#', '');
+  const [lr, lg, lb] = [0, 2, 4].map((i) => parseInt(litHex.slice(i, i + 2), 16));
   const navy = (r) => {
     const x = Math.max(0, Math.floor((r.left - cr.left) * sx)), y = Math.max(0, Math.floor((r.top - cr.top) * sy));
     const w = Math.min(canvas.width - x, Math.ceil((r.right - r.left) * sx)), h = Math.min(canvas.height - y, Math.ceil((r.bottom - r.top) * sy));
     if (w <= 0 || h <= 0) return 0;
     const d = ctx.getImageData(x, y, w, h).data;
     let n = 0;
-    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 23) + Math.abs(d[i + 1] - 59) + Math.abs(d[i + 2] - 91) < 60) n++;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - lr) + Math.abs(d[i + 1] - lg) + Math.abs(d[i + 2] - lb) < 60) n++;
     return n;
   };
   const out = { names: labels.map((l) => l.name), overlaps: [], outside: [], covered: [], lit: [] };
@@ -184,13 +189,13 @@ def main():
                 check(not cells["overlaps"], f"{width} px: {len(cells['overlaps'])} overlapping cells in {cells['lines']} lines {cells['overlaps'][:3]}")
                 check(cells["contacts"] == 77, f"{width} px: {cells['contacts']} of 77 rows show their contact")
                 check(start_in_view(page), f"{width} px: the finished map keeps the outfall in view")
-                # Phone order: the answer strip (status, which systems, what Relate ran), the headline, the first call,
-                # then the map; the first call ends inside the first screen.
-                y = page.evaluate("""() => Object.fromEntries([['status', '#answer-status'], ['sales', '#sales-mode'], ['proof', '#proof'],
+                # Phone order: the answer (its card, which systems, the proof lines), then the first call, then the map; the
+                # first call ends inside the first screen. Since wave 7 F, what Relate ran sits in the Tools tab.
+                y = page.evaluate("""() => Object.fromEntries([['sales', '#sales-mode'], ['proof', '.prooflines'],
                     ['caption', '#caption'], ['first', '#sheet > .sys:first-child'], ['map', '#map']]
                   .map(([k, s]) => { const r = document.querySelector(s).getBoundingClientRect(); return [k, [r.top + scrollY, r.bottom + scrollY, r.height]]; }))""")
-                strip = all(y[k][2] > 0 and y[k][1] <= y["map"][0] for k in ("status", "sales", "proof"))
-                check(strip, f"{width} px: #answer-status, #sales-mode and #proof are shown above the map")
+                strip = all(y[k][2] > 0 and y[k][1] <= y["map"][0] for k in ("sales", "proof"))
+                check(strip, f"{width} px: #sales-mode and the proof lines are shown above the map")
                 check(y["caption"][0] < y["first"][0] < y["map"][0] and y["first"][1] <= height,
                       f"{width} px: headline, then the first call (ends at {y['first'][1]:.0f} of {height} px), then the map")
                 page.close()
@@ -220,6 +225,14 @@ def main():
             check(seen == sorted(set(seen)) and max(tops) - min(tops) < 16, "1440 px: the six cells of a row sit on one line: rank, phone, name, km, hours, people")
             check(page.evaluate("document.documentElement.scrollWidth") <= 1440, "1440 px: no sideways scroll")
             check(start_in_view(page), "1440 px: the finished map keeps the outfall in view")
+            # A permit ICIS marks terminated is tagged in the picker (terminated_permits, read on first focus).
+            page.fill("#find", "Cape Fear Manufacturing")
+            try:
+                page.wait_for_function("document.querySelector('#matches small')?.textContent.includes('permit terminated')", timeout=10000)
+            except Exception:
+                pass
+            tag = page.inner_text("#matches li small")
+            check(tag == "NC0000663001, permit terminated 2018", f"1440 px: the picker tags Cape Fear Manufacturing: {tag!r}")
             page.close()
 
             # Lettering on the finished map, all three starts, both widths: no name on another, off the sheet, under the
@@ -261,6 +274,11 @@ def main():
             page.emulate_media(media="print")
             page.wait_for_timeout(300)
             cells = page.evaluate(CELLS, True)
+            # A printed row's name and its note stay apart: print makes <small> inline (D's video, wave 6).
+            joined = page.evaluate("""() => [...document.querySelectorAll('#sheet .buyer .bname, #sheet .who')]
+              .map((e) => e.innerText).filter((t) => /\\S(buys from|named in the notice)/.test(t))""")
+            n_buyers = page.locator("#sheet .buyer .bname").count()
+            check(n_buyers > 0 and not joined, f"print: a space or newline before \"buys from\" in all {n_buyers} buyer rows {joined[:3]}")
             check(not cells["overlaps"], f"print: {len(cells['overlaps'])} overlapping cells in {cells['lines']} lines {cells['overlaps'][:3]}")
             check(not cells["clipped"], f"print: {len(cells['clipped'])} cells run out of their column {cells['clipped'][:3]}")
             pdf = args.pdf or os.path.join(tempfile.mkdtemp(), "first-call-print.pdf")

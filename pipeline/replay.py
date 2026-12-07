@@ -33,7 +33,8 @@ from pipeline.segments import merge_segments
 # long and the choice is not checked against the tank's coordinates.
 ELK_START = 19325143
 ELK_DISTANCE_KM = 1400
-# The pipeline's default tolerance (pipeline.intakes.snap_intakes). See docs/decisions/replays.md.
+# The pipeline's river tolerance (pipeline.intakes.snap_intakes), used for lake intakes too so the replay
+# stays as docs/decisions/replays.md reports it.
 SNAP_KM = 0.3
 
 # The release was found on January 9, 2014. Gauges on the corridor below the tank, upstream first; each
@@ -85,7 +86,7 @@ def build_graph(start: int = ELK_START, distance_km: float = ELK_DISTANCE_KM) ->
     reaches = load_reaches(fetch_nhdplus_attrs(comids))
     edges = downstream_edges(reaches)
     intakes = load_ky_intakes(fetch_kentucky_intakes())
-    snapped = snap_intakes(intakes, reaches, tol_km=SNAP_KM)
+    snapped = snap_intakes(intakes, reaches, tol_km=SNAP_KM, lake_tol_km=SNAP_KM)
     segs, seg_edges = merge_segments(reaches, edges, set(snapped.values()))
     owner = {c: sid for sid, s in segs.items() for c in s["comids"]}
 

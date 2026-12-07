@@ -1,0 +1,577 @@
+{
+ "status": "ok",
+ "reason": null,
+ "answer": true,
+ "turns": [
+  {
+   "stop_reason": "end_turn",
+   "model": "claude-sonnet-5-5",
+   "web_searches": 4,
+   "tools": [
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "code_execution",
+    "web_search",
+    "code_execution",
+    "web_search",
+    "web_search"
+   ],
+   "uncached_input_tokens": 12,
+   "cache_write_tokens": 4931,
+   "cache_read_tokens": 39478,
+   "output_tokens": 907
+  }
+ ],
+ "tool_calls": 8,
+ "web_searches": 4,
+ "usd": 0.0654,
+ "wall_s": 19.0,
+ "models_served": [
+  "claude-sonnet-5-5"
+ ],
+ "pages": [
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Godwin, Town of NC0326050 purchases water from Falcon Water System NC0326035 SDWIS"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "r=await web_search({\"query\":\"Godwin, Town of NC0326050 purchases water from Falcon Water System NC0326035 SDWIS\"})\nfor x in r[:6]:print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))"
+   },
+   "tokens": 503
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "print(str(r)[:1500])"
+   },
+   "tokens": 761
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Godwin town water supply plan purchases water from Falcon Cumberland County"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "for q in [\"Godwin town water supply plan purchases water from Falcon Cumberland County\",\"ewg tapwater NC0326050 Godwin buys water from\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    import re\n    print(x['url'])\n    for m in re.finditer(r'(?i)godwin',c):\n        print('  ',c[max(0,m.start()-150):m.start()+250].replace(\"\\n\",\" \"));break"
+   },
+   "tokens": 546
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "Godwin town water supply plan purchases water from Falcon Cumberland County"
+   }
+  },
+  {
+   "kind": "web_search",
+   "direct": false,
+   "input": {
+    "query": "ewg tapwater NC0326050 Godwin buys water from"
+   }
+  },
+  {
+   "kind": "code_execution",
+   "direct": true,
+   "input": {
+    "code": "import json,re\nfor q in [\"Godwin town water supply plan purchases water from Falcon Cumberland County\",\"ewg tapwater NC0326050 Godwin buys water from\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r:\n    c=x['content']\n    print(x['url'])\n    for m in re.finditer(r'(?i)godwin',c):\n        print('  ',c[max(0,m.start()-150):m.start()+300].replace(\"\\n\",\" \"));break"
+   },
+   "tokens": 2937
+  }
+ ],
+ "agent": "web",
+ "question": {
+  "n": 62,
+  "tier": "hop",
+  "type": "yesno",
+  "area": "sales",
+  "control": false,
+  "question": "Does GODWIN, TOWN OF (NC0326050) buy water from FALCON WATER SYSTEM (NC0326035) through a permanent purchase connection?",
+  "cypher": "MATCH (b:Utility {pwsid: $buyer}), (s:Utility {pwsid: $seller})\nOPTIONAL MATCH (b)-[l:BUYS_FROM]->(s) WHERE l.availability = 'P'\nRETURN count(l) > 0 AS answer",
+  "params": {
+   "buyer": "NC0326050",
+   "seller": "NC0326035"
+  }
+ },
+ "system": [
+  {
+   "type": "text",
+   "text": "You are answering one question about drinking-water systems and permitted discharges in North Carolina's Cape Fear River basin. Work it out with your tools, then answer. Base every answer on what your tools return in this session, not memory. If you can't determine it, answer unknown.\n\nRules for every question:\n\n- A water system is a public water system in SDWIS. Name each system by its PWSID or by its SDWIS name as SDWIS writes it (letter case and punctuation do not matter, and 'SANFORD, CITY OF' may be written 'City of Sanford'). A generic county or town name, such as 'Harnett County' or 'Sanford', is not credited.\n- Downstream means along the river network from the outfall's reach to the intake's reach, Cape Fear basin only.\n- Sales follow permanent purchase connections only, never emergency ones, up to three sales deep. A buyer, and every system a sale passes through, must be an active system.\n- Permitted outfalls means NPDES outfalls in the Cape Fear basin other than stormwater permits.\n- A storm box takes every major outfall whose latitude and longitude are inside it, edges included.\n- People served is the sum of SDWIS population served over distinct systems. It counts people as each system reports them, so it is not a count of unique residents.\n\nYou have at most 15 turns (each reply you send counts as one). Answer before they run out.\n\nEnd your reply with one fenced json block holding exactly one key, \"answer\", and nothing after the block:\n\n- A list question: a JSON array of strings, one per system, each a PWSID or the system's SDWIS name. An empty array means no system.\n- A count question: an integer.\n- A yes/no question: true or false.\n- If you can't determine it, for any question: the string \"unknown\".\n\n```json\n{\"answer\": [\"NC0353010\", \"SANFORD, CITY OF\"]}\n```\n\nYou have two tools, web search and web fetch, and no other. A page you fetch directly is cut at about 8,000 characters.\n",
+   "cache_control": {
+    "type": "ephemeral"
+   }
+  }
+ ],
+ "tools": [
+  {
+   "type": "web_search_20260209",
+   "name": "web_search"
+  },
+  {
+   "type": "web_fetch_20260209",
+   "name": "web_fetch",
+   "max_content_tokens": 2000
+  }
+ ],
+ "messages": [
+  {
+   "role": "user",
+   "content": "Question 62 (answer with true or false): Does GODWIN, TOWN OF (NC0326050) buy water from FALCON WATER SYSTEM (NC0326035) through a permanent purchase connection?"
+  },
+  {
+   "role": "assistant",
+   "content": [
+    {
+     "id": "srvtoolu_01PwZkN5sn2ULpAiwZE2BEs4",
+     "input": {
+      "code": "r=await web_search({\"query\":\"Godwin, Town of NC0326050 purchases water from Falcon Water System NC0326035 SDWIS\"})\nfor x in r[:6]:print(x['url'],x['content'][:500].replace(\"\\n\",\" \"))"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01HsKSzDVSz2z5VhpWjsi6Bs",
+     "input": {
+      "query": "Godwin, Town of NC0326050 purchases water from Falcon Water System NC0326035 SDWIS"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01PwZkN5sn2ULpAiwZE2BEs4",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "ErMECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEMSaRrsW/n4wfr9ZhoMRJxTrOT6VdHuFSKVIjD64pppCpCUNxnqp5k3pn/5WDSj9y8A+8+EmwQcYF3gQPtdd96Ktley/431UPZ5LTAqtgOrxuJIoZukNOmuHIe4CZ3oB1cE3ZkuasjP0JsmZ+pLhlqVW+DwOdRrSW7W7OaQARyoxyqA5o7vqH1vLOWjg2cV19aMhAdW5baWlJy/WdnA4sCyzn9H5ardywR+K0DIhSIyrjxQOqNGOtejL4v4oZtj1hPBjAwUfnp1xN5S83fQQcfr2QoSGWOQscJehuVFeSL/m+//YO+DfUpM+yXsrjB4Xac/IYD4RF3rc4M+9oI+tZj/fGGve6od0SkOHFri2Nxo/Id+cuxupZ0FLuYaDvJTNbIeoDsppWf57NERaNbUspKskrD9L0rMXgFkMIwTZ4FMIQVXkGyrrxlOKTNiUGZif2A1Bo8lQhC1FJVy32C+jceA6Rfy7OetbMKqEFTMYw+7cPyK5BiRvNPhQGOXwoAdp0Vu+IsN82opUWhxqg55uvR91QXBKgPCXx9x5E74WpJpzm+4XNSO7VhVDnFQvsDZJaIR3twIcZvZ+St7429WDWbw5SQ7QMOTTbLuFWbV+Lb4oJTWfL8dd5HZ/tJixMkVYPX45p+MX9AEiinHsIULuJBCd5UWO+74HAJVmfEYE+VPaFIufjgYAw==",
+       "title": "PWSID_Zeroes,ID,PWSID,PWS Name,EPA Region,Primacy Agency,PWS Type,Population",
+       "type": "web_search_result",
+       "url": "https://downloads.regulations.gov/EPA-HQ-OW-2009-0819-8800/attachment_14.pdf"
+      },
+      {
+       "encrypted_content": "EokECioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDF+a65qwDcjn+wy2PBoMZbHQ/5yJec04g6oeIjCV32kyXttAjNCcXL3eLbJef/6xXCgBJ21ODxvxMG5wiZ6xJBuq7eIjDJEvWo28WyYqjAOZHw1lgQrperea3KdWrFfbfgygh5J89cKVUv15v60HMoEAwpODVAcVuAD/DGzllWZojD7TNDCXHXNYcfaeTOpsuTk1Okrur/efX9FLL0y4w9I7edlWcbZv8TO5PhZZD1c6PgZluNz54A5wsdkLxakBDTGcjSzoz9KIdpg1DEgpZbwCgDrNhFC6uSQtsv09vQEUWv6g/nwY4tOABseRNJ74IYIm1wSCzYiBjm3dIvbepmhPDeTLienGXp/bbAsx8D8s1BGX1H4d3jcYevJ9W+KYgUGaJfXKGV/2uvzH6UI+HHY/Ry3NuDwd0St4l1/XJE+vafdB+cwTLd2ffgDvFpM2P0HTgtnJrfDb3WwvVcq3fWg1GneVCWHEoCssDer6763gHGEO7AtBtRMjgx5jbjZ1c0phl403R7o0+lhS4Df7drTGCJqXAF5YJCBYDJv7QUt7rqXMv75IvbH3fIL9DNyRPnDINgDZZ0tL/XPACZ1rf79cot48YCLKqFpprjXR7JHo9EAijELjV3OFRC4YAw==",
+       "title": "Fayetteville - DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-26-010&year=2023"
+      },
+      {
+       "encrypted_content": "Er4LCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDGWF2NiN5rQR+xFsdhoMDGqTK2MZ2lbvsiCLIjBQhx9z31b/S/OcFoT2kb4ESXQqA7aQ0caum46v4wHkaxcUCtW64StdO90UzrMrsYAqwQrCFA015RHTCWToBA05ChqRkrZTIQEJ1VyjbeXyHED59Zjmm2G6hvcpqC30Y++erCJKFYrPsK5C6zSu9dWf4caPXwOmaxm5KUSo7nBiSs3y7l3+RkNA290dF89Wzlh131JltIvkRX38b7sqKQee/yp+W0pxFI10iU8YGub03cbGB3aJe8MkhXvHfroklml+hpwesnOEWoDATSMXOaf8or8AP2gszTwf7t6wq47MlJmzn8NCg1Ys/JPt1Rk6tv9Zey5/KehASGCzvQt2oaqUzHOeihzOpF38Lifdxr0MQuWo0PH+sm1o3U4TGw4aTHbMrNnHrYpytskLE+plhUxHRAO/W1VCyIR0OQdlJOfWXOb+g521I8c3HRsnFaR3oPBXCdGFY6Aw/sKFTP7dnhSeDYqKXW1Az/k5Wy7UjA6GqnPjQrLXtoI0xeyz3VK4rnEbC3uRALd3L0IuEmjtzXZt0leWZ19eTUKoVEymglm3TZ2OqlOVSA/ZovNZCeWqmFo/VT5HtBvOA6C6NLBB4TmA0gLC4kqHg6/y3smeXNPjyEtV2vdtNNpDF1Iu5zHsja/57SrYHC6jqjaX/Vm4/FfpSXWCVDI0GRnfkVJPHcWzFbrDNywEIpLHYRLYrhdC5OF7trX+qN/iHIQnslGKSJb55vQfDcdC3NEEK/MuNPmY8Fpsb+IiLBPQTTccovBw8eKSniRR/mjtMCMXehk3aO3E0c5+MN5bccsZiHDaqMeqSZ1CUftOc20dtibJPbNyxbhGmWqRmb1CKUyZeyNwfsV5/BvcJIZTfgh2LAVQdpLpuOU2BsqPlmbttZJp7bQu6L4byRRHrthP9iuIKZZbueiuCVUUcNBQIOI3Yvvbvds0bbsaY9lt+ufDtXUNNoIS060B5HEqT5Dc1uqSCiZvmsZIEcDEhsS7PfvSS12LWQLHSWRoUqC+YT0mHxANiC/kOIYNdKVFeujcXlk06kQgs1Us3v06Nz1zp7Vgid3b3UsPU2yCcoRXkc3FkjnDUofiLnWpbvROVmCLr/+U+TiH1D5xOR7caonw2ckhS1azf0gV+cUktKUS1vJ2i5y1Y00UeGWdRBMnp2DLjwHt85gxyKmruTUpI/eHu5y0vhrs/t0Jl4ajpHJqRYlv5UUq3bnnT/GihPfczHJjPdcxS+wFJf1qXOowjoNyg0+nY2vvBkWZQ7lbHiXYciuHKjFNiMKumC0Y0iXRCdoVR3kfPkwZW0gIj7MR34fPKng7FmJvz3Q9dehbu0cYvTxOwXZt6oAFh1FNhY87XkT77dtxTghfxINHhIBak8vsFYfduNEYadQO02HACzYJHSO2PvNbwhEoAw7YLw6tA+mTyj/JwXUAeUQhO2HmNqvmTSW7+tb83ZrfeUPwpS4ZMrcMTyc64REbvMWnzhPJU5BIoAnRAgcheQ26P8h8Kua32GbW4x6DTkOG8l1PLfWj0yF1Xcd/gBNqrM0R9pHoffPxsCK/BNjTuusdUTjGreAgcIGqPEFNRsOO3R+5nasFTLi5Z7WDcwFmzBkYI6HEQY0f0VR7VaMXsex9OfD0qcndmNacGLKOenrwC1q54QQcWO73jLJtB3xPGwpBDhfCxf9BA33mWBKOaPHzsEurwxWReenBZyUNr+oURRZ0GQv4qnh1KWWyF4WlEFD2CQJ15UsGnuWw8M1OJ1Je3+4UzvWK1GmO6aYagg/P0h9UpF84Kb/6xWZHSjCdjzAYPxwQb2qRYfyfFN5eRRMW6DdUM+yzZQ50UuCG/mJgy0wNAqgLmeI00Q7Md+b8Qxk91WGqGAM=",
+       "title": "EWG Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/system.php?pws=NC0326035"
+      },
+      {
+       "encrypted_content": "EtcKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAAOleLkEYqPMKM3YRoMHTqF8JCW3hLwiqxmIjDPJAddmbDtcaPSw7RjXVBmaMnbtVNH5Zeqw+oBQw4HdUNILed7R77virOT0NNia7kq2gkePrltNUKm17C1IY8JDpp0UhAf+s4wb9FpEM5kPcizj0O/BHSB5jWeiuSospyI4rpFZrh3IKNRg4YQTVzfKcFFmuHEiqchUXFcp3yYCr/eHlFtGHwHFER9fkg75aGWDRPjN4HOzEpZ5m2wsy91kvK66vSu+K1H4WdbS2oubRlkvYAC5zD9rtxDADsNdw7688BCNmb6AEVPkSIKB4vVH26ESoBS3s11bR79Pb3OuVlA8bGxEvia4j740utJ5sc6UJgjZ09wtHADxilCm/Wk/5DbOYDaBY3QX3t36OM+bxv6fE7F90RJxx+IQ+Fbz3E46fJ/zAkRKG0lMyhYVgfXq5u5TktRgCh4t6yjnOm8+r0onKxHCEfTBPot+Z6Oq9sBvHVTwoKLNonW2diDIyrStJ99CJPCIsv9gzweIQgPwdOCV6VoY5qhs9t03791VIq2W9HjUgtFgKmfZdFTGfL2KmJuIRqT7uOUfE98vG9qZj4AYlxLr80mK7XlTYi4a/p2eBmVghWtoOIhYec3QdYSLPp9Bniw/yq750fG5r16sZgkX96QcM/Vyhs3ohM3k0kqBRHqjuteBZlVd0IqAbG/iGE6BnkqdcWbBhJRQlFQojgjYF7B3hVq85rfc5/xQ0z/1Yr7rVpZ84NEOF4KyyMnILlNnPSd0DUhbqix8d9ZoOiXF4sYx0gwRiNLrfxMfKkSeD86qniHMe3ATG9d3jEOfylzuGQ7JWc4IAZRzkJ6R1z1cBJFFZnHUA8EcD6HogpC99Gx0F5dn2bVLeUPCXGfCK2FcasmDRtP2ywaKs8HH7Mz7z55Sj3twa3gKw4G7MeEACo7o1MBmFlguYHFXWcB5gDFkljuijwN+/d2+WvDYBj+Rvy4DgKY+WL/b0Zk2qsjWVOpaJEh/xBJ/s/X+twrCGK43uQIzJj8LEvK8A8joCO9nV4K/d/GcvNRnTwKZvJcOGoR5LchxCSDF9y0y7HTGdsPRbV3ngOH3YCkUhuWYs+6fjs2OzdaiiHau0JtfEvSF5EnQpT+gz+ge1qhKmXtS+p3fEebFxLWsiRYoorDfdi6/Mp8hSx9Uy/UidUXv16WmXReV4PZKy3l/JQs6j+K+h+vz9gJpUb5qdO60Zy5arkpQZYqGiq9c0Z0jBbvyyf5nKIEiqeJYobKSXFfixDa9l60SOjfzcE8WY505e91FiWwl/Xm8VTTu8bFzNnp+1cxWHQS0FwEyqmSxccMj/figSJndZ7XIHDpzoa+vPo8r0BHqrupgCfj1H+grQ4fUQqiTKAgdX86nRIlYJywOPcCbFM8EWm2q/bN42vPJmHHoemA4YVy5dbQ86bmK3OWFMKYLGMNxQCaju6zMqA11jCn+pbMaisRDSq7kUcd5fsr7S8D+FVyv25EN+IkTFeu+WfdwB1JeKSQDEt5QLd/pmKothuv+Y9BKR7gF1IOJEk+D+BdqmeTn7JLMN12kkNBZ/8ePeMCvmSxswwvPa2iOS9Z8hPm+VvQ8gQnjlFQZ9uAVBSYPWWTanSYdBIDCvPkawWSqS2iOZPV4gqu1dSxcWlLv6cI3GpUzSBHSVV6wUmIvdJcEnTP+E2JX7IiALbKQoNpLVAX9+pBXKu0cPrPOmtp9Abaa0mvKSlugeiR0nsXIDpZBXRZ9GFbZyKuE4IYAw==",
+       "page_age": "744 days ago",
+       "title": "Falcon approves purchase of new water valve, ties action to renewed Godwin water contract",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/11676006/North-Carolina/Cumberland-County/Falcon/Falcon-approves-purchase-of-new-water-valve-ties-action-to-renewed-Godwin-water-contract"
+      },
+      {
+       "encrypted_content": "ErQLCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDHPOI6EdSW4xowRoVxoMgrF8uXlchiAp8/8cIjADlrQDE7gRMGJMKwBB/SRHmqmgj8PqUr7BGJfNOzmbS5ux+FoZqSZyHIBnh0r53J4qtwoUz3RFB/LibKuNmGMw5+oc3zGBSw8tf11crZvAUs52anlr3IkXUTyEN9DcHhWVFzbutBC/dsB8swsjKzEThuibpnZyNI2TLZEVoe9wzW4EV8D3hMk7mkgb3HzpOz2UL2BE8CSNatqYgvvGclueN+0rG42GYmWcONddVuDLvSWtVwINAHnV3ppVzW+lMlaURE6DdmTF1cs2oU5MfcMJeOGXQMlMPhqw3oHrhsd/UBeXXYUDS/o/lFmC+LD4p6INfx3IQm2nzu5rOwoj56gewGTerDfvEFxM4xcA8m61IbWsGYICn+wb1hOwlXB7lFP4ExdYzljzmgT1unVgUJdw2OcYeeP2B26lh1EaKeyL5KljhTcxEDMzGbLflrGesjnyuMtpWB8p6W5/KPCe2GMWLz3C4jIJHWkuhZ6YoVpJ9ghrkeqYiWRHln/vNXn3Uv8FXp+2MBEo3IcIfRWP1Zn1KGTKI7oWMxum7ehSCGacfvwjfCfHpMKXtHnbEfA2nNTKyoy2oCprLzEC8hxz9BLWGzUaWiOQKtewIvvJS851a4c2yLc48G0Evsf82EbMuoE0aqgsdj+gJvP0LcdRBWa8/Bx0Y3qBFE95UNvLTRmOYx3MVrtVi0xlEkGob+ux+RpD9MHDEQCD8ncIdX5OnNtYqNU+0BFtprk9d1eQx4D6pQiFQVRrok0X6fCHqvd8RPQbp5jPdt5/NOgh42D4ek4H5UeioV73bhtxZtKydD8QqgxUWwUekXQpiZHSm/TMlGFzbn0QVSHgsXdKDYni2R1tJRGPJWx5ljXSh4wEMgsF9/XFSEpQYJZZ9t9nKAdrm1YmCir3bLcrAz2qx4vgIsPIYY1OCaoGrgQVN/7P2NkdYDozXr2URaOw2ruklJ6SuvXdw56uZXHKC0+XeeYDVlCEYEogLXcB/nSmLGZ6HS/cVSTCVNQk0hm2FCh2htBpYMvLPLnSjHOVu8LSP6RSKvv3DhDTl70M6zF+qbnYmGBcr1jfsmrFEVPrKfqBuZDQTbaDcrN69fFkEMGhuu4X0esAMU3NHg408n27fxqQph0eAInweGGFL6eEg23tob1MyObIGFnGIQwph+hqZQRBPbWxVVCX/tSD+TuxzkqFPh/Xka5c2i/6b7US+svp1pVw3sWHr0u5tMKDqG6RKUt3ytARICj34KPNN5gEOeKZqkshp1TLxwDYiVLDLB2XI16Y/ozNC9FU4LbXiTCca8khWpTi0v2tWASmrC8btde/xwCuD5cKSItiE5MC9oTK7rKg4KcriXoJuFYXnxymEPMwKal31Sym+/c1UCzJVKlzmOGJ654lue3D4qtU9WJqw6FhKbCQG+ndV0TA0UVkYd3b/a5bOZOkLF68GAPqciOeL0wf4pBSFD48YG3DqbjVQvymPZMqAnaSmzb4FFKCwxIgD39B39lIhS7OBgtZp5M2kuvOoi+mLS9zvuoRATOl7OFO47Vfq5jTzeeNw916tNA8yFu4i+94jFgQwIBCpowePZ31F5MJ+kgLqu30WbZUCWZNSx82TpLv8TvAe3qgUccoMYyd6GMItP63pkuPmN/Q6cR1OV7xiv31vyQg8Q2X3YjakXjsENJ+higjaxNIiM+SM6OvDaw/zRIqvPXQ2YgQn0tMNYUmdPVPzTaVXIgPbwCNJyt+4Kh0fo9KmsmXk5CwF6lQ/MkDITy3bknDva4FzTftGp+6IFRvOLNqG27XjsTdgxZOxPIgKk78r8AKMB9fg3Z8y+Mc9mDocKx3vsZx/T8ZVYOXmpCCXgipPkMYAw==",
+       "page_age": "730 days ago",
+       "title": "Falcon to invite water supervisor to January meeting as Godwin explores water purchase from Dunn",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/11676001/north-carolina/cumberland-county/falcon/falcon-to-invite-water-supervisor-to-january-meeting-as-godwin-explores-water-purchase-from-dunn"
+      },
+      {
+       "encrypted_content": "Er4ICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNmxx2l/lYcVX7TLPBoMoIMa3UB2pBXRG45/IjCg/T6/j7y45Os3WeP8CCSmzEAdEoicRo9PT8k8/JimDPaqGU/Az/8PcR/6c5b8FmoqwQebi3077KZerAWT6Txy/xtI6kKcU08xSuwB+ZcykO9ZUddf9GCOV2/HxC3Fdj0V4kyeOq3h10e5ZUbe+O93rxWedX+Yz1aDQmjIg4gQ/MNMytt+/Gm04Xy72LZF6V5PGWAOcT0uTLmw7JT8DQ8yyeGY6s6zTI9CGG0nUwcSt5O+dcXiXXBglLpqk/5CyyW1NsWurS53BXXFHI1sPPWvQYa/tM5kdVVXrsWx/YnQr+GUYkkNaWWleFulp6aEfJtKIDIwrAjCsU/fokGMxlLD8YnAEsOo0H3DuYKmgyc+5zQtxBrDPdrbmTrOQXJSDyOkk37yZoYv7jYa5hW/rPxrOd+9c5VMQ0XFoMhbCepI+u/DauSPWW13Xk3BuRJKqzzm1j3MXWDeiI4uPSWEPv3p3mTPRbH84s+KQdx2tc6zPAGJboVa78CKXqGcaBkRU/OQIG/GMlIYpwCDxr3/wUaqZdHIvSw6olMbclrvpq2+Ph/w3ibSGLJnhAwgDjQkR14fju/CIoJ7a6nJDqHBzpikuHPRMtqIUZxvEEdeV1iF4en3r6TUwyyOJ3QKJbbCLRWSDhvGVlkZ1/piljnR8hS69S0SJCYyWNnN9DU44MSuAChlM3rqJ0OkQpQ/knRYAEmkxjWVbmT7fpCY22ZeCY8krTXGGKbY60hACcUPsmp1g+oje7gcQpRWpF4WPs56ZDr5txQ4wbrHndqiFr1NB7wTq03TXttqfHmbCd33t21BTELuP97aYfovoG34gKXZwRh5mpNrNJUvoTwFQZWp9cvS5q39uk1AZfnPgSDQ9XWtf8f16OSlUi+8czNaO9Bo1Cq6gLVYQJb9TWrrIvCPluQ/IJM5W9fXnjcyRZNzMoXhfaNerf67tg5WppdJf1/if9C6/yG0wiH4tIX7t2btwMXiSaiCfHo4SN94Qq6pajH4Ttc/2p41wya7yDAjOiWuhbzNtXmzm/BubbGMI+hh+9/LnCWbPtE+Ev5l13vveD5r9hV+Q3ATi/72USyM7yuWmR9txd8u4Hl8yMEEa8vEa8KXJz7wR36TgEBMVeiKXTYxbGMcfOLCudK3Zcn/Al92q9pvffq/Am7qHvmJ8RNSlqku7pMYXaeVshiipsimSm5ZVP6TyUY7+IbNR5SZLKdQXKCghTG4QzOzJH7Nu17A9bDycd5Dj09rfbV9bA4k6V6RHtTNjKfGoGXRX+Sb4dr8XueTRyjOgSJdTzkRvNdSCwdk3GtZ78A1DakPrlsD/1p+PkT1pC7ZAb9LF6y8+cB2LlP9O4sYGAM=",
+       "page_age": "681 days ago",
+       "title": "Town hears limits on growth as board approves valve purchase, bids for Godwin water pressure fix",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/11675622/North-Carolina/Cumberland-County/Falcon/Town-hears-limits-on-growth-as-board-approves-valve-purchase-bids-for-Godwin-water-pressure-fix"
+      },
+      {
+       "encrypted_content": "EqAGCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDFaKyx8x0wIVbCNmcBoMu28xCJJHNxMNuwesIjAqxPMtnby/LjMWc5VHa1sIcpw+Bw3wWEQWEge1UnoGgUrNehshKEBqLl29JyCGTjQqowWTDn91mRZOXIbiETyKd4IoT4nKOOZ7Vi2H9LZyQPR7Imeped5Migyqm2+BcvSr+QkWHjxuYunv22t2lhSOWQ67k132ypE861cCegLkRa3kE9jz/27XcKbm8CZvI7EcIfwFtq420zJ5+zYv2C1avOJzbQVX9J+mOgFfHrnHbJAYMhnrZfa+QucwiZOFBg/xKk+ON7v9//sDY1p9oOgT1RvnoZTxvvESZK2kIePhuqgSDjEqgcWxNtB/bJiSMIzoXTDtyvWLSC0CzmHeOQIV7c08AtwQfBBsGe2VAq9GlWbmKFADj4l7nlYvnaEexLbruxRwmcZ/xuFNrPkT7q8HG38nMzlh3dAzzc3BvhYoiQVRFARbogQx3SAgj+mv4y/QipGqtZW9nncOxqFolNZ5tylhC7vYKHmZNcaIlAV3zcuwdSOTq42tKt48vKS1EKxgaHCLXcY/jGuv/fx/bQclIrXSxXbRBGNYsaqHewJHDo4NI+OZfQeqfOwXbHHCmdLmN3DeS2y9gLqH56VKdMteU6zBY4ul/rZMS6LHZBh8qgfkTjexlWiAVrKkzPEEN9nWmw3Lrei5nzCtbQVVmvzaf0FV3Fbika5oAe7RFhKCJZ8VrXSFQ/YU4wBM9xDU9HP1Srf1P+gT6oTt929ny6zXt4S47QNho5usYFVDEK/WePCp9JFqnj0lf+gHEwIcrAWCbwIA3OMbw16lMXhIe7oCn6qMGtUQ50i24l10fVWMHvuA0kTe7CdE7n9pZfZxv9I5x2bRf6Gqeuxtk1+Q+4KE4Gxjh5ZLK/DlAT2W1DVc+Ltr8uYBcShLk35iiFLslodLe9PDOq2CSHW44jx+OIcM27pg7eXynCTSrahDWhwLARPHQSRLt+JpTqH8eMWBflus5UbQkHEYAw==",
+       "title": "9028 Main St, Godwin, NC 28344 Property Records",
+       "type": "web_search_result",
+       "url": "https://www.countyoffice.org/property-record-9028-main-st-godwin-nc-28344-22f/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Godwin, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Godwin,_North_Carolina"
+      },
+      {
+       "encrypted_content": "Eo4DCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKcrAKvGLA4nUMZOrRoM28JnYN3CwaW5JZ8TIjDCeYOEcL4xuAsW3BFDiGKhp01kgBpA8yVkJyxNrG0YDLv8IQsj64/qHH4aHYtua4UqkQLIL42ZJ4sS/WkTjjdiUOFj9Sy/3D993UQoyFxyxUIeT7Szjl5uXvRzspbEw9ldut9hrPn/g+YELPxmxcJyNX/LleKrH5oc3rM5saHtiloEBscKGDvjjS6bPoJusyBuIccOoR+VzGtYwyhmuiiGuXcnQlgNEKwrwbUnfXYPWGU24Ol0DXFnw47RRFEkQjocL9ZECEgh/ZAW/eMPU0g3J+r4uG44OGqUgpV5g6UnL+n6GJH8Dq4muE0lfIGdzFo/W/Etlg/fpOx0OkZdnqQiTC7aeTccwgNQNbk0BI9rqluSuQ3n2XgjmIDmFmGNBLhFSky0lzwjJ8l3xygGWnoCzY7VSEWzjb0GTO66ob9q5XjP21kYAw==",
+       "title": "NC DWR ==> Public Water Supply - ncdenr.org",
+       "type": "web_search_result",
+       "url": "https://xapps.ncdenr.org/eh/pws/pwslist.do?dispatch=filterDetails&searchCriteria(pwsName)=ys"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01HsKSzDVSz2z5VhpWjsi6Bs",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01PwZkN5sn2ULpAiwZE2BEs4",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDK3YlJyyS6GYBaNexRoMAkcF8mxpEiJLs9TsIjBQsFA588qKR1wUs4spJqvm6cSKlS1tOXc2NfLpR6RjOgzlWf/4bVTmyTwiFLp+BjkqEkS22KZqD4DtbS5MEOR9+tvEVhgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 712,
+       "sha256": "7e826bdc297421bd71eb189d026e6e58c4229787bf9d8130bb9dc42efe2f0049"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01PwZkN5sn2ULpAiwZE2BEs4",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "id": "srvtoolu_01KLKfGvVQRjLRXxXh4tH5fj",
+     "input": {
+      "code": "print(str(r)[:1500])"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "content": {
+      "content": [],
+      "return_code": 0,
+      "stderr": "",
+      "stdout": "[{\"type\": \"web_search_result\", \"title\": \"PWSID_Zeroes,ID,PWSID,PWS Name,EPA Region,Primacy Agency,PWS Type,Population\", \"url\": \"https://downloads.regulations.gov/EPA-HQ-OW-2009-0819-8800/attachment_14.pdf\", \"content\": \"**NC0326050,131,NC0326050,\\\"GODWIN, TOWN OF\\\",Region** 4,North Carolina,Community",
+      "stdout_trimmed": {
+       "chars": 1501,
+       "sha256": "d27e1c00e9d39ab77cf3f49e2b499aa1747ddd259a5b41692c40e015d5747f71"
+      },
+      "type": "code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01KLKfGvVQRjLRXxXh4tH5fj",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "signature": "CAQSuQUKEAgUGAI4AUIIdGhpbmtpbmcSDK/g8UUDe9yWHpUxNxoMn9J3ofsdcvcYow+mIjC6dh9f7HeZYxWNzUF54I7xMvvBIjLbUmBhRfk7er0FdMjhaceA3fNK+6xxqQ+Gk2Yq1gSZ7lOive6IBPn7DGTm7O/5Evah7ZNl0qGi/mWcHrT11+9xTH/fQWBdIi75IPgFfN39CH8830b2uXXMpxdgcxjgaoWOKN65i7Nx/YumktsD6i7qO4DuFz92LJiY5uVhYJIch++cZEX1BM91kFa/I7XF/1tzEJBON7jho9SVm1oa6wD911StdYZvhL8x2i8k9scFbhV9AqJZ8f+4jXahRBrwRacr2ugvvwjxDJc3rWdjgi2+hd9mgtqyi6NczMU/P/oFo0nowN0LWEOIqZITl4LvbfZIZVDfvBdtJyjmBn6JA9XLox1ufN6cxfF0blryd22seSG2fVHZnHjvqvTvD4RBbcg3VLRTEKgM8I4WSfK2eBRRBEINeDA+AIPEbNRE3uQA4RbVJ1q5QeSgThzuPzRoBYYieOYJije5b8Vkgs//efzFhXPt5pP9my7LG0CvSezxuXcbSg64kn+oTrgSkrs+H9kFBLPODT49NTxIQ3uAG/05xXcTduKNaRpxsbfSJnLyQS3fhknvKkbYqdXRpw4iUOwJ/TOAX8CSeaonTpGT/uAAaZf6KIOF1zzcOMxqkKmrniCMQ+5Olms3vlchbkzlUuHYxW/sxJFufGQm8LB6i7FsWh060SKCm6/WeyNKMhDhQvaYeVdwV49DzYLg8mbJCcj5qdFgiB4qWVXqIxEoHR3J2f5/S0zVBA3KU+tnK+XZb0q8GWPzh2kZXDmhb5qYgrSc0J60QK/T+jYe8Zoqd8STfKVOQ6tXv3U9gpRVTjDgFC4Ayty/KrzBlR3Re0MiY4Ml+clzGAE=",
+     "thinking": "",
+     "type": "thinking"
+    },
+    {
+     "id": "srvtoolu_01Asy7UNorUVmfp9pjvPYu6V",
+     "input": {
+      "code": "for q in [\"Godwin town water supply plan purchases water from Falcon Cumberland County\",\"ewg tapwater NC0326050 Godwin buys water from\"]:\n  for x in await web_search({\"query\":q}):\n    c=x['content']\n    import re\n    print(x['url'])\n    for m in re.finditer(r'(?i)godwin',c):\n        print('  ',c[max(0,m.start()-150):m.start()+250].replace(\"\\n\",\" \"));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_01XbeS1cmbz5kVwTP3iTEgj4",
+     "input": {
+      "query": "Godwin town water supply plan purchases water from Falcon Cumberland County"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Asy7UNorUVmfp9pjvPYu6V",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "6847 days ago",
+       "title": "Donovan McLaurin, Chair Wade, Falcon & Godwin Lori Epler, Vice-Chair",
+       "type": "web_search_result",
+       "url": "https://www.cumberlandcountync.gov/CustomUserControls/Planning/Documents/JPB/minutes/2008/March/MINUTES-03-04-08.pdf"
+      },
+      {
+       "encrypted_content": "EtoKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJe25FSvT9Vvuf644hoMkrERvCAoYTeCN7P0IjAOs/yVY5h2475KTZPUhwOMKSRgQOM4XI0HRqJgAdQ1FC2IFAMwoDOWtYIxZ5N4USoq3QmBNYm4uGs3VXRUvUsxlWjkL17NcEqL8TISRHUlulyVigYzjf1IEUGzW0AwatUsu9c02FIc03aswvCXFNu77ijFWhxAd9812crpx4x/rS1nzkf9p03FDryWix94BStE1Q73yvuZZ9MNM1FSaiWTHljyO0ENipMlySdwoApR92BShJyejrHEyERHQuOqc/jybtiyGqdFhdEXafCePOldJ1pmQSVn7fU4iclGuxyRcJgaDR/H0cV2rSYUTPLGeV6nxeDmPCdMrP1jHLiaDlgndYSuck1fAwQr6FfS/6VTtwPQjWqOfSXATKeOLpyKFKbVdTE35PbGOgcQtjHCKRIS7we1OeMyMK2VcZVz7LW61qnR5yxuj12GtJ+j1v2vVM7lqzcD4Kk5SJONs3ViF0qg+SrAgQl+q8uX+rEZNpXH8cY+kwsyPp2OKpEN+pVqf89Di96EVs24wbVWWSU7qE02EzmIi6oPs8n6EL6tpIxWl6HvYcGcv5RzgxNwRWuwuVEu7jeVpYyOaKCy/u6u5ysMkkWksIpMo7jzyQTFcFYg7VAG4l53Sp6sG8qaFTcAv0D5dZzsXOIFGaT1GNqu2UdUX72QeN7KXYbc/yTOe5cjhtfgenkf6wcdUHvV/dnm1Fvg+8JaPeNMRUQDf3l4KJLnMN1eytgub1DWiD+zr7eraOi0RAnapeHBffAHclhubdxfwLLgvBybwJj6Z5iSgrb6/QJO2f/t0MtxlXMfx0R8GwRndJbOyrP74TGk1ukbDTuVwkil4/lyMtnp/+Gdtbe9M3lOhRZV/z4dHfgFKFPjXP/49vPXrpjY15udcU5rKfKrnGASL+adzg5+ToYCU+FEr+X4QhU0KsK61OrlMn6FLfaH5gTkbOVj7SKTB8f90eEnYHE1qrByELBzEXTMl8QAPZ92OfgfCXhUflgVc5FCTxMcvfEDZ4hi3Ru2AY1+lel7vwj2JxN4r29dSBKqWOlF+F7cGiAxJYOT4awf2AZ0luQG7jHblz39ZQMBGo6CN58EHzQVsJZ2y1znE6/7KExBRLDdHY7X0JrT+zy6qQq/wWcCThh2rZqIomgwxIyy0Svoh4EJ+gg+MKWqdUgjfsPvl7V4qf/AI2R61S71BytDwx43m+MyEwIHiwokQLgHk67cNl///9R1lPpnFeIVzcODP079JJNNjCEkKWlxZlvVPp4F21XJWW7EAmdo21VeyC6XpJ4vVmCn/g3wYIdOIfNhQYiepUBNPDnGzD7gai35YWrcdwi91wd0MOHc9IZ6LouBbNb0kC2bfKVTwPiMxePSkYhSIqjJumM5XkmDOUCyKtiURfvnkQ69pjcW2vMbFTvAwb+NrtJBfJ1DdqUcaof62f6RdeBP2mAuJwM70f1t0OkK+AgSUPLmjn6jsaksHfpG1GZb8prMz5oB7ulW1Yunsatnq6WNNYZZA3fvJcNOSSBP/8ksM4T9GNC4YgiZSiKeJUjekrzHNS8flgWv5fJzkwe6rSmw8xDqD3MgbIG85uvlKyBjdWvgEs00XAEwruMTK5GhGoMopsv43Y15Y23TXdJiseI67Z6gGfJv6LCucZYJg/YH5GS8mwMyQxM7rl1A0+YvY23pEy7I/AbVLY8oq4s8EVXFr6E3gUM1gKjc7wZsbpZy6wVgO/mdz2wz3LUYAw==",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-26-010"
+      },
+      {
+       "encrypted_content": "EqoKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDCJOzPTyavUAH+E4tBoMpljQ9SjbmDgk//1UIjDsAlryDYeyUtvtV4t+D0siv+4Q2Eu3pttbbjRcUaac/UEGJLtEK5pUFKkPRcOJffwqrQk5r3UxYUULW4f1omRkmtjyYcS2bALBX2OIfE2OItjwtfeQpvDC2253qxJuhhwpAEtDHRhlVhCloUZw7SxKskqpL4z39dNxtgTsqVya0kLA/tZrLfYNfRe2xAWADG2lnRNVtJ2zbRWMZzc8jyysSMjYuy4NZnAqkFf7ckZnq7QX+OkGfa5PHHXeHjh5wBZnr6TgIKbCGDPoR8y/5iHfTKtZLFdfeyph7OpsVpEb+pRmQKhhZxaPnO/WKczOwXg8ewZRkTycA4e4hsmdKXrPJcJd3bVcMobQKt0Fo7V/qoAgy4jL+A053qPjFQU/yO//i9TsPIFDe59+7pfkyJPPphmLptOpXqRgvVbG4tD7+PaqJpMc9X4ww0W+6xOlhU28RbSPaDsJdG4a6fvq+UUE8FihZLYJogf8jsG0AOokth6yGi5Vq7xGmIuw6NxiAYruVQhvqanJneHdC58kdILj868+jX851xgRLnTxY5vQChwFqQN/b1sDWR5xixoL0ehsneXkTDzwk+JVglGMEqD0rLygAhyiZX5crQlpE3tGiALhh+608Sx/nLRbxnjpaGgTi+8HEf3tg804wGO5/1vilTYeAzJFpdSw/MMZESxL59zz00c9j5dNUy/3CQ05XBFEWnxLWONUS0HTjICpiWhjzxY2OWfimPqLeiRf8uYT9YXauiUCuYS2n7lsPE8cx90EhRD0L7ohIiYaiH1OgQ1RukjoN/Xo6XcCVgcy6P3e6vZg9cvzJBlmKKAZX/npWpLXc6n9dRshEXxtNByPHuTWj6QGXqAYCoBqjVt5LmiZUubnDk1LEjZyoTyDMZmwAgW1okehaX/btDgYO4a2iSqMCycJdZmmqiP0EV8HYQ2IwON6Gc7r0+SoAYXS7yWfgqq17vyl0hrvoUE4P9qQkQg0tqWWsb7KqJ4g9YvpNYIpLxVt2MU66CrC+4NZ3gVffXDY7i2hX3bVryv7+NLZZeFippYUoOLpuIi/+MDJfEmayB0gmZnM9qnPAvA+RFdqExjlOF4/Oc089BewlokIaPJZkw6uIAyPJNm0WHFw9lZW/in61Ec0N4sZN7n+ZNcjtuFz4tKncj40nkVpxGc4WV4phUYeHxlRZA8OB6wOfIJnptnyWKjM0fbY2SiRWd1HNCgv2ijsg6Ld7nEhltKR2w6NWBuTLxK/MoxFkPOk/jbBRF7PyE/N+ILQEMkQLy/uxmdvdntlmeH8HxabdW9+RQsQc0KIcdRRww/6Y3X/yjwp9JV4j3IbXp2MohFNV3+dKKYsLuG5zSBkTbGXuy3bG02fYY1fz895tBmzi4KWJf75joNViwhoDutNkSmOMKNPoKXIlRYtKNcSlQ/Ik+JwDXtk/uOpwzfx9jXJ9k6+wynMeM6EoGkNoUm2adSRs28u0tTnXKfiW5i7oXNPRvwjC6ZJcCyn83j1lDsHSH7ZE1ExcPFBxtPJi0BBuTwKj4K6i2cyqcbcPrkO2G8+9NvI3oF5GkFSzIpzpg9JGRH8kTttEERGHQxfWShzPE5A205cVKs4ycm+iXKwL84hZgoUjRo8MssywDGWVGzFeJkOzudG4Oc4swBppufYqtwNRqg45zIYAw==",
+       "page_age": "1719 days ago",
+       "title": "Forever chemical found in Cumberland County wells 25 miles from Chemours",
+       "type": "web_search_result",
+       "url": "https://www.northcarolinahealthnews.org/2022/03/19/pfas-found-in-cumberland-county-wells-25-miles-from-chemours/"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "TOWN OF FALCON SUBDIVISION ORDINANCE",
+       "type": "web_search_result",
+       "url": "https://www.cumberlandcountync.gov/docs/default-source/planning-documents/ordinances/falcon/completed/falconsubdiv.pdf?sfvrsn=ab8d50fb_0+Target%3D%22_blank%22"
+      },
+      {
+       "encrypted_content": "ErcKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOj7tbUyZcQqGVh9ThoMvd7ncmae0bNf4deXIjCbff+5srgdWiGN2RzLCMR7qWiycGPcbHjLRYQaPm4mLHrNuOziWoGVz7rCnYTx3AQqugnPrHmLwQJSxgsP0WFWBxkAYOfiM2WL3ivLcRappC9MfRrMgE0HJw+QCc7M1p+pxjLpcHmwxlBp/fi7TkYfEEV3k2e+/xjRu4mk8Y62o6oIeBmug5o6sVE5AO8cz2jpz4YqJEF+GvufI60DQAqwU40CD1shNLko2pIPMZLIu6/rkfYHzhd0aqeGCO83O4Z+uI6Esk6l72lr3V6M8UD/y0SrIyyRr64sxHWz3SSRmIPUVxCB/+3h97Dk4Mf93kS5vA9beaF6aWzgi46sN7s1YBhsKBCOpnsr8Z1frYYBIYPR3gTPvk7IsLr2jybZxjsmGCCV/FZi81pWGHeVuf+ONH+ukNiwQZcGyHaVUBOiozKyT5Pm35QNhrevPGpcde00XC4UEFajm99HWX9sjmYyXXkLNicT9vVHvPXSJGwotXClA6RJX6dfBRQBJq9SYnzlOieUtX2nSINkik1NxrOW8ZqVHhz47nTuzld2OzFrpTXsfpjPgwHvXVzeb8yG+ac0/HfmZZHbS6QPYAJiiy3lKfCFaJ4ksndOq0Wep/Rm+jJN/KgQ2jNbBn9s24nu7i7uoHE8kE3kYYaTMwrwCuWJUg5UrwYbBziSZVAz7eWUbybTYqok3/rWF3fdAxqFV7SghaHR1k6+ymG0a5drU/2/WDmFVLO91yLlCO1YtDEhLYSQq5yRJH5QSCb06YFUYlOcAqaK1ObVDZkp3pNEhSqipz77B5i3nl1i5aCcLtz6/OHvympPjXTYfMy55WWfzX+CtZxhdmaQGkpkTwosEAfqMKANw+fUS82lsKvhj7oo07CenTUUBTy/wMDmNnRZf24/xhOUU/yVVcabKoDK4XskHw0cxk39fSR+E0FCQvTdN9hC+1Q21hN6j59EJuIeS1m9l+UDh3vvNEJu2VClk81vBl+ngEr0JMd2/0tayUIjljFiFNIsWCpzk1dI0bwK5ChibbsD11KVDAxKXNKXRghh90Y2PvtdKsyNaaEfGBUMSprcAlKVGxlTDj/IuC+avoXobWR8eqQfGmCsJP8BIG4nsTAUFT66Mej2+rs81QLbzJd9M6H7ye2WmtUBZcBmi3IdKhtjUsJfVmrZvTiYi6qNYat4Wva0bRRUa9aKeKdy7yUqORA3KIcKGqdUvUdvhNHBtgSoJ/tURNokRMPiwsjM88vfvDumYqQJM+mx3lo7aZae2VYz5siwqqTfEvw15yMjPHdWEzvnZ3xGPp7gDeWuAmVzY7u6F/roereyMacjTeG3qkkcp2X58y+b1r05vEisotFRCLc5Gn8FSV/Ri9SH5NsqtwcXwujHq1Gaa8V7pn7aGVN0tyPeFeo9tgCTQXHNAm4jE6tcwdsmiwTHMXQNBK6lEbSFBCd9fFer5Pa0Rv6uiAFPe6Av4rAhrMsMAnHn9rlUEVsE0iHfdeedkBMxmwparxo+R8baIG4Qi5LdUdKt2FA6hZOn8bdZ5u7rPrIWlhLfDZKLtT+qDLk8E2fzQfXXeJ5i7rplSYlfkFhrVs/McOxCxoW8CITtH0aZSc1imi2tKZ3Vh/7tg1TgqPOqGnbApZYNxBEXM7oOYz35klX1PFzrkgRyjKNLhNLdf/zJPbVemRvSq7HMFBvZGAM=",
+       "title": "Clifton McNeill, Jr. Chair Cumberland County Charles C. Morris, Vice-Chair",
+       "type": "web_search_result",
+       "url": "https://www.cumberlandcountync.gov/CustomUserControls/Planning/Documents/JPB/minutes/2004/August/081704m.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "835 days ago",
+       "title": "Case Study: Town of Godwin Water System Improvements",
+       "type": "web_search_result",
+       "url": "https://www.mcgillassociates.com/case-study/godwin-water-improvements/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "744 days ago",
+       "title": "Falcon approves purchase of new water valve, ties action to renewed Godwin water contract",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/11676006/north-carolina/cumberland-county/falcon/falcon-approves-purchase-of-new-water-valve-ties-action-to-renewed-godwin-water-contract"
+      },
+      {
+       "encrypted_content": "EsELCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDBea6BBCO+PyOq9OHRoMgL/VuUobVbGl3joFIjA7pfL+e9tbHg+svS1OYkmZqRofGc97UKoFxJ1k1u78xxQDXgf3Rz7sZY1QcZEdXwsqxAqdNkjGaeNWiuChlpZasAS74skQRbM9AkjP/tMb5lQFhOoVaMzcQLzi83guIE7HMweF/o4/7dDI7CmRObS5qL8XtMKTGpFTla+glVQAwX3j3Y/6BTDFX2ilB6HU1bQlh7buCgHmiKZfwDGYr4xVo+I9vJt/jMhFzLMDCTnDccgbxRc0JotdBLmcF0+5ywXfMpVD4Edh+Oh5Jcg4zeHQeLeFlN8pVDSe+Se2HCUBc+mbfp8UHP0Rk5wa+vJR5dxxiXyPewLv5e5quKg+69hQxEtzTdrK3boi12QBBgRbitpfjjenO37bxZ+Iu+9Dm8PzQ6HEncxn1k6QG/V3F0TSfxu1qroF7T3FmRTFoZ167VNsO8kjtZ6jO1V3Qq6WgkrE3P1dZDbDxZcHSNIerZ12btblvv5fIlGQnzBFeBrhpXB7zq07QMT1+ZoKcLDaHPDlgGXYMfLAqWKefh7LpZc6OmRpNwPgkh6W+nW21VvUKvKu1lkFOJGLH9lQBHuGXmOYeMYCi6nyY/MrekDRbaoEF8AEww5jhFaflKAPGHp+fOHXg7Psf9hP3d4wYEgQEEOkbRUOk+UPBtc/mitpuj1arZGwLOgktAKkeqC3anS7gbORhnFeIIlgDOv14sN80yWtQlgUW3y2MpjDj1g6k0LG93/85+IsVwVntefiE4H2DsJSqC2xOMYgNUSJrSIbrJbedMBzAHEevyqU4aUFprrMMakzteSEdf24akK5NqEb3MiBrOc60BoXuQTCJ4cRXv6cQutG28KC0JtY7fYzBXblk3lefiRv2y+bhigg2wisTygFtccriFXSQXS1nmNKpegZZtBZ/vZJY1K3qkTMqZSf+h9V3HS6yeEM/2+eSGxsHjMRSmPs5jjUTqbtY4GQLP+FLbVadJPNA02yzXXOhQ/Z1Fr5Q0ejqpC4VEYOVttRPZks9OQihOx2UCxJ49yrA6EFPHxRYnBq+xQl+nPWrqY+5l+qc2AA2pUrRSrHq77f/RO87m0WGWokxtdkLKY9iFei4a6QzfrBYJLWB2HSU9seE7QAZh22Kao8ZRkZZBDw1CCAUEiXRT9fpQUseafCYoNX347//Hc1rvcgJiqgiQR3kni0tZYTo2duSUKUdO7uqoSOwcioPEjgR55R7nqoj1hNcKwo4hwZaleL7hoctI6kVHuYSw5OnvMWqOHybFKUe4PK4zGE100CkDVf+XmV8cFA8uf75+IqQR2/Jlm6Gs5KNg/2x5dzRCRae0Gb70ACI8ca3k/vuptnh+4tTKw6L6jXggQ1jZJVNaSzErKE41OYg/UNzv4+54xyApl10vXnDPrmKfwY0mYF1b4IJyPnOLE7sjOZctqhs+9uv9O6VJ+67maCaIDWX2dspQH4H43i1iPAjVhtTXrjGSQSvvRB9DbmsXHTO3mPze+sjSsdM8pY+2GdAsBsON7d66q0j9RyJ3rVR01759mkLPLSooKHDshTNjiYNtZHdUNW4IsvcCpc22hoCqsOeufKXFfCqslpDbgi6i89A6bmelT00KlOsCxpkIsEJVdB8cFT7XCaH/KWeLtDMSK76Y1E7SKp7zJ/zwSeyQOKrs7sMNmWUBaTl82TTjfJajcBuVPoSvRyCtVnrMukFcreZR3n9qBPwKs5EmAgboDT+6Pz8pepuU+KGDeNjvU0s05W7ThgQ4TZ/a6AZOLs3f1V4YcBDME31ECPGcVXukjQjrGthLJI7rkKn7c3/Y5o0chZDiNgtdPPxOwPYA6B/QnrinNFXgYdWlmzW4c0dpXbQjHKSpMlB5CMWLiK7F1D0Mk2GAM=",
+       "page_age": "730 days ago",
+       "title": "Falcon to invite water supervisor to January meeting as Godwin explores water purchase from Dunn",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/11676001/north-carolina/cumberland-county/falcon/falcon-to-invite-water-supervisor-to-january-meeting-as-godwin-explores-water-purchase-from-dunn"
+      },
+      {
+       "encrypted_content": "EosHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDNEmoI97wfE6dQhW/xoM93WLvl5aPXgu83l+IjB2DeotUo6HnFQwNIF483YrzJPNbPPpUsZamFqvg8WATj8ohi1iehC9sa2Q11lbLSMqjgZHPVNbBsKzVI/20rZ0e0vRp65GUsuJyiMMnsNHgcM1qB5L/rQmefllE9CCkIoP1U5MGZ2by9ZAycESrofm6wFWbyKXTVI70p6gcCc2NXuG6oYmWluUqkZpATb0C0dhtGpPryuaeNeHd8rpBoJKy4+5R6qhIItL5QgZRomdRbcHMMHGzVwg22EVpFRQASaFpe+/q5pVd5W7TObnWiaztcSzgDFQ1j42v1gZOeUMFRq9+gv6izNn0MjdjeUu2bI8cg4fpjb6qyl5hki3NbOtxkk42qPOvNjb9IjQukFOygFTxjt4Q2m/1HpSpKVNdGM9FBGec8C0lqjmsPTy7UjrJpEM+GgdBUUbr8Nitm8PP59RVLt1QcHXs/HyxDYpz03rUo0FGryfdM7KvFwO1WnoNUfw8p3KScD84y744aZrBk5I0CxJHKnt4UpMwMCfcWg8Lc7i1FmJD4wmAcDmXAi6c5tty3ayOj20qguJUc8SAJY6MS/kNFRVqayZa+jW4Z7BqARNEZpHYTDd9E+ac/LztjUCqeyOZ4rPB6Y+oLbSRjTFCeqdTMvEmn8QRPTY0yna0ABSVaEu3JCeJFlf1KPkQ5WbTDVMWEYJ5oN8zlDEPxCxM9d9hHF9n/64o3N/yrOBcznfEQJsAOdWXUkDlARTBGys4T0jcuoXTo4V+m2OZLwX/gv/SlOB1hsVe52Vy+ZiPajvL6yGkHhX8rkOvSOPCAZcia4BoQfFoNazGX6BoOL0RLYwnDXWPTQ+4FEBR9GM/9jO7mkgsObqUiOUNkcJAI/hGACUXkdEh9mIokS+ciWlvtfVF5HPCmcRh++J+E2OMKmQE5+qmtW3GuorU+ToX4R5zBxLi22m8SZNxbA64BM77DWPylxyfp8K4FuPILJtj9QAj/A1NMrdM/FPf4bx61ZBtn2aI00LXM3LB8yaHJ0FdTm4JzRMcFpBG98BiaBe5LO9L5sNXEqW60sBMUr86MH9lM6x+3R/iou3cWtaboP1WLk/8MyYBhdRd5IDSUCrBY1Ukay6BRS4HznW5RLQHxgD",
+       "title": "Andy Beshear Governor Rebecca W. Goodman Secretary",
+       "type": "web_search_result",
+       "url": "https://psc.ky.gov/pscscf/2026%20cases/2026-00037/20260220_PSC%20Deficiency%20Cured%20Letter.pdf"
+      }
+     ],
+     "tool_use_id": "srvtoolu_01XbeS1cmbz5kVwTP3iTEgj4",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Asy7UNorUVmfp9pjvPYu6V",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "Eo4BCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDOCXJqalBtj7yV6X1xoMe5ja9JUQ927VoS/NIjDlde4y7lNFHGudEj2AMHAnV7C2npKh2jhRQMaynuXas0unYiO5CsFGMDLQBYHpikkqEgb7ifCaDzpqKXPCvjQG564lGhgD",
+      "return_code": 1,
+      "stderr": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 190, in run\n    return runner.run(main)\n           ^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/asyncio/runners.py\", line 118, in run\n    return self._loop.run_until_complete(task)\n           ^^^^^^^",
+      "stderr_trimmed": {
+       "chars": 644,
+       "sha256": "1fdb1fb8187f972344af5ed54befb60b544345a7cb0631eaebd449dae503e69e"
+      },
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01Asy7UNorUVmfp9pjvPYu6V",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Results are strings apparently (JSON).",
+     "type": "text"
+    },
+    {
+     "id": "srvtoolu_01Npjjs2TrVE89eRgkJTFBDP",
+     "input": {
+      "code": "import json,re\nfor q in [\"Godwin town water supply plan purchases water from Falcon Cumberland County\",\"ewg tapwater NC0326050 Godwin buys water from\"]:\n  r=await web_search({\"query\":q})\n  if isinstance(r,str): r=json.loads(r)\n  for x in r:\n    c=x['content']\n    print(x['url'])\n    for m in re.finditer(r'(?i)godwin',c):\n        print('  ',c[max(0,m.start()-150):m.start()+300].replace(\"\\n\",\" \"));break"
+     },
+     "name": "code_execution",
+     "type": "server_tool_use"
+    },
+    {
+     "id": "srvtoolu_013aNvcTBXAzrsH4DoZMtixV",
+     "input": {
+      "query": "Godwin town water supply plan purchases water from Falcon Cumberland County"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Npjjs2TrVE89eRgkJTFBDP",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "page_age": "6847 days ago",
+       "title": "Donovan McLaurin, Chair Wade, Falcon & Godwin Lori Epler, Vice-Chair",
+       "type": "web_search_result",
+       "url": "https://www.cumberlandcountync.gov/CustomUserControls/Planning/Documents/JPB/minutes/2008/March/MINUTES-03-04-08.pdf"
+      },
+      {
+       "encrypted_content": "EtoKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDO0lONyRqrE2A8DuBRoM8aAXJLcQL9QYhyNsIjCVP7pJj72UyymDdKv+qrYGQ89KgIxufxbMhtql16vAj1QzlvtxrfCFEPrx+7JW1csq3QmF9Tx+tbjHbeU9onyXZwGrgBXgHnfEKgPvljIFObMRSfBcQXKyznQ7htqXNgIpwAHH2JCiS5Sp4K9aCSGbs0UfhSw1SHebZT0ATgIYrg+/7oqeX/9WTUraobeXbk1OLYPYEjLx3mIallZMmd6WhyMGR01vWkwHKM/GRhLiB3HwAgH87pNw8UKS8Xozyv/aFshMk10DvevuZlsMpqTwC0oM8OTEustHAKaP+u97+clOTLuPLNv7nMeTGx8mmBy6gaX8Adwd4TnQlq3jKa90qJ0BJYzodQRxYCadDmLvK+GGF5IunIxyfeDfn4+Fa2ba2pWeG7i7IqlIhL6MIRUqak5+8f6LdTitKOYdq2fclqJYFFzGapS4BrO0yQMvVo0Ue0jyUVI2gNo+OQb7C+uEL96uft2fDsEN3fC6en6pt3iopZuf2zA+5NnCe9tlxvMb6Zs/+M73X0C19k8h5wf7OwZSPWY8lmuLY9ExSp292DWUuMNzv5XXR4e9vjmM2wNdrrH7ct3x1X+kdFw+lrPW2kTXyPFja/o33m4pv6V9KumVOu27KQ9GTnUR7ZZeMPN260V+G6PIUxTWhBxEQJKYEZ170YbasCni+qk/6VwYHcqanfjKuPu7v7VfsG/VbIipg8QnL3i2fgtG9V9ElGONmdntbxHGp+iCcmfdshJJ+IAxiydtpnWmEotPS7YCH7KEokonGAHX3+p2SNA1JZh1/ePt3QspJliCbKkWUUNxwYmTtkRAwq0gSVyCHJuG8pMImZ20gbUS5mwUpGcExPAmUdP96ddzsacCZW5sH4Aadpsa1klusmRthg55PiRvPlPdt15il/IwdD+Cb6MnCD6dcyc25J3fNmsYXyoI1VLqgt4kblMFJSOzDDGeub9sUkk9LF+QSMn2ayfK550ktwgxOpPTybECI4ktXGBbjYGvUZgvjKbNED03HKLu+p6klbAqYOWiLXEESWFYFRc3lfdbvHRX6G+cfBPTdKx+I76V2QBDh/DFxiRd7GpkjOYSjHIo+PEprytyfBvHQCC+wstpgIN+tVyHrh1bBkri3qlKAEVtxfXtm0zoBzFobAtokFgL6XrnmbmxabV3TYYCuM/U+0VsoofmAp381zmDiIs1b5fweXcBfgbWr2kfUMvU5RyMhFRHycauEbawx/WmpgB5MzvcBMHHc033DJ86vhgFV40hQpaJQMxa4oehQ0GTkak/2Mp1xx/0TWhvYqcQBYPHAKyh7ah2OVUdigN09gxOjjgrIDqtW1LZSM9yHPhn1jnuW69gyIvnlk3iZu2y5neTvrMbGW8uXzdAYAmAF1pXHTYDbgpgPleJCXH3omIJhP1HeJN4GkH4eMBm2Hh/kLTae9BBVysAXw12bzvuK7vpLUIISbj9YT94g3Us5d7+/BbDd/pCce8cdXoey+hPjG9PdZLqeVZ+3QYJ2iOG1EQM5Y7LJF7yd9MAiJ1+rAswzl4Fv2MfsmCyrbpek01sDHzCGNuyYwsOa+sUShGoJPN5W5uUEHLM8aAFmQYrdiMrUdYd1ODOdiokal4iJHB+LKKQ1p9ge32zGHwNsCY6kDw5MZ3njsa/CX9ROKXk/PUNKdiRy/hF0jjq2C4AY/ALAJWAOtLow1WODcdqdQHtnDwddsiaWTL8/VV1t+94qLB/4EoYAw==",
+       "title": "DWR :: Local Water Supply Planning",
+       "type": "web_search_result",
+       "url": "https://www.ncwater.org/WUDC/app/LWSP/report.php?pwsid=03-26-010"
+      },
+      {
+       "encrypted_content": "EqoKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKph1gD9vuXnnP01FxoMC7vQHNwFgfv1296QIjDc74eAZuT8c6uJcDh738uTZp7TffwZ8tMkRAw4r3JVHVuBzqMrKT1FJl8QH2nkGjAqrQmH8YAKRXtcmwBE5Nyi5hhR4Mp3/DbFJqsQUyqbods336xrCHXVq1u11ZZLfCnfy9qEMBSwLO/LAqN8JX9ksi+wGNl9AvfoeKPyj7R3oNce68ue/z04AKvXcO05PzAPpX0AUzPOl8dSnjW7WLL/4gfYsktwIvPIjkWHljDI1H2FjQMS5O3TwEmtlKchhot/7ILLlX06y29b/+/dDv5Qs3YgOH8nRKBYnzo8CWvZWavIvNj2+WaSq1qdGA26sVIHOTLQ2IYSuFKd3uUZgCzEgHor7lCYe1nKXXJcpezO1UPzhutypaK6z/pglWmvZXRJveXOMY0wFvY8Ac6mtfW+TQMkNC3VztKI64u9puAOParm/gnBie0c0jsO/yJelTlFySM/TibkjSbpVuzIRe8hp2NsUwVHEj13tL00Iox3xfQBbIWyB1UT6mXOuc5+EpD3/eSuw8NX+Z4l4SFxUQi4gt3dBiSVE7erG3cOYvl0/Hhccs7dJsIB1q4I2qer7Uh4GXJRBk/GJb71fFzOzlDFr8cMJHdzDEdoWMOz/lrLDAvtsEU++oCDs25THzHHfVvhHtXLevni0xoddVaYSS/zu446sLucOukBPHeKNbYNSMZgwdbv40J2dyZ/MxuWI9TP33PcQmdS5e45YCErGfsHUz1DrhglhmMiW/uhEuJVK+JpztiPzeXn/NyT/20R5/MJkbbdOzBPjYRCAQKuBks6hMUgmks0/hL5ZyKsLfPssfNcheGVzdYSrUcU5VvE4Rk85kCymgzmVvvEiBfJ1JUf0ojcqUaPtO6qyevp42Z3PgMBVdUgHv1T4ZbFlgKN/ftqqs9r7QH2USVz6WuOkFPCEm3dwIA3zS7+aJqPRYvTRHJ5P13js746Se9MGu5uMr95PkVEc0euPyZUqVDBaZv6Zrvdl2PoDCQ2UxWAm9pvGptbcpIUEQIGwQpTXXRTb8Z57NCGht+RAAYgYEUONKExfFAJU9rEoegoU9aJRlwp1Go/QxjkgqQUs96SWC9xLDRS3c3/fsIxBOaiUYl6jTRwV2GSTFwS1Sc50lhN5iVQQ0hrKMpgjbxw0L6GooyzGI8gHTxib9Yw58fAsoqIhYBU+hgva4FKRq78rOP1QzAB3bSQvHXe2LYWc003AffAHZcz9Xo2ThAjloC/FSO+UjUpPpW7xlcds7xUl2RLMcw5zR0IT3sKnVbv/um3MgMWoixE5T/6HfSP6Ba68ehxs+KuUOLVi8Uy3fqA/S0WcLJg0/x2F72PyoW5i3idsVnKV/+vCkBBNIjK6wbiS95F6im8B6XpiTNvS5Dlo0d1wOulJfZk3WBSM4L1f6KpvEkOG/AoB6+v2AS9s3MXqFAKsUIxTu/wcm4gT+5nByS9ANyH8p5l5SCMGFlYccWpoUXmEhW0ugVwoGJ/7D95n8pp+3UzxNnCeBDCbAwkwJYw61AAbNOzY1MTObnR3hPOlfpFTPfgGdkF62SSbWMEX1Xuhdp2KHrYgEHdqh0fe0A9QqWN4v/ufKWFQT4rWfCPLdfEvq7mXgqrewIXwsYyuT3e+2gn6vA/9jODqKYsb5mUegFfkG3zHvg0OXPjy2PhdyDPe08YAw==",
+       "page_age": "1719 days ago",
+       "title": "Forever chemical found in Cumberland County wells 25 miles from Chemours",
+       "type": "web_search_result",
+       "url": "https://www.northcarolinahealthnews.org/2022/03/19/pfas-found-in-cumberland-county-wells-25-miles-from-chemours/"
+      },
+      {
+       "encrypted_content": "ErcNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDJB0N1Ncoci0xwMeSRoM+CsZCRQhlxffETzdIjBKR0TWMRmXK/W8h35qQzyIBHvYnqqAzvnGKct0SBJMdBwLJP9tU1Zynnb6fXfHJdsqugxJD40DHwDKV6ZSgPRoTZfbg/J4lEV0kkmf85LeTsjqAKe273UfvzuRlRLsgMatQNeIPR1K3EDqVG4K15J2dO26HfZigxqmIf2D6jBXPTBnB1joGLZkZotiSxR08Ee/gebvbHFWd2EMNsWcv8mgXPpcYmFJX/RKFk97e4i5x04ZNyfto2XstDgTT8aoT8lmSXGvz6ynssEQJmSuHYluotFfr2pcRcRvpAMNdrMzlcX4i0jnLXZ82DYYkD2haBgoCRKJqvCd5eItwZPA5iHc1vHmqqwg7eEjmsEr5UT97x8d5Vr+hViYMYJ+k1l4Q/5Jr/5GoriPCOIt8lQs3I2vTa/V8dGQzdpHqItnAKQ6sLW/SLh4o3YMPLvUglusSQPH089eCPt9MwpU6EjUpV+a9Z8Lf8+dKe5BT9VTCH1Jo8B+tVaUIRZdSVfp9OzqxRiY0G1LwqJGWY08M7nWex4vc5tRGvNitKfbNEW3O8ZNF+Tsvw2S8Zai+5hiwJM8YJIsXe/3X6vrtic7J3CfIaUzGRCIS9Wxb64zcciBAHK55YbsSpVc3w7fj/R3PS1OakQ9l+TYCR6B3Etl/j7TmXnXGWjODUEDpwWSWmSoCWklNRXbBu00sItzPLtFFwsq350/377BfbH4qxyIoKWf/YFAIuhu9e9z8QzbNPjBAGIss5ntA4SySwOo478yCP9mWSUAVvHCYyJnTZZcJTsSwvN6IUI7OCgdsZDJXC/+u7JYQersCKf7mt+NVNXCQZqIpU7JGoLoemTfwn6CMNmA/vfTRTEKngXOnK1G9kAm2YuY08EPhJmN/dG0WdZj8AUG091TwQhfziuVSDq7yIw2skmjsgV9Ku872Oh8ZKWNqwQSDAVY6YTNx4b2sELKY4jwgagkv1gm926o30qGA0z0Im4Nk6fAUyQrqBGtvo/O5tNLP9KCOoHPVfCiL93kCx/Zf3w3S2827ES/ezCwplS/jvH2DH9m7cRuroJ9yVT8yNH9prUvwiWxlXc7Ju/ozUHt24XSGhtBXTduFThffXUDW7y4SkYHPfWymfk2+xKsaTNWZ/MGYHSLy/yq35XlaYWH4hjNEVhyDw2PFBRRd4l0/pNwagMZlwW8HgXdnLvS77z23+BhxoSQgS/Yvsia+R7xf2u+3Tv5zb1/hcdUyZK+OB1OOS3PV/LpnrnK/7Gz4KBi7lURqO9BqlyM2CUNCCHYpcyeu0xL5UHHDkkCmtlMPRDK4Eks6AD+U9fAtcOsgTvLfDWp4Osozx0J9IknY59BFqC1IzqXQcqVFPPN3jNgQbDqMf3nDl7pkYLhpVoX+YdQHCOkEL73G0wzh8oe8czTd1lsP9WHnEAcShM65W0IFfO+QLrAWzFnfDYwLbtwptHle6y8rLrca/PGy1Hs7JLASxeW2ji8l8PCyVQbc7Z98HDTVxw0RFaeaRH9btO7N2oermDY8UMJj9e7OZDrrOQFiKtPOeMPYXUzDcze6iAmTh8ALNkKit7GP/Rh8nob+BTuEAyiBZL6ZofpX5jlUI9EDe8sPNLumSK+wnhDLbwas5RGDHEtRPQHs6/IqiFocSbN/t5AM+yxdGe7tE5DFPrAQyUL29sibsiahYd3qdjJN1oJcb15MOKY3Gun4Gr+uQUaBSYMkFjC4xONuIixqKtbTI+pUnrSb3Q72wZswmDe3F28hJr6y/QVCKSd+JU+0RLfkgdRyOLBYmhGUZMKqA35nWBDbsETMTOPTd7/sB58KbAGrPa222DXIkGLxYnIpWI1ddW7Fv/zGKgT0xu0Exv6Zh9lXsPa0ardTmTYMjvBHQsZjf4S72JeUQMd+tie7gTNX+U9lOYEL3f80+OJhGumP9wx+fbuZoi7w1vXiLEL1fpFTHiGAR/+QAbNUh2iT9piAnoY6rCvK24w7eoujQBTeCKQ4CECfVhjPhBXk473yevU7yaWH2oPcpplgVJKpF4tRxMTRsXrXl4KAlr1qMi2vPOAIEQ9w7jMBKtfsKrFyNRWegNexXjRXniu7IyZlUQOmAoNqkByulZ0mtmPeYTbJcRPBeTn08mHe8n+VROzAnFgBA2XVoPco9ljMAOff8PDgnhs5aLJQUjlqjmw9Kt1JHHQ+Ik4xOVvVMwWUyYZGAM=",
+       "title": "TOWN OF FALCON SUBDIVISION ORDINANCE",
+       "type": "web_search_result",
+       "url": "https://www.cumberlandcountync.gov/docs/default-source/planning-documents/ordinances/falcon/completed/falconsubdiv.pdf?sfvrsn=ab8d50fb_0+Target%3D%22_blank%22"
+      },
+      {
+       "encrypted_content": "ErcKCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDLRon2XJ/AIKWwEYWxoMht+FXsT5eyR2+OZgIjDGgQV4dnGHhXon22eOgQlUQS6fdK8neFwZzIGL0rOQAsBuX3W0VQnqnlARrfATyZoqugnMYnj2MDwB2sSZdcwddgLbPtDmE3paoMqb8WUFgcny8a8fvcG6nXHfFPjRdmzX/Y3d5OxHnxstTiZxf+AIPppnsqSFeJ6P6oZwq2S1LnHSTDjdTOlC9Lbqp86UJLiBxm8bFiQfBz5uvJg4n1cJOoM4Z78rCnZZYSLam5ayRvzlS+s91FW0uq/6siN1ws0jDgMCBvo/Sgk6pLPXoctf81GiU78e8xMi1xQ4PejPepyUyWjNfP1GgSWNBxJof2FiW8xX5S2gmsPLgrIY/M0aKAEEPIXhUZvIm8+mnf9H1fNZ4smNS3f7VYEH+TSF5WTNkFW1dWUApvcq/x3iYQJO/TdQUuW3gpi2KKEosD7J4G1pdfA56XRxmUro8EjSL2fdhBHTdXcOlOt0rP/HH5UjSk5w2nBnqOR2ZMZFJn+vAXjjV2NbCluyuAQEbFGTmcAcrg1Qgg1M/H5ZIjes5pb6DiqgzVy1Qe4OSIPbXcWQc8mmRk8GpjuqhfpHcNwtuRq6ERk4RmqAYISMiaceKdos5ciset8TeZN0FZOk8nKEIcfXt+/qCDBtnfwEmSWXJkIeDM29SMRHcO0JG/WKeNmrl+BSbzw1n/tGm+43IQRmMzAkKqjczcQoCcxL2mRfNpa4/eD+W3vWQazrCYGaVnYVmNQl+RJXrF7O9d43VmBNKkflwEBWpjq+MzLYz7+HRQCPdhz3YoiianVVVb5aWYE0F+y6jB9hxpZP7KSxnuPE/uvjl7ZX0xn76D1Na1eWajvUzZTasm/2tHb+WRbJ0R8ZfM8Ccu0idB/0ZIqIVl1plttfFbBHnkiqjYkvUC7LDeJ2tKE4NwNZCdgXLZvKZe+Cn4BOLiGCWydzJmU91n2/V+YkZE3dm5AVVMOS/WXyG45JiYDaQj0CW91iyemQHOGakJMomcH9oQssX13XzhcneaPSG30mYdMSPPiM7ZATcSSdyJ/EDQvaALCMKbZQLwhMIaDrFnODWSol5qJN8IXfx4+h4dfCpExNnQ3zG3TR7OxRpo60QRY634eZ7uEYlv3BsrfD9rgNRxTbzhTbvor9+SkmWQOFRh+M4q+XX5bdhaGJHJmXp3KqF2ENuvW9ftl/GLTjZdqwyrR703J1kxf1SUiAEJWITRo6OiWgxYH2BPalOmjNBM79KR25ZFk/e1d8VGluAkLeto5BavzPsp5rIhM8+3R+MXX5kI4YsocOr91+mUXcpZlUnwsskHeop0a++GE9ON55/C7yYOs2ee1758Wjiia4uppUfnYbNuBbIu0iRtKr46sCrKOIg/NszHelKlAGmUAbuACGuQvk8R+jre0IWMMgcz5tPrbsgd79cSPeeOI/ORE0ztb2lLrd+/7B8MwPw8hZM+nDbGDxntU6+gkTXnf3f5wGv1lIchPlCLrGjwcy4sfx8kSVtk8y9qo8VlRKK3mFu9Yt/XGg/q2Ezbrf/NqA2ByfY1pzu4hO5ich9y6pS9aEpBfNvAjkHk1XzxsjgX2Rndnr/9+fb/oRk5c+Gajwq4RjRBbbrJm4UaJcHKbvUB6EVAN1rOX1rw45RXmC7HvlO6qx6YOyqcKTtA9Lfc9WIhU+wFhl7IGhG+4kM4cV2RPmuQoqLHLtGAM=",
+       "title": "Clifton McNeill, Jr. Chair Cumberland County Charles C. Morris, Vice-Chair",
+       "type": "web_search_result",
+       "url": "https://www.cumberlandcountync.gov/CustomUserControls/Planning/Documents/JPB/minutes/2004/August/081704m.pdf"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "835 days ago",
+       "title": "Case Study: Town of Godwin Water System Improvements",
+       "type": "web_search_result",
+       "url": "https://www.mcgillassociates.com/case-study/godwin-water-improvements/"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "744 days ago",
+       "title": "Falcon approves purchase of new water valve, ties action to renewed Godwin water contract",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/11676006/north-carolina/cumberland-county/falcon/falcon-approves-purchase-of-new-water-valve-ties-action-to-renewed-godwin-water-contract"
+      },
+      {
+       "encrypted_content": "EsELCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDO8dmgykWudk81RshhoMJ0ujlp5O09FWwVY5IjAgQE2uR436rYSGx4KmpGVSaa/p15D6IAXLC9t9tFBcYGmQPEhjERBpGfRvFORxyu8qxAoUZIYFn3HoN2PFz3zf4rnYMkm04UqEXql2aMasgYYxQNgJO+d3mGya0QAxTpXEb7xdlUPGokIlqBUijUIit+fMDxHUp4hRLLFg+dEb+4OYFbHkyn4kgThKNDi1lKt0ry9zXaWH2WoLXn7PkutnQgs9CviKwx8AVaGIldXfbNpdaOZwcDj6DMWucRbGM95ax3Mcn2MD7TtbmOqOBgwQQQciF/ni2KL8cRoaKuXD9nodjf4VF3JIVm+6dq65zSkyOtVTpgBgMLBmKerIzPdN8lM99hS28I64++9e4Tdoad26zW3Ld+Luf/niWfuZSS4WiqLLRKvARd17+JFOylJwt8R+1LZYwdnFi/m0At7+2+aoAMtd8z2IXwZhraKv3ZC97oVcxLhr9eCy/FH/VBrnLexVWvA10kltIoCeNQT1m/b63T7kwHTtxoCousu92XXIsmpkDTBvwv0dJyAxsKB7HVLlCf5ZolUcukW+xzeBtj5AnU3JI7IdD1JoIkOIm/63ukJSUTcDV3IqKlq08PeXLBocnHXDUfyXyj0OL5E7G6E08ImAcX1El71Ge0J3QBMF2tamZCnVuH6vwsbZHUP7ZY+8mWU/7tuLI5iuUIt2jD5t3Ys8pZ8LLc6RDIbArOdMajTZQrVL7+SHB7Lb0fj5JV4Z6gku6QLe/2OJsNp9xi5ymUWJAz9owi1NnXnoJotRRYjKL4vMLhVU4zxjITI0EILESua+B4Ggj2LMckiSe8wx13BeyF7d2zHY88dqLddKBaKejkINTPBbqLPc6NLN32Q7V2iCK7wHxoNOLQ9Ole6xYoq58gCXKYwCl+c6pepJl+fqmn5vJ7vdcY52TbP6kM37P/5WLqNxHvOPRe1BvalonoAAgQgku4v6RA8BdEz3GlogzgaoxRUIuSZd/oycFiMX8m/NmKzgQLMKo0VGE/HfP2fGKv+EXOCoxodCAUokF2riRevt0DhWrv2rHjN2OpKZ/NdplL6zAuKIrjHOdr0wakvTv9tcgVCFiJ2Ig1yEqI6aQZdXMSClhyfmZk/ryQcaQno7kmSqgxOFfKZSwy4sPRfbdSFeCvZkU+fBV/tiFJ5B/CRJzsH2xQmYFlbXpA9uB7ZLPIKiUNabsg6KRFnUe/cdxuj0M1oUwY6/bNlAEcTWNa0472I/0gYAjSz6QkN+RE3uHZ2OE+QnqztEZ1fOm46qqAt4iJh2CwIcyT/lg/djHrn/rpjcg7Zj+nwzD1Ea07pXMtdRnr4YH7hPaciX4rz1wztJ0fqql5WOis5J6VatTASWcwjGjEKSU++32Kc3j5LMvf6DWKMQpzLIw8vqXK+6lU/NbBxTx2BAEuEuJ1RmToysoW7trHNQEhpexOS5GSup0KIIokcuS379K14Nq7dBia+N5cX53pk/ZF/r6sV9W7PPpk0TD4Ab62YLsnDPnf2kpZxE+Kz5uqDdbBZl+2Z9DlWa+rYGru/+bvdB2+TMCr685FgOYBwz0EqLrQTON2rv0SR2WLtHmTvqlXIsRaVFox7/VEXIuvR/rAZAshJzDDzsnMm4r+G91Fp1QMV8ltFD4HelDStxsrFUH6KUuNg0i7vh32N9eG17x1Xp4EFM8v7c/ECJOM/KcKyLmW+Kgr6vAZUt/7CMERO7Kvpuv8wEdWKuw9F9avEo5u4L70sm6zHOmaFjBD9IZ5BAMGRPNp5Fbut8TniV4XlIQ2zklMb0JVV//KLcfRywdcCN2JNuo7TGOTnC1e9YIM3OZhxB7LkgyN0ZH5sDXObaX2LPg/cl4MLznZxAapWHYJO6nn+KxmaTGAM=",
+       "page_age": "730 days ago",
+       "title": "Falcon to invite water supervisor to January meeting as Godwin explores water purchase from Dunn",
+       "type": "web_search_result",
+       "url": "https://citizenportal.ai/articles/11676001/north-carolina/cumberland-county/falcon/falcon-to-invite-water-supervisor-to-january-meeting-as-godwin-explores-water-purchase-from-dunn"
+      },
+      {
+       "encrypted_content": "EosHCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDB6BOSQ3vCtgHnu6GBoMwY3QJwfg0kCvqpguIjA5+2kwQdoKyNYaVHc8ypbAcl3FJ+cSvVDXAUzpHx1GeQv2oDZ2SXvkiJf7TCzXdrgqjgZpnXQBSnUfuidNEr0GNAl1XNCT1bGiCcotfOEUbt7YldZ9mbLKnP2autOqR+Q6ZPYiGqMNrhbqEYds7pjOek8myy18sTNut+18n8WrBc3iDrUJfAYOAWFb7OiWKBRIPHh+t36XrlmFPoHjbDOzsk5wIfoTPuIdVuhujWP0J2QgvHvvzpN00NWMnmeBNz74uPMaTTHyPJX3bcuqwdwnijCxpLyj1B19GQzQMC3/HTJ9MaPFp0Rr1lZxYM7h67YphqHk9rj6qU9Vcu77cs16woPCixbonL7tXnyZZ1vdH4o6eamR27vwaxS3OXE/Ji4TU7yGi242drmddF5zg9W9Vrt0Bn6g3nyqIOmsXa9urMZlWk2tm09FZfESBJYznd2WjlKSRitcQAa94sTya/iyuvngjS8e3U8ca1G+x3WEPNzAKZdurr6eCWx2HRgPNEtmTfNVGrX4dWHdvjSJvLSTVKMbeVMD7byjj5aFTtbo7YIAU1f3UAkpg8LrAKm/xBWpE994Mfj05XLecs1EMDKZsC4J99VOttFsqNXwDvgdlSsGHUCewj45Rf5CobfvyPRRmF0SkByjEcCd5bLYQWZw42s1xCsDzUjHuZOusP6Gm++W2grLIqipyhqX5JFc+DGHTL30TJiZ45gwlh8YPc60EUdpcHFK44TJXe5j5g5xJHfaEv6PYqQuoNtYnu0F276Z3e4JK27HTEtaTFVksjjo1ajM2qcT4llEdTo5p/wnTSH73E6rpS0L/Qp3JmNzqx9GtqtQuO7Px6VsjUKroj/LTAV2siemdlXDwiMOpZLfvnH6N/DrT6dAwDIs2V7equlHtzOjDQFCXIO8gGkIXy263vajMP0z1phPvVZ3OeosgViz8KlSHzxdDh7nrgSHrNdIjpH5tl6FDt3jh+py6VtcFgSO1EPzoRfto64hpg6hXMQ1CaKli2T5+UqTC4dLL/BGXO0o+XhUpEPL3JocRSID4j1C+DE81MX6I7U6hjMOMwwbHlFz4g62Qtxd3kRw5NhgwgqbZwE5g7i+SkwPb4ivBxgD",
+       "title": "Andy Beshear Governor Rebecca W. Goodman Secretary",
+       "type": "web_search_result",
+       "url": "https://psc.ky.gov/pscscf/2026%20cases/2026-00037/20260220_PSC%20Deficiency%20Cured%20Letter.pdf"
+      }
+     ],
+     "tool_use_id": "srvtoolu_013aNvcTBXAzrsH4DoZMtixV",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Npjjs2TrVE89eRgkJTFBDP",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "id": "srvtoolu_0115j1fSF9XuvjD2rLkvjT8Z",
+     "input": {
+      "query": "ewg tapwater NC0326050 Godwin buys water from"
+     },
+     "name": "web_search",
+     "type": "server_tool_use",
+     "caller": {
+      "tool_id": "srvtoolu_01Npjjs2TrVE89eRgkJTFBDP",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": [
+      {
+       "encrypted_content": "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",
+       "title": "EWG's Tap Water Database: What's in Your Drinking Water?",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/FAQ.php"
+      },
+      {
+       "encrypted_content": "ErMNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDL1PCtj/vu2hDB7cVBoM0sohDuSv1qQvOjoGIjBOpSFUX4vRcklMZUNDDn+khbGtn9iovGL4D/e5BmDVVy+KSICzcouLHWxUc5UyjNwqtgxYBt5xTenIAErAN+1sDyplUoANkgh4iXquljUb3hWEjUprB0VREUPCgeAiyFBHvL85C9hfBPwKC9ShW6MJ2KC74MtQ1T039qrOBE+u7hewwHeZWfnEfcx53Zy57i0YmmQEa26ZvO+QA0EFMTymekN0Nfve1nQcbAi6HUseVzB+qcR0XqBBD/nGrxmigE3NJ6Vvj6+tLDWKTyeuul/J3O/1bETEd9qzn2T30A2vudHfBK/EruLCyLDa01thK4cDmCS0li6lga0fqY6Vr2VnDU1KCWHH4BZNbNOL9Nqwbj7wuQQfw6WUNS4h126U0s7OPa1FO0B+IoJpE3f7NcvcSvO5eGvK2+huIlZN/RuSXPSdIRRGYln0H+8O0MgnOfxVF2tDAUPe8NfVmrkLhGcMz3BeZyM7bqHMJ3MkJifWPXBHSyar72rm0dqwrXdqjOeYbewL/hwNbOUQEwfdOShCYLdqrlUh5BItLiwdmDiTDwFQpiUtHD3xeyHbTSNOPwzgMb2r9MEcrphjrL5xhOqZvNhKiAjjqjy01iB25DgjeFuOYaQsQ3puqwPJbNUIm3Oxma7cMEktxQDI3+nKVfZsWo5GOT/0S/NPjhqNfs2HYSKvaJjqLLFbwJwCsjg4jM14Crf2qKkWD7PDGXb+sxJlzoPCt3tOGt4wIPJtZRG9fnUh6Yed+hFndhe8pDBmCzas3hjENzkE96+23vjQFUEgjeNmz0jCIAUQ3B55C97HnVu4Lou+tuNaC1Nfoybm5AU5gGIXG/9TToz/oYVLvFB8MPpvhkMzQfjO0Y5nqdqp5LCfYSqSKL48iPxErHF9cLyIE3MDVqO7WoRD7u1WRYhmoe6vXnBLgZgsnyKzMy2mFWSeEKU/iU6Rg0Cf6e2jBrdnPqHQj+L7jV8SOswt3GvK63YuID9raCMyUAJtr7FRD+92no7dvvU0l33z87muQMzEU0Mjg/ZiTgpx0II24SgvLcEJaVaZNRsvZnvOaxt6P9irtdAmh/BJl1hHMKagRS+1W30TvYkkIZ3TR4Oc2msDaMoDhG/hldqoBdMUjHA0ZsAr3oK9g5V8LedJA/Ml9PsiZv5rJUTUNPCERrISKp7OfdNasaF7WfRogDCPpGVvSzCkhHDrHxiCPbRuyaDV8T3ez+DwBhZlHj+yCholEoCbAzfwIAs43kL9+BkTMvaB6xo4mVpY6nkS1b6ZFIBUMZEggedGdv3VyqPCVzFCJJKRwaIyLMQ8nCJo3u6iJpXjBSyckKAoFFvCe/LNgc1EE9UM6spQsET3M3Q7ZDwhO8+zS0uFOvA/mj7gx+cCbCqMyFdVKyy3i6029jQ7r26LQ7bYm+wEBZM6/c4DFwFfPOKAa+hJg+M/5RTzIutJFsxy1A7nNDupy4w8z4SgKx3QGNLxbFt3ixSJbG+TsjUIDpuhwt1FVF2lh5gnEzeh0BH9gn3BsVYIzV1eRxaTQ7AQVTbjf3KHNWeRyrjns8A75UXYuhnrqpfhD1iK+L08nvDrWR2brKWxv5LGDX5WycFP0MBcNvqbISqVkWP4kUYNe7A0oh0+ctNtCtVscZ7HDROGVbuoA6gAbhITRYlmOTjisvC5HtrUf0Lk5tFWxNXZ42Bc38OHb+E8i/8eTgnUruv70KYODr5ITEarOtrYjUmNNXQaFstzHwEvGzdd1xRTGb44ORUAeq7KPICsT4m/54gy39M7tCgaqS1SQ1dbdB93Zce90s1zOS2KcgWYC+9jSGMCRtDUtvglto2ZoUxFn8iSrIKG79yZCu5Y2HZ1fLHh+LZ5KkGoDiAS3skdzRH0XeZQITm2rQtv2LFsDaGC2/yCtFYC3NSe07X1xpd+DbdmDLgRXzOKD13LKdCVzaO++X1o0lK7n7zc1k9vWrtMhQLu15uEj4yCeCaqEyhB8MpQAGObd+X7mN6yE8Ja7YwJ7qEVwYvro99rVvRkEI47YI99FEOF84TipXPC4wGohENfXhZc5ml3F7x9u+K5H5kLfBYA46TQwe05sSK/bC8dFhc+j5pFj8hJAmey71lENVrCnowPG+HXZodVMmgV+Fu4+jv5EtjMaefzNmMVUqcjEIZOHPMvq8mBsncB9t44vdUiEW93z3C/qPnYDKsYAw==",
+       "page_age": "3417 days ago",
+       "title": "EWG's Tap Water Database: What's in Your Drinking Water?",
+       "type": "web_search_result",
+       "url": "https://www.ewg.org/tapwater/methodology.php"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "The Godwin Group",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/The_Godwin_Group"
+      },
+      {
+       "encrypted_content": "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",
+       "page_age": "266 days ago",
+       "title": "EWG National Tap Water Database",
+       "type": "web_search_result",
+       "url": "https://www.hydroviv.com/blogs/water-smarts/environmental-working-group-tap-water-database"
+      },
+      {
+       "encrypted_content": "EpUICioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDKBaahUTOFcLSKeonhoMsXzfHAiVtxYdTJvdIjCzwNBJw7gLnDhwAWYjl+gKHDxU46b+Na4S6i2eCBmDzx+z8rPBar/RmLu0LNo2ktoqmAdC8WalgV1Turz1GMURV5VsifEJX/akgHf+1fHzh0YUUrDS+hd8RVd2bgvR1lpGpIItxf/ys+ZGRECwhGT4xTK+CChWMt5F2USrm7+nl/KtfAhi29rFn4fmPtKIkTVhgH75cz2mljdCGBtQAZw+4ULW5HDICSui83JZykgBL3Y5jQmXcbMDPRBgd4i1fmu8J6QGerehclviCkCHdbdbXNEI34bDAZfKHaaJrWGB8JvgqViOLtnY+SAtnZoWnrX5qJjZWEBrRyd0Zfzt8ir+nsqdiMnfCHwqxyC40i6UXJd5qvGBjGpsMUMr5TFiPvdV/r2OKAWbp46evQvRwzV/qYoJYp+f0mTpg83FKgKKZIkxmQdoiRLkOLGTFgy+QTO8of4D7RxHDWym0mzEObevRiu2MctZGB43apnCYta1QFhDVRAivjrk8lnyc3uubPMnLf8jcwbDuz7LOoGb/QqrmH1CAae3H08A6fqVy1h18gLluE+7E61mQS69rYQJbj4wyiUkB43bcEZP9tHGLAOIbM2aBjQIwyLPsyipxztIRWXskeW6f5EmV8Tgs058LNqC7glyxPiNq6yTGMHUeM2v+G6mRfLpHBXjogoCAkNNWSA0kAF9TllArhZHKJbIrqRhmxTwM7nJ3ioDK+dOGEwPUug4ptUw7J1afYOM1KG0J7LH9Xi2E5P9XcUeuHeG/xbh0BWl7jaFtseUToUqGziPM+m+8+Kz1byST04VbisjZgurBqANG1Amk43oIAjEOutFcEhKOw2YaGARR81SglADpfSzqQZFYy2w+qcVCCC17rxT6rIBmBHqlOCcb5A9g/kSlKeU/vEtPFHMAyoU0PMbm5E85egEblPUd2J9UIjfRiu55onEylCSqUf2qjjEpoeAeIs3LGYIASs4BTX/bM8SEQNLDGWKkfAEQ+hSTJcIZ6p+V+NyraPjWn/rIJv1sJiyJY9iCX5SM4G/Je5388a5LaGbOUrffUoZXe2iUkqXy1ezflrJBE9UyZpSqDAvw2MMUFUgVeeuXsNlr3gGG0VhnoZ8PuNZPIbNFPdSBzpjx7/YmMje0o5b5XQP0egw52iMjivJ77/S0CktekGotgloF0FMwHZwpyiRO+aoLXsDDHTUNH74ESI9GAn+ONAi69mPp5lM/IwxR9qRR6iulGDhZFRflxT3XHuIJA2571LouC8L+YNgeLQQKOnu35lW6ZPC3SPTXjF02HewMRgD",
+       "title": "9028 Main St, Godwin, NC 28344 Property Records",
+       "type": "web_search_result",
+       "url": "https://www.countyoffice.org/property-record-9028-main-st-godwin-nc-28344-22f/"
+      },
+      {
+       "encrypted_content": "Eo0HCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDEG+7c6pZq4+WXifGhoMzdMwACCA3otb/U1aIjAQjoW6h0ESTxv98g9Iwyl+r6Wh/T7GFs7/1qEPBxZx1+q3EF7ILfDz6j8dFJA1yRQqkAbFAiRF/ybKrDllTnIt6HJiIapU19lq+18ACYltYCqCI7uQmkG+S5xUg89Z29nExDr9r3cZePGDHXp19oUYx/E2CIUsKJ2SRuvacUeYQd17NyU8a4iLwMIrdg0ZjEhZJZEV3D4YAxOIVwzsCPciSXEGYjwpJys51vZWLGKW1P5tH+k0TsOooo3ipzLNRdOueIjyOEoQBGWWBBSYhE3KhJJQzsc7f99tg5jvhHk7aNoXeKrtCcJLtO2cse7wweBhElcWo+DexiDA1ZLI1fss+bJQNRDpGr3Pv1itix6bsVEMIRun6XUCILyxmtH5ih6yCGhwyLOlO00tfdqEO0NRGDe20s+fGFoiX6G8fDDevWZdZOnmVi/0OE0II+2T3nnJfvCG4RYVJgmO5vDhFnNaqiN9MjmyhUuZL7584dlLuYX+uzJu3mYN4UOGyn1o2CEWZTQxi3Kfwudex9P078Nfd5rNOebsEOfc0yoahAL5ux5kRoIXGsNZiu3pfNAWV+YzWcMM/Zq+Ia4hur62Ba8RuGqvuRCsIKOk0Q8IlNMpetcTJPNaNcZyPoF3WLDTl1ELEXeSwpAEoRIDgks+431lUwPJ/CONlufltqUZIrMNSwbPli6ud9RkBTgZUdnn6HOSoBKmFiPbz0LgZDrAE0lECQtISRaDYPRMDMOBIwLBfdhWVkXLMRJ/69Za+ysh0OryVknPyjbCKjrSo3eGpBT6wEI8QUNLyvzGvAmPYpM1GJ1CbBo4fnLMCTYBi4j16Wmb0m1qG6j2LEx3AmviHqrmBBsQFaEWbsIevTAm0DWHyi2K75LH2Uc3EuFv7LxCF4deJtMVL6eY2VStPmngEZJgjRAnS9T4loIweQlPM55Alcg+jcYajqrjdAyDayECdMW0f509jsvSikRaO+nD8kBp5LlnQ1aqYehlC97AwVy3nfgT3bxJRV6C8GfRv1+xL+z4S2BtsD+U+4xNKP0J/f1FUUqBGiwXA7n03VpmOET+Kszv8M+adHkRfvJFg1njISFaPlgOAwnYTRRDztNLP3y4qrbZGAM=",
+       "page_age": "270 days ago",
+       "title": "North Carolina Tap Water Quality (2026)",
+       "type": "web_search_result",
+       "url": "https://echowater.com/blogs/water-quality/north-carolina-water-quality"
+      },
+      {
+       "encrypted_content": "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",
+       "title": "Niagara Bottling",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Niagara_Bottling"
+      },
+      {
+       "encrypted_content": "EtoNCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDAT/eCmhNlU5+5uIJhoMOhOzP1ZrqFtafvS7IjD821Vm77S13zVOAMojfC1OclplR43GPH/AE46E7H3EPcB8b8RByg+4yHOHfBI5v60q3Qx4aWlN7LQcGLgFVsT+FAmG/lU7gNPaFE0mRv1CVzUcbrqTc1IJALcComG6oGa5MNWZFWtW1AQyskOz3Kop8x80XJB6Y9vY+qGLDfj3Gf49mzilahTPNW5IuYPS/a5TRms/x0W2lLRa5y+CYKEKKDK99JxueG1ymYpDQz4AHmWTpiSWhmO3baG5bHu1+Gi5aT780kA9Z1Q+fQ7Zb1+dS0jqwUxgcbDR+gBu4nhU+DIb/FP1LkFwyGwpbZ6TOhI1WXJ3uNjLHhLru/C08ujcv+vfZX3xOYMv86xs1Vf0Uoinsl/oBU6nQoU37g4v8VRceBddQKaqK7Y4kBE0qVyDJ+vo8VsE3gMPrqne/P/fgNHIx7CACjwuDfsd7dE7lRHQw9eHlqjYqEtItw6ZMsoKygz86JWF3OUH6Xn6+DeUq85xgz9Zm//2VvVZjQne8ES15WoOWAL3vbU6nORquE/5eqpMAKfbB80UB3b9ViCLMlIhFG4O0ftVetKDbVhlOMrETyhFLLx1Z0DKTsyPI6DqpBwXsxDnzp6V63cVkef5oeBvBTU4Y2DjuZTi83ARvmNpk9DmFsLaf5v0BP5EgwlKUHzU57wcOv4/ZLc3FuXSM3ykrjCE6vIfvTMJz0uT94YHrcVjkWAEVEEf7mHVldCm4Nnc7EwaTKCvLAvHp6JDggf8fN6+Q/yb9C3Jf93XFhwyE/gb/kZhV5iv255oOuLjc6uvJcxI0QOKOnW+FLMcmlFrKxXe9AUqMacufVUoS7DWKph3taEWf0QLUlBm4GDTLgYXijX8TkZw2WkBuT/H8l3dVJpBseJYHMg3L+TBOObNZLwXfpQKZSecATJSRd1PzNiPbLOeX+6p0tU9N9SsjVVGwNKj+Rymgc/3l6ouk7mP/a1StkOb/EoUGuN02ajbCZt6wdW988UeYZmAYJxyaz1xt1x4FqLjbQqIlzVKrFhGa/xQos9sUHycGpIxUAAskZxhHHSUdcMfnos2VXJFYNBIO5spFpGT5bVjTqRlG9HeLLuiCXnD22O8o27YXkDwywgPvZLJMx1xuWsUTdZ5gQaL8khn79UPQPTOLGZUgdY43a12ct9FYgcQ38vkeMFY1eNWushbOMR+p4/+VSVjRD0ubdFQL7X2d68bkHCRfMEariUqSbj5Jv5dd4ezF2oHl3mBWQDlslBjgdywOKATAwWyhvOYgZSTcsRtpvRfeRcdsIH57zizWUEpB3GX+6yX2m5We++a+PTzvNDP2bvfuRXMFRBHggSCBsORTseD51tTPUKG5weRQ36zE2yOrVghCiFbEth69p4yk/wm5kWLYZnRksF+bc6gIEqVc6NWKEODTshxI4mmUYnbeqICURGh0tWWh/zvYfeqmAK9DmC90SPyp+d5b5+hUmqgFlCfyc6Mt/9/1pjG2d1NbfBkavyOjzavXwwILxYcEYJZoM39SERhzMWCyjOMczaMe9VSIFIloOSNd4woSPFV2apzCnLMbI7b11PdbTB66azdRFeQz7XWD65/a6mscGWbiyq5aUFPKuQjLLp1wMZRV8PaTXEZecLUFnvzcKFjYSCIozCbwX3uk/XZ+WVcd9GAv5Bz2xo+ar2F00xpr+jW6i1VwLrOQo9VOSAFWUzvEystb11xTLy9BoG0zwfVTb2fRknP0AyZf+bcc6/x2Ca7wCCPGdOUJ6gEVbd1bBuz6JfasV8V42NM078e3Mo05QR2mG7k2sYa0rKLtszfHIhVwDz/vE3DOVgY203E8DEvKQm10XfFJ+tZltaqTn+/OwsNgr+UqdFUcJtWt0cdI6QskxQWUn2nChjIjRk2euqPjP7DFM3QEfd+5q9GNSTy8WLywckiOWutDFSNSXuQro7L8/AXuHEZJqxO1Xd3nfZQs0B5mYYgegqSPqY7U/L1xMBULSuxmS4WPY3kATAUFrKkOU96oUcH7XpewNpwdPmZYYreiX0I4QtJ977bk9vmHXdC8bZAQ2pqLMstdlvaPJl3awArzxEeWPAUnQGScID5B86gtkVRmEHcdxT3j6F/s6bstlpjWRYzT2wiKeyhtVs7MO85vuTI+DqyG7Fzhs5oAkS2dH43GlQi9fBMWnKgpYblHNd3bcuvXZPlc6zO26sGGMXn9aC30awx3HYIwy2zQQmrcr1+OztwZy+yGSOjwbV1QrOSa80YAw==",
+       "title": "Godwin, North Carolina",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Godwin,_North_Carolina"
+      },
+      {
+       "encrypted_content": "ErINCioIFhgCIiRlODBmMTNkZS01NjIzLTRiMDMtYTUxMS1lNmJjZDliMDc3NTcSDL8fg5LzrYWAfZzIIxoM+iuGZH02KXiYGkjlIjBsAwmvIZG2ssBbY7P9WlrG07uZE5Woy1KDfszjRXecJkTlnEMnp7VHQyqZvlAj9b0qtQwISHzsVEg8L87xfWOnP4b6lu+mqRCMHwFg1PbQjvC3pZWWmHNX5QOv9LaPAAO0maEIYx2nEKBcE7qrfVTJrpPfEsO6FRV9suqdQm2SE2/D0BQCKTJK+76EAXjG+UEjh3fxRUouMmIttulFvgO5dhf8yXgZZ5zs9UeKEe9nmUB8e+U9a4XMYg3/DdgG1dbYJBYSEnlS1afL3AdvWaPtZAhtVNsUzW02sSiGspX8g5iJt/CF0T0SueLOTssD2uWp87QATd6NxhgSEoIWmq0IwxaYw8TaRc1NUWxBh/qC7mE5HhDaG2rpRE3vyAKLs4Zdhv8eckdhgEMbtaTZC3SsAQPckIkHVu9nWwazmO7v0DveV7caySxVfX8p0FEwy3LOjLWekoDFbQRamHSdHEw9cS7T0yTF+7fWp7+k9Lv5syd087pzyfDPL20RHWvkBK0Ytc+6J0zKTwqfwP5GlAdbxfedHvPgqGEV05TzRRNqwebDxYkvXcPeDjc156TlgV44W1EkK9TEUnDD7CoiLvXklJS/i5XI8kO+m37Xat+/wZgPls3c0YxQ/pgrFVhE1UmhYETWb+sJu4tMorW8VbA5DJQ7+YooGDz4hFxuqsXR/ttct33Y06eANjTUx8uuEiMmlA5kmXT32hx/kVAgooJsEkVuuqUgUGxmNolLg+ZA4afyn8dgBr10rTl5eu4vhDnvstqtX1hA4vbE8jlqg5Fh93nhLxUOgCIFcKsdvZVXBIaIfksbmM0e4se+c5HVtz5p90ej4B0qCWvGagv6nnAOswVTCI6zBMn1QLvwh/Ut2aTZC2FAtRQkZNsRltAOJIQ8HmXVL+ckT5+B+zEYBTaUTzE0QJ5XQX/anXioTr/drFAkrJSKVbtXOZkfiI6M73f6S2nred2eIzHxBpO7/YKeH5TRiLF4u6JidMCwhGBbXHzQ87rynDUanoyEYZl2Whnkl4ZnDIyHQrZsA9AnElooyklFlnYioyOzutzoIaqJDJ3MvlOcvSxGsplB3WjpLQq8imm1pK0gk7aCEzUtRNKhTAiaSeiS+0Cc2isljGlAWtjZ4x7LJ/WdbX4NrQXZRXGFu3iA23m+UGRYkxtljoG7jDChT1/axCjz4Zho1PZvPkCkOlptKFVuT7d5FHvXVBf5jC1MvR6yCCVPf6Ftv7ROF000ld14Y26AivmdXkzGCvT8dKzzt9Cg/oKBAW7R6WTCqLuEW5XK3RqwNytWzC0q1jNnC3b1ZTzvrNlny81Fskbz+93aSen5He0vlhTC8lE7JX+7pyihdCKw0tetyO5xutVZCBuVk4xfJhkxvgIPyxNQnYGaQ6FFcUB/6DuKueWcddHWA0+c5LEKhXE5JE9O6hVKnSUYKVUdKPka0J5qllIejMAHvC4fpP1FddJuok2SD7RpJAJfqosbybReDAmjKdZZ2wutQ67LjfBAlqTiDzdGFNrA1CN52dGE/AF34MB6HDIV0hn5vjmjIy3CGpFgfBjx/i3wxNKVZaR/krhixUFXKzYZcDXFfkZNQpZAZlKOoVqBhsassotg0U0VJ5vhFcApsFGsZyuUHznsM5wksZQfVqe6NtsCnco8a5lxp84Jcey9zEQGvp4JnqbobTxNmJF4Mis6UO8pa9qS5aFzW15aeoLoQ4Jrl1btlFE9wrIHLSYMWR04mO7xufdNQKic7V2VkQOYzn1JP8j/3XtVSMJBsXsR+pnu6Uc6H9Fa1RES7+nHDNvAXQ8igPGZL95UvSLp4cA72bCmeKxexZruvKhFI9a+litze+9b+YlQMzyhBckSEnRPJEWoAxelDfQEYaSKQ3gH+P/PAah5M3BhP5r/y9jDtCK+wAgxwfIE7TwhCD+RDuIojEuw4mlXZ9IJP0RAV/kFLFeppCxhvZgaApzRjq2THPONm8f+rLo+hF/Ug9ISIaWCGualq2XcCxx8TCCljUQXgtAGArIekx2CKu5Ie+9M7ZqAXQRmQTtcOO+REBG9b80YQJ4qrGOqVZkue6d9kKni3wkWWEVWM/FNWy+DDmEkHRpNgOJIQpCwTYqE0gmb9oLxEZLo6HLijIVWB3TNfsa3Noe0dekNHSEbTG6AWdwhn5dW/mT7nZzhWNZEobjoAdOhlhgD",
+       "title": "Hannibal L. Godwin",
+       "type": "web_search_result",
+       "url": "https://en.wikipedia.org/wiki/Hannibal_L._Godwin"
+      }
+     ],
+     "tool_use_id": "srvtoolu_0115j1fSF9XuvjD2rLkvjT8Z",
+     "type": "web_search_tool_result",
+     "caller": {
+      "tool_id": "srvtoolu_01Npjjs2TrVE89eRgkJTFBDP",
+      "type": "code_execution_20260120"
+     }
+    },
+    {
+     "content": {
+      "content": [],
+      "encrypted_stdout": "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",
+      "return_code": 0,
+      "stderr": "",
+      "type": "encrypted_code_execution_result"
+     },
+     "tool_use_id": "srvtoolu_01Npjjs2TrVE89eRgkJTFBDP",
+     "type": "code_execution_tool_result"
+    },
+    {
+     "text": "Godwin does buy water from Falcon. I'm treating the connection as permanent. Neither system's SDWIS record turned up, and nothing I found says otherwise.\n\n- A county property-record page says Godwin's system ",
+     "type": "text"
+    },
+    {
+     "text": "purchased surface water from FALCON WATER SYSTEM",
+     "type": "text"
+    },
+    {
+     "text": ".\n- Falcon's town board approved a valve purchase tied to a Godwin contract renewal. The board ",
+     "type": "text"
+    },
+    {
+     "text": "authorized buying a replacement valve to be installed on Falcon's side of I-95",
+     "type": "text"
+    },
+    {
+     "text": ", conditioned on a 20-year contract re-signing.\n- Godwin has since been exploring a purchase from Dunn. That doesn't change the current arrangement.\n\n```json\n{\"answer\": true}\n```",
+     "type": "text"
+    }
+   ]
+  }
+ ]
+}
