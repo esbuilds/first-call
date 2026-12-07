@@ -60,7 +60,7 @@ def test_page_board_line_matches_the_scores():
     page = (ROOT / "web" / "index.html").read_text()
     assert right["graph"] == total
     assert (f'<span class="n">{right["graph"]} <small>of {total}</small></span><span class="o">list and count answers right when Claude asked the graph. '
-            f'<b>With web search, {right["web"]} of {total}.</b> Same model, same 25 questions, three runs each.</span>') in page
+            f'<b>With web search, {right["web"]} of {total}.</b> Both ran Sonnet 5.5 on 25 questions, three times.</span>') in page
 
 
 def test_readme_eval_lines_match_the_report():

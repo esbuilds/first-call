@@ -305,6 +305,7 @@ test("Edit view: an edited run never writes the page's records, the map, or the 
   }
   assert.ok(!part.includes("PROFILE") || /\bprofile \}/.test(part), "PROFILE is passed through the guard, not built here");
   assert.ok(app.includes("planLines(r.plan)") && app.includes("function planLines(plan)"), "Plan reuses the plan tree renderer");
+  assert.ok(app.includes("n.warnings.map(warnText)") && !app.includes("n.warnings.join("), "plan warnings are notification objects: shown by title and description, never [object Object]");
 });
 
 test("Edit view markup: the one-line note, the two fields, and the Edit button", () => {

@@ -60,3 +60,10 @@ def test_thumbnail_text_reads_at_the_gallery_width():
     _, _, chunks = link_card.read_png(os.path.join(ROOT, "docs", "img", "devpost", "thumbnail.png"))
     assert logo.CARD_SHOWN == 268 and logo.CARD_MIN_PX == 13
     assert float(chunks["SmallestTextAt268"]) >= 13, chunks["SmallestTextAt268"]
+
+
+def test_upstream_counts_match_the_video_line():
+    """The video's "three of our four reports to Relate led to fixes merged upstream" (SCRIPT.md r08)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import film
+    assert film.upstream_counts() == (4, 3)

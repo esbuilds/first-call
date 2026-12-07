@@ -353,6 +353,15 @@ def stage(ctx, n, secs):
     return [round(t, 1) for t, _ in sorted(at)]
 
 
+def upstream_counts():
+    """docs/relate.md's Reported upstream table: (issues reported, issues whose status starts "Fix merged"). The video
+    says "three of our four reports to Relate led to fixes merged upstream" on these two numbers."""
+    text = open(os.path.join(ROOT, "docs", "relate.md"), encoding="utf-8").read()
+    sec = text.split("### Reported upstream", 1)[1].split("\n### ", 1)[0]
+    rows = [r for r in sec.splitlines() if re.match(r"\| \[#\d+\]", r)]
+    return len(rows), sum(1 for r in rows if r.rstrip(" |").split("|")[-1].strip().startswith("Fix merged"))
+
+
 def board_card():
     q, g, gn, wb, wn = readme_board()
     col = (f"<div data-at='{{at}}' style='flex:1;border-top:4px solid {{c}};padding-top:22px'><p style='font:600 34px Archivo,sans-serif;"

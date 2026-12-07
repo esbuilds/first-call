@@ -94,7 +94,7 @@ def main():
     (g_ok, g_n), (w_ok, w_n) = b["graph"], b["web"]
     times = {2: "two", 3: "three", 4: "four", 5: "five"}.get(b["runs"], str(b["runs"]))
     strip_text = (f"{g_ok} of {g_n} list and count answers right when Claude asked the graph. With web search, {w_ok} of {w_n}. "
-                  f"Same model, same {b['questions']} questions, {times} runs each.")
+                  f"Both ran Sonnet 5.5 on {b['questions']} questions, {times} times.")
 
     probe = socket.socket()
     in_use = probe.connect_ex(("127.0.0.1", args.port)) == 0

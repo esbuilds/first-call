@@ -10,7 +10,7 @@ The graph is checked against the government. Source check sends every hop on the
 
 Four Relate issues found here went upstream with repros; three were fixed and merged within 3 days ([the list](docs/relate.md#reported-upstream)).
 
-[Open the page](https://esbuilds.github.io/first-call/), [where each criterion is answered](#where-each-criterion-is-answered), [four clicks](#setup-and-run), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
+[Open the page](https://esbuilds.github.io/first-call/), [the video](https://youtu.be/_j8Phscvm4g), [where each criterion is answered](#where-each-criterion-is-answered), [four clicks](#setup-and-run), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
 
 To check the Cypher without Relate, 35 lines of plain Python walk `web/data/graph.json` and agree with `call_list_one` on all 759 non-stormwater outfalls, with only pytest:
 

@@ -416,7 +416,9 @@ function setView(view) {
 // steps under it with actual: null; those lines say so instead of showing counts.
 const opLine = (n, d) => `<div class="op" style="--d: ${d}"><span class="opn">${esc(n.operator)}</span><span class="opd">${esc(n.details ?? "")}</span>`
   + `<span class="opa">${n.actual ? `rows ${int(n.actual.rows)} · db hits ${int(n.actual.db_hits)} · ${n.actual.time_ms.toFixed(2)} ms` : "counted in the operator above"}</span>`
-  + `${n.warnings?.length ? `<span class="opw">${esc(n.warnings.join("; "))}</span>` : ""}</div>`;
+  + `${n.warnings?.length ? `<span class="opw">${esc(n.warnings.map(warnText).join("; "))}</span>` : ""}</div>`;
+// relate-wasm 1.5.0's plan warnings are notification objects ({title, description, ...}); older ones were strings.
+const warnText = (w) => (typeof w === "string" ? w : [w.title, w.description].filter(Boolean).join(": ") || w.code || "warning");
 async function showPlan() {
   const name = shownQuery, run = runs.get(name);
   if (!run) return;
