@@ -7,17 +7,21 @@
 import { pinOffset } from "./calllist.js";
 import { esc } from "./esc.js";
 
-// Each pair: the text in call_list_one, and what the time statement asks instead. Each must occur once.
+// Each pair: the text in call_list_one, and what the time statement asks instead. Each must occur once. The sale test
+// is a list of forms: call_list_one(_seg) carry it inline in the pattern (since 2026-12-08), call_list_many after the walk.
 const SWAPS = [
-  ["WHERE all(l IN relationships(chain) WHERE l.availability = 'P' OR $include_emergency)",
-   "WHERE all(l IN relationships(chain) WHERE $t IN l.p_in)"],
-  ["AND all(x IN nodes(chain)[1..-1] WHERE x.active)", "AND all(x IN nodes(chain)[1..-1] WHERE $t IN x.active_in)"],
+  [["[l:BUYS_FROM WHERE l.availability = 'P' OR $include_emergency]", "[l:BUYS_FROM WHERE $t IN l.p_in]"],
+   ["WHERE all(l IN relationships(chain) WHERE l.availability = 'P' OR $include_emergency)",
+    "WHERE all(l IN relationships(chain) WHERE $t IN l.p_in)"]],
+  ["all(x IN nodes(chain)[1..-1] WHERE x.active)", "all(x IN nodes(chain)[1..-1] WHERE $t IN x.active_in)"],
   ["AND (size(relationships(chain)) = 0 OR b.active)", "AND (size(relationships(chain)) = 0 OR $t IN b.active_in)"],
   ["WHERE l.availability = 'P' OR $include_emergency | x.pwsid]", "WHERE $t IN l.p_in | x.pwsid]"],
 ];
 
 export function timeStatement(callListOne) {
-  return SWAPS.reduce((s, [from, to]) => {
+  return SWAPS.reduce((s, swap) => {
+    const forms = Array.isArray(swap[0]) ? swap : [swap];
+    const [from, to] = forms.find(([f]) => s.split(f).length === 2) ?? forms[forms.length - 1];
     if (s.split(from).length !== 2) throw new Error(`call_list_one moved; the time statement needs: ${from}`);
     return s.replace(from, to);
   }, callListOne);

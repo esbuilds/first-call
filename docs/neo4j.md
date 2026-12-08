@@ -51,7 +51,8 @@ Browser draws 58 nodes (1 notice, 1 outfall, 56 utilities) and 63 relationships 
 ```cypher
 // pattern: (:Outfall)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{0,200}(:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(:Utility)<-[:BUYS_FROM]-{0,3}(:Utility)
 MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)
-MATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)
+MATCH (i:Intake)-[:DRAWS_FROM]->(s:Seg)
+MATCH (u:Utility)-[:OPERATES]->(i)
 MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
 WITH u, i.id AS intake, [n IN nodes(p) | n.id] AS segs,
      d.km + reduce(k = 0.0, f IN relationships(p) | k + f.km) AS river_km,
@@ -70,9 +71,8 @@ WITH collect({u: u, r: r}) AS roots
 WITH roots, [x IN roots | x.u.pwsid] AS river
 UNWIND roots AS root
 WITH river, root.u AS u, root.r AS r
-MATCH chain = (u)<-[:BUYS_FROM]-{0,3}(b:Utility)
-WHERE all(l IN relationships(chain) WHERE l.availability = 'P' OR $include_emergency)
-  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+MATCH chain = (u)<-[l:BUYS_FROM WHERE l.availability = 'P' OR $include_emergency]-{0,3}(b:Utility)
+WHERE all(x IN nodes(chain)[1..-1] WHERE x.active)
   AND (size(relationships(chain)) = 0 OR b.active)
   AND size(relationships(chain)) <= $max_sales
 WITH river, b, u, r, size(relationships(chain)) AS depth, [n IN nodes(chain) | n.pwsid] AS sales
@@ -86,7 +86,8 @@ RETURN b.pwsid AS pwsid, b.name AS name, b.population AS people,
        r.tidal AS tidal, r.pool AS pool, r.tidal_from_km AS tidal_from_km,
        [$start_id] + r.segs + [r.intake] + sales AS path,
        depth = 0 OR all(y IN [(b)-[l:BUYS_FROM]->(x:Utility) WHERE l.availability = 'P' OR $include_emergency | x.pwsid]
-                        WHERE y IN river) AS conservative
+                        WHERE y IN river) AS conservative,
+       b.own_source AS own_source
 ORDER BY sales_deep, river_km, sales
 ```
 
@@ -226,6 +227,8 @@ Run on 2026-12-03 by `tools/neo4j/parity.mjs`: Neo4j/2026.10.2 (heap 2.00GiB), R
 
 Same rows as relate-wasm, of the 29 statements: Relate over Bolt 29, Neo4j as written 15, Neo4j with the barrier line 24 (a statement with no shortest-path line counts as written). The engine's walk: 77 rows, same on Neo4j.
 <!-- parity:end -->
+
+The `call_list_one` and `call_list_one_seg` rows were measured on 2026-12-03, on the text now kept as `call_list_one_before` (the statement shipped until 2026-12-08). The current text, with the intake match started from Intake and the sale filter inline, gives the same rows in relate-wasm but has not been run on Neo4j.
 
 What differs, in plain terms:
 

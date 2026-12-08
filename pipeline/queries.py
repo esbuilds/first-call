@@ -145,6 +145,39 @@ _CUT_REST = _ONE_REST.replace(_SALES_WHERE, """WHERE all(l IN relationships(chai
                                      AND NOT (startNode(l).pwsid + '>' + endNode(l).pwsid) IN $cut)""", 1)
 assert _CUT_REST.count("$cut") == 1
 
+# call_list_one(_seg) since 2026-12-08: _ONE_REST with the two changes the engine pointed at, the same rows in the same order.
+# PROFILE on _ONE_REST flags an Estimation miss on the intake match (estimated 700 rows, got 31, from a start at the
+# Seg end); Relate's remedy text for it lists "reorder the join", so the match starts from the 185 intakes. The sale
+# filter moves into the pattern as an inline relationship predicate (#1253, fixed in relate-wasm 1.6.0), so it is
+# checked during the walk: on Asheboro, 1,360 db hits down to 601 on 1.6.0. _ONE_REST stays as call_list_one_before,
+# the "before" the page's plan remedy profiles, and as the base of the cut and storm statements.
+_INTAKE_MATCH = "MATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)\n"
+_INTAKE_FIRST = "MATCH (i:Intake)-[:DRAWS_FROM]->(s:Seg)\nMATCH (u:Utility)-[:OPERATES]->(i)\n"
+_SALES_MATCH = "MATCH chain = (u)<-[:BUYS_FROM]-{0,3}(b:Utility)\n" + _SALES_WHERE + "\n  AND "
+_SALES_INLINE = "MATCH chain = (u)<-[l:BUYS_FROM WHERE l.availability = 'P' OR $include_emergency]-{0,3}(b:Utility)\nWHERE "
+assert _ONE_REST.count(_INTAKE_MATCH) == 1 and _ONE_REST.count(_SALES_MATCH) == 1
+# own_source (added 2026-12-08, last column): the row's system has an active, permanent source of its own in SDWIS
+# (pipeline/sdwa.py source_tags); a buyer without one buys all its water. Null for the few systems outside the SDWA files.
+_LAST_COLUMN = "WHERE y IN river) AS conservative\nORDER BY sales_deep, river_km, sales"
+_OWN_COLUMN = "WHERE y IN river) AS conservative,\n       b.own_source AS own_source\nORDER BY sales_deep, river_km, sales"
+assert _ONE_REST.count(_LAST_COLUMN) == 1
+_ONE_FAST = (_ONE_REST.replace(_INTAKE_MATCH, _INTAKE_FIRST).replace(_SALES_MATCH, _SALES_INLINE)
+             .replace(_LAST_COLUMN, _OWN_COLUMN))
+# call_list_sources: call_list_one's buyers counted by own_source, from the same chains (built from _ONE_FAST, so the
+# two cannot drift). buys_all + own_source + unknown = buyers.
+_SOURCES_RETURN = """WHERE depth > 0
+RETURN count(b) AS buyers, count(CASE WHEN b.own_source = false THEN 1 END) AS buys_all,
+       count(CASE WHEN b.own_source THEN 1 END) AS own_source, count(CASE WHEN b.own_source IS NULL THEN 1 END) AS unknown"""
+
+
+def shipped_before(q: str) -> str:
+    """A statement as it shipped until 2026-12-08: q with the two _ONE_FAST edits undone (other statements unchanged).
+    The contract tests that freeze statement text compare through this, so they still pin every other byte."""
+    q = q.replace(_OWN_COLUMN, _LAST_COLUMN, 1)  # own_source, also on call_list_cut(_seg) and call_list_many
+    if _SALES_INLINE not in q:
+        return q
+    return q.replace(_INTAKE_FIRST, _INTAKE_MATCH, 1).replace(_SALES_INLINE, _SALES_MATCH, 1)
+
 
 _PATTERN_TRACE = "// pattern: (:Outfall)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{0,200}(:Seg)\n"
 # One filter for trace_candidates and trace_next, so the reaches they weigh can't drift apart.
@@ -251,14 +284,20 @@ ORDER BY seller, pwsid""",
     # order. Every intermediate seller on a chain must be active, because the walk only expands rows.
     # Rows come back in arrival order; conservative is the rule in call_list (river systems, and buyers
     # whose permanent sellers are all river systems).
-    "call_list_one": _PATTERN_OUTFALL + _ONE_OUTFALL + _ONE_REST,
+    # The intake match starts from Intake and the sale filter is inline (_ONE_FAST, above).
+    "call_list_one": _PATTERN_OUTFALL + _ONE_OUTFALL + _ONE_FAST,
+    # Asheboro's split, and any outfall's: of call_list_one's buyers, how many buy all their water.
+    "call_list_sources": _PATTERN_OUTFALL + _ONE_OUTFALL + _ONE_FAST.split("RETURN b.pwsid AS pwsid")[0] + _SOURCES_RETURN,
+    # call_list_one as it shipped until 2026-12-08 (_ONE_REST): the same rows, and the Estimation miss the plan's
+    # remedy shows (web/remedy.js rebuilds it from call_list_one; tests/web/remedy.test.mjs holds the two equal).
+    "call_list_one_before": _PATTERN_OUTFALL + _ONE_OUTFALL + _ONE_REST,
     # The same statement from a dropped pin: start segment $seg_id, d the offset from the snapped reach
     # (as call_list_river_seg). $start_id is the path's first id, "pin:<comid>".
-    "call_list_one_seg": _PATTERN_SEG + _ONE_SEG + _ONE_REST,
+    "call_list_one_seg": _PATTERN_SEG + _ONE_SEG + _ONE_FAST,
     # Storm mode: the call list from many outfalls at once ($ids, the page caps how many). Columns are
     # call_list_one's plus source (the outfall the nearest path starts at) and sources (how many reach
     # that system's river intake; a buyer carries its river system's count). See _many_from_one.
-    "call_list_many": _PATTERN_OUTFALL + _many_from_one(_ONE_REST),
+    "call_list_many": _PATTERN_OUTFALL + _many_from_one(_ONE_REST).replace(_LAST_COLUMN, _OWN_COLUMN),
     # What each buyer row rests on: every sales chain that puts it on the list (call_list_one's rules:
     # up to 3 sales from a river system in $river, sellers between active, buyer active), and the sale
     # records present in all of them. Taking away one of those sales takes the row off the list; a row
@@ -276,8 +315,9 @@ RETURN b.pwsid AS pwsid, [k IN chains[0] WHERE all(c IN chains WHERE k IN c)] AS
        [(b)-[:OPERATES]->(i:Intake) | i.name] AS intakes
 ORDER BY pwsid""",
     # The call list without the sales in $cut (the page's "without this sale"): see _CUT_REST.
-    "call_list_cut": _PATTERN_OUTFALL + _ONE_OUTFALL + _CUT_REST,
-    "call_list_cut_seg": _PATTERN_SEG + _ONE_SEG + _CUT_REST,
+    # Both carry call_list_one's own_source column, so a row keeps its tag with a sale set aside.
+    "call_list_cut": _PATTERN_OUTFALL + _ONE_OUTFALL + _CUT_REST.replace(_LAST_COLUMN, _OWN_COLUMN),
+    "call_list_cut_seg": _PATTERN_SEG + _ONE_SEG + _CUT_REST.replace(_LAST_COLUMN, _OWN_COLUMN),
     # The river clock at the flows USGS recorded from $date (YYYY-MM-DD), per intake operator; see _CLOCK_F.
     "clock_at": _CLOCK_F + """MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)
 """ + _CLOCK_REST,
@@ -468,6 +508,11 @@ RETURN u.name AS name, u.population AS people""",
     "utility_phones": """MATCH (u:Utility) WHERE u.pwsid IN $pwsids
 RETURN u.pwsid AS pwsid, u.phone AS phone, u.phone_ext AS phone_ext
 ORDER BY pwsid""",
+    # own_source for the walk references (call_list here, callList in web/calllist.js), looked up by pwsid apart
+    # from call_list_one so the parity tests compare two derivations of call_list_one's own_source column.
+    "utility_sources": """MATCH (u:Utility) WHERE u.pwsid IN $pwsids
+RETURN u.pwsid AS pwsid, u.own_source AS own_source
+ORDER BY pwsid""",
     # The page's outfall picker: every outfall that is not stormwater-only, by name. major picks storm mode's sources.
     "outfall_picker": """MATCH (o:Outfall) WHERE NOT o.stormwater
 RETURN o.id AS id, o.name AS name, o.npdes_id AS npdes_id, o.comid AS comid, o.lat AS lat, o.lon AS lon, o.major AS major
@@ -527,6 +572,22 @@ RETURN m.id AS sample, m.name AS name, m.river_km_to_mouth AS km, g.site AS gaug
     "trace_down": _PATTERN_TRACE + """MATCH (o:Outfall {id: $start_id})-[:DISCHARGES_TO]->(s0:Seg)
 MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(m:Seg)
 RETURN collect(m.id) AS down""",
+    # watch.html's default view (W7): for each routed DEQ report, the systems on its call list, as
+    # call_list_one_seg counts them (permanent sales, up to 3 deep). A report with no intake below gives no row.
+    "watch_lists": """UNWIND $starts AS st
+MATCH (s0:Seg {id: st.seg})
+MATCH (u:Utility)-[:OPERATES]->(:Intake)-[:DRAWS_FROM]->(s:Seg)
+MATCH ANY SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
+WITH DISTINCT st, u
+MATCH chain = (u)<-[:BUYS_FROM]-{0,3}(b:Utility)
+WHERE all(l IN relationships(chain) WHERE l.availability = 'P')
+  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+  AND (size(relationships(chain)) = 0 OR b.active)
+WITH st, b, min(size(relationships(chain))) AS depth
+RETURN st.n AS report,
+       sum(CASE WHEN depth = 0 THEN 1 ELSE 0 END) AS intake_systems,
+       sum(CASE WHEN depth > 0 THEN 1 ELSE 0 END) AS buyers
+ORDER BY report""",
 }
 
 
@@ -542,6 +603,7 @@ class Row(TypedDict):
     reason: str | None
     people: int | None
     path: list[str]  # [start_id, seg ids..., intake id, river pwsid, buyer pwsids...]
+    own_source: bool | None  # set by call_list (reach_check rows leave it out): an active, permanent own source (SDWIS)
 
 
 class CallList(TypedDict):
@@ -632,6 +694,9 @@ def call_list(con, start: "str | dict", include_emergency: bool = False) -> Call
                                  "via": parent["pwsid"], "sales_deep": depth, "people": b["people"],
                                  "path": [*parent["path"], b["pwsid"]]})
 
+    own = {r["pwsid"]: r["own_source"] for r in _fetch(con, "utility_sources", {"pwsids": [r["pwsid"] for r in rows]})} if rows else {}
+    for r in rows:
+        r["own_source"] = own.get(r["pwsid"])
     conservative = [r for r in rows if r["kind"] == "intake" or set(sellers_of[r["pwsid"]]) <= river]
     return {
         "rows": rows,

@@ -30,7 +30,7 @@ test("addBarrier: one line before each shortest-path MATCH line, nothing else ch
     assert.deepEqual(out.filter((l) => l !== BARRIER), lines, name);
     out.forEach((l, i) => { if (l === BARRIER) assert.match(out[i + 1], STEP, name); });
   }
-  assert.equal(steps, 17); // 15 statements, then trace_next and trace_down (their EXISTS lines are left alone)
+  assert.equal(steps, 20); // 17 statements (call_list_one_before and call_list_sources since 2026-12-08), then trace_next and trace_down (their EXISTS lines are left alone), then watch_lists
   assert.equal(addBarrier("MATCH (a)\n  MATCH ANY SHORTEST (a)-->(b)\nRETURN b"), "MATCH (a)\n  MATCH ANY SHORTEST (a)-->(b)\nRETURN b");
 });
 

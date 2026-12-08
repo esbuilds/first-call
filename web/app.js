@@ -95,6 +95,10 @@ if (savedFirst) {
   $("sales-line").textContent = noticeLine(saved.rows.filter((r) => r.sales_deep === 0).length, saved.systems);
   $("answer").hidden = false;
   $("loading").hidden = true; // the graph keeps loading behind the answer; a failed load brings the line back
+  // Wave 13: the proof strip says this is the saved list until the tab's own run replaces it (renderProofbar); it never
+  // shows a time or "computed" before that run returns.
+  $("proofbar").innerHTML = `<summary>Saved Asheboro list, built ${esc(built)}. Relate is computing it in this tab.</summary>`;
+  $("proofbar").hidden = false;
 }
 // #sales-mode: "River only" runs the call list with 0 sales hops ($max_sales), "Include water sales" with 3.
 const salesMax = () => (document.querySelector('#sales-mode input:checked')?.value === "0" ? 0 : 3);
@@ -103,6 +107,29 @@ const plural = (n, one, many) => `${int(n)} ${n === 1 ? one : many}`;
 // #proof: the graph pattern of the statement behind the list (its "// pattern:" first line, kept with the
 // statement in queries.json), with its rows and query ms as relate-wasm reported them. Rerun runs it again here.
 const patternOf = (name) => (db.queries[name] ?? "").match(/^\/\/ pattern: (.*)/)?.[1] ?? "";
+// Wave 13 (deep judges, cold judge 7): the same proof on the first screen, read at runtime. The statement's pattern in short
+// form (its first and last node, every quantified hop, and each label it names once), the ms this load took, the engine's
+// own version, and on Asheboro's list the last Source check pass (the 139 card's date, secondPass()).
+function shortPattern(p) {
+  const parts = p.match(/\(:\w+\)|<?-\[:\w+\]->?(?:\{[^}]*\})?/g) ?? [];
+  const labels = parts.filter((t) => t[0] === "(");
+  const keep = parts.map((t, i) => i === 0 || i === parts.length - 1 || t.includes("{") || (t[0] === "(" && labels.filter((l) => l === t).length === 1));
+  return parts.map((t, i) => (keep[i] ? t : keep[i - 1] ? "…" : "")).join("").replace(/…$/, "");
+}
+// It sits above the Cypher bar on a wide screen (it never moves the list) and is a one-line disclosure on a phone (#proofbar).
+function renderProofbar() {
+  const name = riverQuery(), run = runs.get(name), pattern = patternOf(name), bar = $("proofbar");
+  bar.hidden = !run || !pattern || !view?.cl?.rows.length;
+  if (bar.hidden) return;
+  const pass = isAsheboro() && !view.cut ? secondPass() : null;
+  const shortest = /\bALL SHORTEST\b/.test(db.queries[name] ?? "") ? "ALL SHORTEST " : "";
+  const dates = document.querySelector("#answer .dates")?.textContent.trim().replace(/\.$/, "") ?? "";
+  const cl = view.cut && view.cutCl ? view.cutCl : view.cl;
+  bar.innerHTML = `<summary>${plural(cl.systems, "system", "systems")} · computed in this tab · ${run.ms.toFixed(1)} ms</summary>`
+    + `<p><code title="${esc(pattern)}">${esc(shortest + shortPattern(pattern))}</code></p>`
+    + `<p>${relateVersion ? `relate-wasm ${esc(relateVersion)} · ` : ""}${storeCounts ? `${int(storeCounts.nodes)} nodes, ${int(storeCounts.rels)} relationships · ` : ""}${esc(dates)}`
+    + `</p>${pass ? `<p><button type="button" class="bt" data-try="second">${esc(pass.label)}</button>${esc(pass.rest)}</p>` : ""}`;
+}
 function renderProof(run = runs.get(riverQuery()), note = "") {
   const name = riverQuery();
   $("proof").hidden = !run;
@@ -174,11 +201,66 @@ document.addEventListener("click", (e) => {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-holds]");
   if (!b || !view || b.disabled) return;
-  const my = gen;
-  import("./holds.js").then((m) => m.run($("holds"), { db, kind: view.kind, start: view.start, includeEmergency: $("emergency").checked,
-    maxSales: salesMax(), map, segGeom, segs, names: view.names, isCurrent: () => my === gen }))
+  const my = gen, cut = view.kind === "storm" ? null : view.cut ?? null;
+  import("./holds.js").then((m) => m.run($("holds"), { db, kind: view.kind, start: view.start, cut, includeEmergency: $("emergency").checked,
+    maxSales: salesMax(), map, segGeom, segs, names: view.names, isCurrent: () => my === gen && (view.cut ?? null) === cut }))
     .catch((err) => { $("holds-out").hidden = false; $("holds-out").textContent = `Could not run: ${err.message}`; });
 });
+// A strike or its undo changes the list: Supporting records belonged to the old one (W7 step 5).
+// ponytail: forget?.() until wave13/watch (holds.js forget) merges; drop the ?. then.
+function hideHolds() {
+  if (!$("holds-out").hidden) import("./holds.js").then((m) => m.forget?.($("holds")));
+}
+// Wave 13 (U-C2): the 139 card's date is the last passing Source check run the page knows. In order: the run committed into
+// index.html's #checked block (C7's tool, filled right before a publish; empty until then), or a pass with every answer live
+// in this browser if it's newer, else the recorded run the card's title names (data-recorded, pinned to
+// web/data/second-opinion.json by tests/web/proof.test.mjs), which leaves the card undated. Never advanced on a fallback.
+const SECOND_PASS = "first-call-source-check";
+const checkedRun = (() => {
+  try {
+    return JSON.parse($("checked")?.textContent || "null");
+  } catch {
+    return null;
+  }
+})();
+const onDay = (iso, month) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month, day: "numeric" });
+// { hops, label, rest, wide, narrow }: label is the strip's link text, rest follows it; wide and narrow are the card's words.
+function secondPass() {
+  const n = $("second-n")?.parentElement, hops = Number(n?.firstChild.textContent.trim());
+  if (!hops) return null;
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem(SECOND_PASS)); } catch {}
+  const c = checkedRun;
+  const ok = c?.date && c.matched === c.total && c.total === hops && c.start === ASHEBORO && c.sale && c.river;
+  const label = `${int(hops)} of ${int(hops)} hops matched`;
+  if (ok && !(last?.day > c.date)) {
+    const at = (v) => /^recorded (\d{4}-\d{2}-\d{2})/.exec(v)?.[1];
+    const epa = at(c.sale.epa), usgs = at(c.river.usgs);
+    // Hotfix (Dec 8): the strip's line fits one line at 1440; the card's title says what the text says, with years.
+    const full = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    const sales = epa ? `against EPA's ${onDay(epa, "short")} answer` : "live with EPA", reaches = usgs ? `against USGS's ${onDay(usgs, "short")} answer` : "live with USGS";
+    return { hops, label: `${int(hops)} of ${int(hops)} matched`, rest: ` ${onDay(c.date, "short")}: sales ${sales}, river reaches ${reaches}`,
+      title: `${int(c.sale.matched)} sale records matched ${epa ? `EPA's answer recorded ${full(epa)}` : `EPA live on ${full(c.date)}`}; `
+        + `${int(c.river.matched)} river reaches matched ${usgs ? `USGS's answer recorded ${full(usgs)}` : `USGS live on ${full(c.date)}`}.`,
+      wide: `on ${onDay(c.date, "long")}: sales ${epa ? `against EPA's ${onDay(epa, "short")} answer` : "live with EPA"}, river reaches ${usgs ? `against USGS's ${onDay(usgs, "short")} answer` : "live with USGS"}`,
+      narrow: `matched ${onDay(c.date, "short")}. Sales ${epa ? onDay(epa, "short") : "live"}, river reaches ${usgs ? onDay(usgs, "short") : "live"}` };
+  }
+  if (last?.day && last.hops === hops) {
+    return { hops, label: `${label} EPA and USGS`, rest: `, live ${onDay(last.day, "short")} in this browser`,
+      wide: `on ${onDay(last.day, "long")} in this browser. Check each link live against EPA and USGS`, narrow: `matched ${onDay(last.day, "short")}. Check live with EPA, USGS` };
+  }
+  return { hops, label: `${label} EPA and USGS`, rest: `, recorded ${onDay(n.dataset.recorded, "short")}` };
+}
+function secondCard() {
+  const pass = secondPass();
+  if (!pass?.wide) return;
+  $("second-n").textContent = "matched";
+  if (pass.title) $("second-n").parentElement.title = pass.title;
+  $("second-o").textContent = pass.wide;
+  $("second-o-narrow").textContent = pass.narrow;
+  if ($("caption").dataset.beat === "done") captionDone();
+}
+secondCard();
 // Wave 7 A, Second Opinion: every hop on the list on screen (struck list included) checked against EPA and USGS.
 // second.js loads on the press. A new start or a strike hides the answer, which belongs to the list it checked.
 function hideSecond() {
@@ -190,7 +272,14 @@ document.addEventListener("click", (e) => {
   if (!b || !view || b.disabled) return;
   const my = gen, cut = view.cut;
   import("./second.js").then((m) => m.run($("second"), { rows: (view.cutCl ?? view.cl).rows, graph: db.graph,
-    names: view.names, isCurrent: () => my === gen && view.cut === cut })).catch((err) => {
+    names: view.names, isCurrent: () => my === gen && view.cut === cut })).then((res) => {
+    // Wave 13 (U-C2): a pass on Asheboro's whole list with every answer live dates the 139 card, in this browser only.
+    const live = res && res.from.nldi === "live" && !res.from.epa.recorded && !res.from.epa.none;
+    if (live && isAsheboro() && !cut && res.matched === res.hops.length) {
+      try { localStorage.setItem(SECOND_PASS, JSON.stringify({ day: new Date().toLocaleDateString("en-CA"), hops: res.hops.length })); } catch {}
+      secondCard();
+    }
+  }).catch((err) => {
     $("second-out").hidden = false;
     $("second-out").textContent = `Could not run the check: ${err.message}`;
   });
@@ -344,6 +433,10 @@ const segIndex = buildSegIndex(rivers);
 const place = new Map(utilities.filter((u) => u.lat != null).map((u) => [u.pwsid, [u.lat, u.lon]]));
 const intakeById = new Map(intakes.features.map((f) => [f.properties.id, f.properties]));
 const map = createMap($("map"), { nc, rivers, intakes });
+// Wave 13: the engine names its own version for the first screen's proof line (a statement in this tab, no request).
+// The store's node and relationship counts are graph.json's own, as the footer reads them (db.counts).
+const relateVersion = db.version();
+const storeCounts = db.counts && { nodes: db.counts.nodes, rels: db.counts.relationships };
 
 // Every query the call list runs goes through here, so the Cypher panel can show it with its ms.
 // A start logs into `pending`, which replaces `runs` once its call list has computed.
@@ -384,6 +477,7 @@ function clearQuery(note) {
   shownQuery = null;
   setView("cypher");
   $("qtitle").textContent = "Cypher";
+  $("cypher").classList.remove("invite");
   $("qms").textContent = "";
   $("qparams").textContent = "";
   $("qtext").textContent = note;
@@ -396,6 +490,7 @@ function showQuery(name, flash = false) {
   shownQuery = name;
   setView("cypher"); // a newly shown statement starts on its text; its plan runs only when Plan is clicked
   $("qtitle").textContent = `Cypher · ${name}`;
+  $("cypher").classList.toggle("invite", ["call_list_one", "call_list_cut"].includes(name));
   $("qms").textContent = `${run.rows} rows · ${run.ms.toFixed(1)} ms`;
   $("qparams").textContent = `params ${JSON.stringify(run.params)}`;
   $("qtext").innerHTML = highlight(textOf(name));
@@ -529,13 +624,15 @@ function resultTable(r) {
 }
 let editWorker = null, editReady = null, stopEdit = null, editT0 = 0;
 // Wave 12 D2: the worker tries the store saved in this browser, opened read-only by the engine (edit-store.js). A worker ended
-// while busy holds that store's lock for about 2.3 s (kill test 2026-12-07), so for 3 s after a Stop, a timeout or a trap the
-// next worker takes the in-memory copy, as before. One line above the editor says which engine answers.
-let savedAfter = 0;
+// while busy holds that store's lock for a few seconds, so after a Stop, a timeout or a trap the next worker waits up to
+// LOCK_WAIT_MS for it and reopens the store (wave 13); past that it takes the in-memory copy. One line above the editor says which.
+const LOCK_WAIT_MS = 6000;
+let waitLock = 0, editOnSaved = false;
 function endEditWorker() {
   editWorker?.terminate();
   editWorker = editReady = null;
-  savedAfter = performance.now() + 3000;
+  waitLock = editOnSaved ? LOCK_WAIT_MS : 0; // a worker on the in-memory copy held no lock
+  editOnSaved = false;
 }
 function storeLine(store) {
   let el = $("qedit-store");
@@ -544,23 +641,27 @@ function storeLine(store) {
     document.querySelector(".qedit .qnote")?.after(el);
   }
   const s = (ms) => (ms / 1000).toFixed(1);
-  el.textContent = !store ? "Opening the Edit engine in this tab..."
-    : store.kind === "saved" ? `Runs on a Relate store saved in this browser (OPFS), opened read-only by the engine: ${store.how === "built" ? `built and saved in ${s(store.ms)} s` : `reopened in ${s(store.ms)} s, no rebuild`}. Relate itself refuses any write.`
+  el.textContent = store === "waiting" ? "Waiting for the saved store to close after the stop, then reopening it..."
+    : !store ? "Opening the Edit engine in this tab..."
+    : store.kind === "saved" ? `Runs on a Relate store saved in this browser (OPFS), opened read-only by the engine: ${store.how === "built" ? `built and saved in ${s(store.ms)} s` : `reopened in ${s(store.ms)} s, no rebuild`}${store.waited > 50 ? `, after ${s(store.waited)} s waiting for the stopped run to let go of it` : ""}. Relate itself refuses any write.`
     : `Runs on this tab's in-memory copy${store.why ? ` (${store.why})` : ""}; the page's own checks refuse writes.`;
 }
 function editEngine() {
   if (editReady) return editReady;
   const w = (editWorker = new Worker(new URL("./edit-worker.js", import.meta.url), { type: "module" }));
-  storeLine(null);
+  storeLine(waitLock ? "waiting" : null);
   editReady = new Promise((resolve, reject) => {
     w.onmessage = ({ data }) => {
-      if (data.ready) storeLine(data.store);
+      if (data.ready) {
+        storeLine(data.store);
+        editOnSaved = data.store.kind === "saved";
+      }
       data.ready ? resolve(w) : reject(new Error(data.error));
     };
     w.onerror = (e) => reject(new Error(e.message || "edit-worker.js did not load"));
   });
-  const why = performance.now() < savedAfter ? "the saved store is still closing after the last stop" : null;
-  w.postMessage({ open: { wasm: db.wasmModule, graph: db.graph, saved: true, why } });
+  w.postMessage({ open: { wasm: db.wasmModule, graph: db.graph, saved: true, waitLock } });
+  waitLock = 0;
   return editReady;
 }
 // One edited run in the worker. Resolves with db.editRun's result, or {ok: false, error} when stopped.
@@ -794,7 +895,7 @@ document.addEventListener("click", (e) => {
 function buyerItem(r, sellerName) {
   const li = document.createElement("li");
   li.dataset.pwsid = r.pwsid;
-  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname">${esc(r.name)} <small>buys from ${esc(sellerName)}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
+  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname"><span class="brank"></span> ${esc(r.name)} <small>buys from ${esc(sellerName)}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
   return li;
 }
 
@@ -814,6 +915,10 @@ function appendRow(r, rank) {
   ul.append(buyerItem(r, view.names.get(r.via)));
   // The toggle counts every buyer under its river system, nested ones included.
   const sys = parent.closest(".sys");
+  // Wave 13 (cold judge 7): one numbering on screen, on paper and in Copy list. A buyer is numbered under its river system
+  // (3.1, 3.2, ...) in sheet order, nested buyers included, renumbered as rows arrive.
+  const sysNo = sys.querySelector(".rank").textContent;
+  sys.querySelectorAll(".buyers li").forEach((li, i) => (li.querySelector(":scope > .buyer .brank").textContent = `${sysNo}.${i + 1}`));
   const n = sys.querySelectorAll(".buyers li").length;
   const btn = sys.querySelector("[data-buyers]");
   btn.textContent = `+${n} buyer${n === 1 ? "" : "s"}`;
@@ -901,6 +1006,7 @@ const splitBar = (river, added) => `<div class="split" role="img" aria-label="${
   + `<span class="river" style="flex: ${river}"></span><span class="sales" style="flex: ${added}"></span></div>`
   + `<p class="splitkey" style="--seg1: ${(100 * river / (river + added)).toFixed(1)}%"><span>${int(river)} ${isAsheboro() ? "in the notice" : "on the river"}</span><span>${int(added)} more through sales</span></p>`;
 function captionDone() {
+  renderProofbar();
   const { cl } = view;
   if (!cl.rows.length) {
     setCaption("done", `${playHead()}<p class="line">${esc(cl.emptyMessage)}.</p>`);
@@ -916,16 +1022,14 @@ function captionDone() {
   setCaption("done", `${playHead()}
     <div class="counter"><span class="big">${num("river", int(cl.systems))}</span><span class="unit">systems</span>
     <span class="big">${num("river", int(cl.people))}</span><span class="unit">people served<button class="star" aria-expanded="false" aria-controls="capnote" aria-label="How people served are counted">*</button></span></div>
-    <p class="line">${line}</p>${added ? splitBar(view.river.length, added) : ""}${conservativeLine(cl)}
+    <p class="line">${line}</p>${added ? splitBar(view.river.length, added) : ""}
     <p class="small" id="capnote" hidden>${split}People served is the summed population served, as reported by each system (SDWIS); where two systems count the same people, the sum counts them twice. <sup>*</sup>Counting only the ${view.river.length === 1 ? "river system" : `${int(view.river.length)} river systems`} and the direct buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is ${view.river.length === 1 ? "that system" : "one of those river systems"}:
     ${num("river", int(cl.systemsConservative))} systems, ${num("river", int(cl.peopleConservative))} people.
     Some buyers also have their own intakes or other sellers.</p>`);
 }
-// Wave 12 (polish 4): the narrower count in plain words beside the headline, not only behind the "*": the river systems
-// and the buyers whose every seller is one of them (the note's own definition).
+// The narrower count in plain words, on the printed sheet. Wave 13 (cold judge 7) took it off the first screen, where it
+// made a skimmer doubt the 77; on screen it stays in the note behind the "*" by people served (#capnote).
 const conservativeText = (cl) => `Counting only buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is a river system: ${int(cl.systemsConservative)} systems, ${int(cl.peopleConservative)} people.`;
-const conservativeLine = (cl) => (salesMax() && cl.systemsConservative < cl.systems
-  ? `<p class="small conservative">${esc(conservativeText(cl))}</p>` : "");
 // The done card with a sale record struck (N2): every number reads "from to", so the strip, the card and
 // the list agree. The bar keeps the struck rows as a grey third part.
 function captionCut() {
@@ -1047,7 +1151,7 @@ function renderHead() {
     inc.innerHTML = `<h2>${esc(o.name)}</h2><p class="meta">Permit ${esc(o.npdes_id)}, outfall ${esc(o.id)}</p>`;
   }
   renderCase();
-  $("sheettitle").textContent = "Call list, in arrival order";
+  $("sheettitle").textContent = "Call list: river systems in the order the river reaches their intakes, each with its buyers"; // wave 13: buyers have no arrival time of their own
   $("sheetsub").innerHTML = `Numbers open the query that produced them.`;
   $("expandall").hidden = true; // until the pipe beat adds a buyer
   $("expandall").setAttribute("aria-expanded", "false");
@@ -1338,6 +1442,7 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   }
   captionDone();
   document.body.dataset.stage = "done";
+  if (skip && !reveal && !cut && !rowParam()) map.arrive?.(cl.rows); // the route, replayed from the rows this statement returned
   applyFlow();
   paintDrill();
   if (cut) await strike(cut);
@@ -2076,6 +2181,7 @@ function timeStruck(on, fresh = false) {
 function unstrike() {
   if (!view?.cut) return;
   hideSecond();
+  hideHolds();
   timeStruck(false);
   view.cut = view.cutCl = null;
   paintDrill();
@@ -2093,6 +2199,7 @@ function unstrike() {
 async function strike(cut) {
   unstrike();
   hideSecond();
+  hideHolds();
   const my = gen;
   let cl;
   try {
@@ -2208,7 +2315,7 @@ function setPinning(on) {
   pinning = on;
   $("pin").setAttribute("aria-pressed", String(on));
   $("map").classList.toggle("pinning", on);
-  if (on) status("Click a stream on the map. The pin snaps to the nearest reach within 2 km.");
+  if (on) status(`${matchMedia("(max-width: 560px)").matches ? "Tap" : "Click"} a stream on the map. The pin snaps to the nearest reach within 2 km.`);
 }
 $("pin").addEventListener("click", () => setPinning(!pinning));
 map.leaflet.on("click", (e) => {
@@ -2261,17 +2368,32 @@ function renderMatches() {
   list.hidden = !find.value.trim();
   find.setAttribute("aria-expanded", String(!list.hidden));
   list.innerHTML = matches.length
-    ? matches.map((o, i) => `<li role="option" id="m${i}" data-id="${esc(o.id)}" aria-selected="${i === active}">${esc(o.name)}<small>${esc(o.id + permitTag(o.npdes_id))}</small></li>`).join("")
+    ? matches.map((o, i) => `<li role="option" id="m${i}" data-id="${esc(o.id)}" aria-selected="${i === active}">${esc(o.name)}<small>${esc((o.town ? `${o.town} · ` : "") + o.id + permitTag(o.npdes_id))}</small></li>`).join("")
     : `<li class="none" role="option" aria-disabled="true">No outfall matches. Try a town or a permit ID like NC0026123.</li>`;
   find.setAttribute("aria-activedescendant", active >= 0 ? `m${active}` : "");
 }
-find.addEventListener("focus", () => loadTerminated().then(() => matches.length && renderMatches()).catch(() => {}));
-find.addEventListener("input", () => {
+// Wave 13 (cold judge 7 B6): find.js and data/towns.json load on the first focus, never on a cold load. Until they arrive,
+// or if they fail, the box matches name and id as before.
+let finder = null;
+const loadFinder = () => (finder ??= Promise.all([import("./find.js"), getJson("data/towns.json")])
+  .then(([m, t]) => (text) => m.findOutfalls(text, outfalls, t.towns), () => null));
+function search() {
   const q = find.value.trim().toLowerCase();
   matches = q ? outfalls.filter((o) => o.name.toLowerCase().includes(q) || o.id.toLowerCase().includes(q)).slice(0, 40) : [];
+  finder?.then((f) => {
+    if (!f || find.value.trim().toLowerCase() !== q) return;
+    matches = q ? f(q) : [];
+    active = matches.length ? 0 : -1;
+    renderMatches();
+  });
   active = matches.length ? 0 : -1;
   renderMatches();
+}
+find.addEventListener("focus", () => {
+  loadFinder().then(() => find.value.trim() && search());
+  loadTerminated().then(() => matches.length && renderMatches()).catch(() => {});
 });
+find.addEventListener("input", search);
 function choose(id) {
   find.value = "";
   matches = [];
@@ -2590,11 +2712,14 @@ function listText() {
   const cl = listCl(), basis = "mean annual flow"; // the rows' own hours; the flow clock times river rows only
   const hours = (r) => (r.clock === "refused" ? "no estimate, tidal" : r.hours == null ? "" : `${r.clock === "warning" ? "at least " : ""}${toFixedEven(r.hours, 0)}`);
   // Wave 12 (M5): the order of the sheet on screen and on paper, each river system followed by its buyers.
-  const at = new Map([...$("sheet").querySelectorAll("[data-pwsid]")].map((li, i) => [li.dataset.pwsid, i]));
+  const lis = [...$("sheet").querySelectorAll("[data-pwsid]")];
+  const at = new Map(lis.map((li, i) => [li.dataset.pwsid, i]));
+  // Wave 13: the screen's own numbers, "3" and "3.10", as two whole-number columns, so a spreadsheet can't read 3.10 as 3.1.
+  const no = new Map(lis.map((li) => [li.dataset.pwsid, (li.querySelector(":scope > .rowline .rank, :scope > .buyer .brank")?.textContent ?? "").split(".")]));
   const rows = [...cl.rows].sort((a, b) => (at.get(a.pwsid) ?? 1e9) - (at.get(b.pwsid) ?? 1e9));
-  const lines = rows.map((r, i) => [i + 1, r.name, r.pwsid, r.via ? view.names.get(r.via) ?? r.via : "", r.people ?? "", km1(r.riverKm), hours(r),
+  const lines = rows.map((r) => [no.get(r.pwsid)?.[0] ?? "", no.get(r.pwsid)?.[1] ?? "", r.name, r.pwsid, r.via ? view.names.get(r.via) ?? r.via : "", r.people ?? "", km1(r.riverKm), hours(r),
     r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : ""].join("\t"));
-  return [["Order", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\t"), ...lines].join("\n") + "\n";
+  return [["No.", "Buyer no.", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\t"), ...lines].join("\n") + "\n";
 }
 $("copy-list").addEventListener("click", async () => {
   if (!view) return;

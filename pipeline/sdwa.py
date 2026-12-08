@@ -76,3 +76,27 @@ def load_sales(fac_csv: Path, utilities: dict[str, Utility], cws_only: bool = Tr
             if key not in best or rank.find(a) < rank.find(best[key]):
                 best[key] = a
     return [{"buyer": b, "seller": s, "availability": a} for (s, b), a in best.items()]
+
+
+# Facility types that are a system's own source: well, intake, spring. CC (consecutive connection) is a purchase.
+OWN_SOURCE_TYPES = {"WL", "IN", "SP"}
+
+
+def source_tags(pws_csv: Path, fac_csv: Path) -> dict[str, dict]:
+    """{pwsid: {"own_source", "primary_source"}} for every system in the SDWA files.
+
+    own_source: the system has a source of its own that is active and permanent, a facility row with
+    IS_SOURCE_IND "Y", FACILITY_ACTIVITY_CODE "A", AVAILABILITY_CODE "P" and FACILITY_TYPE_CODE in
+    OWN_SOURCE_TYPES. A buyer without one buys all its water. primary_source: PRIMARY_SOURCE_CODE as
+    SDWIS gives it (SW, GW, GU; SWP, GWP, GUP when the primary source is purchased), or None when blank.
+    A purchased primary source does not mean no own source: some SWP systems run permanent wells too.
+    """
+    own = set()
+    with Path(fac_csv).open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if (r["IS_SOURCE_IND"] == "Y" and r["FACILITY_ACTIVITY_CODE"] == "A" and r["AVAILABILITY_CODE"] == "P"
+                    and r["FACILITY_TYPE_CODE"] in OWN_SOURCE_TYPES):
+                own.add(r["PWSID"])
+    with Path(pws_csv).open(newline="", encoding="utf-8") as f:
+        return {r["PWSID"]: {"own_source": r["PWSID"] in own, "primary_source": r["PRIMARY_SOURCE_CODE"] or None}
+                for r in csv.DictReader(f)}

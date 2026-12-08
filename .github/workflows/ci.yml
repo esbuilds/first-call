@@ -1,0 +1,65 @@
+# The checks the README tells a judge to run, on a clean runner: npm test, the pytest suite
+# (without the tests that read data/raw, which is not committed) and the README's no-clone
+# `relate --load` line (pytest runs it on the committed store). The relate CLI is installed the way the README says.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # test_export_open compares two commits' trees
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "23"
+
+      - name: Python venv (npm test also calls .venv/bin/python)
+        run: python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt
+
+      - name: Relate CLI, as the README installs it
+        run: |
+          curl -sSfL https://relatedb.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Skipped, and why:
+      # - The 20 tests below read data/raw (about 1 GB of fetched EPA, USGS and NHD files, not committed);
+      #   the suite refuses network for them. They run where data/raw is, with make test.
+      - name: pytest
+        run: |
+          relate --version
+          .venv/bin/pytest tests -q -rs -p no:cacheprovider \
+            --deselect tests/pipeline/test_flow.py::test_elk_river_gate_louisville_near_usgs_day_8 \
+            --deselect tests/pipeline/test_intakes.py::test_asheboro_ten_snap \
+            --deselect tests/pipeline/test_intakes.py::test_every_permanent_basin_intake_draws_from_a_reach_or_has_a_reason \
+            --deselect tests/pipeline/test_intakes.py::test_intake_count_and_ids \
+            --deselect tests/pipeline/test_nhd.py::test_asheboro_path_to_kings_bluff \
+            --deselect tests/pipeline/test_nhd.py::test_hours_sanford_fayetteville \
+            --deselect tests/pipeline/test_permits.py::test_asheboro_outfall_comid \
+            --deselect tests/pipeline/test_permits.py::test_major_uin_and_latest_version \
+            --deselect tests/pipeline/test_permits.py::test_stormwater_flag \
+            --deselect tests/pipeline/test_replay.py::test_first_kentucky_system_is_ashland \
+            --deselect tests/pipeline/test_replay.py::test_louisville_water_is_at_river_km_626_7 \
+            --deselect tests/pipeline/test_replay.py::test_relate_walk_matches_the_reach_walk \
+            --deselect tests/pipeline/test_replay.py::test_walk_is_monotone_in_km \
+            --deselect tests/pipeline/test_sdwa.py::test_backtick_apostrophes_normalized \
+            --deselect tests/pipeline/test_sdwa.py::test_bladen_population_not_reported \
+            --deselect tests/pipeline/test_sdwa.py::test_phones_loaded \
+            --deselect tests/pipeline/test_sdwa.py::test_sales_counts \
+            --deselect tests/pipeline/test_segments.py::test_merge_covers_every_reach_once \
+            --deselect tests/pipeline/test_segments.py::test_merge_hop_count \
+            --deselect tests/pipeline/test_segments.py::test_merge_preserves_asheboro_result
+
+      - name: npm test
+        run: npm ci && npm test

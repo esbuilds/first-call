@@ -40,6 +40,16 @@ def press(pg, name, done):
     top(pg, ".lenses")
 
 
+def arrive0(url):
+    """The main page with ?arrive=0, so a still taken at stage 'done' is today's map, not the route mid-run (wave 13
+    V7). Other pages, and a URL that already names an arrive mode (gallery 1's hold), are left as they are."""
+    page = url.split("#")[0].split("?")[0]
+    if "arrive=" in url or not (page.endswith("/") or page.endswith("index.html")):
+        return url
+    url, hash_ = (url.split("#", 1) + [""])[:2]
+    return url + ("&" if "?" in url else "?") + "arrive=0" + (f"#{hash_}" if hash_ else "")
+
+
 def f_list(pg):
     pass  # the List tab as the page opens
 
@@ -132,7 +142,7 @@ def f_shift2(pg):
     the same). Returns the new page, which is the one photographed."""
     pg.evaluate("document.querySelector('[data-sample-start]').click()")  # the list tools' start button (presses the panel's Play)
     pg.wait_for_function("window.__firstCall.sample?.step === 'shift1' && window.__firstCall.sample.link", timeout=60000)
-    link = pg.evaluate("window.__firstCall.sample.link")
+    link = arrive0(pg.evaluate("window.__firstCall.sample.link"))
     page2 = pg.context.browser.new_context(viewport={"width": W, "height": H}, service_workers="block").new_page()
     page2.goto(link)
     page2.wait_for_function("window.__firstCall?.sample?.step === 'handoff'", timeout=90000)
@@ -180,8 +190,11 @@ AGENCIES = ("https://data.epa.gov/", "https://api.water.usgs.gov/")  # Source ch
 JS_EVAL = "document.body.dataset.painted"
 JS_LOADED = "document.readyState === 'complete'"
 FRAMES = {
-    "01": dict(q=ASH, step=f_list, want="For the duty officer after a discharge into a river",
-               inframe=["#print-sheet", "#sheet [data-pwsid] a[href^='tel:']"]),
+    # Dec 8 (V7): the cover is the route's hold frame, every tag and the readout lit (?arrive=hold)
+    "01": dict(q=ASH + "&arrive=hold", step=f_list, wait="js:document.body.dataset.arrive === 'hold'",
+               want="For the duty officer after a discharge into a river",
+               inframe=["#print-sheet", "#sheet [data-pwsid] a[href^='tel:']", ".arrive-tag.first", ".arrive-read"],
+               inframe_text=["at least 188 h"]),
     "02-sheet": dict(q=ASH, pdf=True, want="Call sheet: Asheboro WWTP, Hasketts Creek",
                      also=["Phone numbers are SDWIS administrative contacts, not duty lines.", "Called"]),
     "04-order": dict(q="?start=NC0003573002", step=f_none, want="downstream public water utilities"),
@@ -195,6 +208,9 @@ FRAMES = {
     "03": dict(q=ASH, step=f_holds, want="143 of them are enough to give the same 77 systems",
                inframe_text=["Each deletion runs in a transaction"]),
     "15-judges": dict(q="judges.html#quick", wait="js:" + JS_LOADED, step=f_none, want="1322885"),
+    # Dec 8 (W7): watch.html's default view, the routed DEQ reports upstream of an intake (15-reported.png in the 1.6 set)
+    "16-reported": dict(q="watch.html", wait="js:document.body.dataset.ready === '1'", step=f_none,
+                        want="At least eight reported overflows in 90 days of DEQ reports were upstream of a drinking water intake"),
 }
 
 
@@ -250,7 +266,7 @@ def main():
                 ok = (base, *fr.get("live", ()))
                 ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(ok) else r.abort())  # one parameter: with two, Playwright passes the request as the second
             pg = ctx.new_page()
-            pg.goto(here + fr["q"])
+            pg.goto(arrive0(here + fr["q"]))
             wait = fr.get("wait", "done")
             pg.wait_for_function(wait[3:] if wait.startswith("js:") else f"document.body.dataset.stage === '{wait}'", timeout=90000)
             path = os.path.join(a.out, f"{n}.png")

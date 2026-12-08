@@ -15,7 +15,7 @@ import pytest
 import relate
 
 from pipeline.build_store import STORE
-from pipeline.queries import QUERIES
+from pipeline.queries import QUERIES, shipped_before
 
 ROOT = Path(__file__).resolve().parents[2]
 ASHEBORO = "NC0026123001"
@@ -146,7 +146,8 @@ def test_new_keys_only():
     base = json.loads(subprocess.run(["git", "show", "4a01849:agent/queries.json"], cwd=ROOT, capture_output=True,
                                      text=True, check=True).stdout)
     now = json.loads((ROOT / "agent" / "queries.json").read_text())
-    assert {k: now[k] for k in base} == base
+    # call_list_one(_seg) changed on 2026-12-08 by two edits; undone (shipped_before), every byte is 4a01849's
+    assert {k: shipped_before(now[k]) for k in base} == base
     assert {"trace_candidates", "trace_next", "trace_down"} <= set(now) - set(base)
     assert now == QUERIES
 

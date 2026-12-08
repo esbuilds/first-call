@@ -600,7 +600,7 @@ def main():
             check(not walk[0] and walk[1].startswith("From the raw files, the river part of this walk is 307 joins"), f"walk: the drawer's joins line shows for Asheboro's call list ({walk[:2]!r})")
             check(walk[2] == "https://www.wral.com/news/investigates/durham-water-buying-supply-cary-november-2026/", f"emergency note: the WRAL link is set ({walk[2]!r})")
             page.click("#expandall")
-            page.click('#sheet [data-pwsid="NC0351020"] > .buyer')
+            page.click('#sheet [data-pwsid="NC0351020"] > .buyer .bname')  # wave 13: the 44 px number line sits mid-row on a phone
             page.wait_for_selector('#sheet [data-pwsid="NC0351020"] > .rests', timeout=10000)
             rests = page.inner_text('#sheet [data-pwsid="NC0351020"] > .rests')
             check(rests == "On this list through 2 sale records in SDWIS: CLAYTON, TOWN OF buys from JOHNSTON CO-WEST; "
@@ -765,10 +765,10 @@ def main():
 
                 page.evaluate("window.__noReload = 1")
                 page.click('#sheet [data-pwsid="NC0343045"] [data-buyers]')
-                page.click('#sheet [data-pwsid="NC0343045"] > .rowline')
+                page.click('#sheet [data-pwsid="NC0343045"] > .rowline .who b')
                 page.wait_for_selector('#sheet [data-pwsid="NC0343045"] > .trail', timeout=10000)
                 check("row=NC0343045" in page.evaluate("location.search"), f"row {width}: opening Harnett's row writes &row= ({page.evaluate('location.search')!r})")
-                page.click('#sheet [data-pwsid="NC0351020"] > .buyer')
+                page.click('#sheet [data-pwsid="NC0351020"] > .buyer .bname')  # wave 13: the 44 px number line sits mid-row on a phone
                 page.wait_for_selector('#sheet [data-pwsid="NC0351020"] > .trail', timeout=10000)
                 page.go_back()
                 page.wait_for_selector('#sheet [data-pwsid="NC0343045"] > .trail', timeout=10000)

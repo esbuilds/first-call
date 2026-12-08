@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from pipeline.queries import QUERIES
+from pipeline.queries import QUERIES, shipped_before
 
 ROOT = Path(__file__).resolve().parents[2]
 KEYS_AT_4A01849 = (
@@ -19,7 +19,8 @@ DIGEST_AT_4A01849 = "aa4c816c049a15dbe90978382f480e6096030c4b0578c2607922b710063
 
 
 def test_existing_statements_are_byte_identical():
-    old = {k: QUERIES[k] for k in KEYS_AT_4A01849}
+    # call_list_one(_seg) changed on 2026-12-08 by two edits (pipeline/queries.py, _ONE_FAST); undone, they are 4a01849's
+    old = {k: shipped_before(QUERIES[k]) for k in KEYS_AT_4A01849}
     assert hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() == DIGEST_AT_4A01849
 
 

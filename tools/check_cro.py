@@ -83,6 +83,31 @@ def board():
 TOUR_START = "Start the 7-step tour"  # wave 11: the only filled button says what it starts
 
 
+def checked_card():
+    """What the 139 card and the proof strip say for index.html's #checked block (as app.js secondPass words it), or None when
+    the block is empty (C7's tool fills it before a publish)."""
+    html = open(os.path.join(ROOT, "web", "index.html")).read()
+    raw = re.search(r'<script type="application/json" id="checked">([^<]*)</script>', html).group(1).strip()
+    if not raw:
+        return None
+    c = json.loads(raw)
+    short = lambda iso: f"{date.fromisoformat(iso):%b} {date.fromisoformat(iso).day}"
+    full = lambda iso: f"{short(iso)}, {date.fromisoformat(iso).year}"
+    at = lambda v: (re.match(r"recorded (\d{4}-\d{2}-\d{2})", v) or [None, None])[1]
+    epa, usgs = at(c["sale"]["epa"]), at(c["river"]["usgs"])
+    day = date.fromisoformat(c["date"])
+    sales = f"against EPA's {short(epa)} answer" if epa else "live with EPA"
+    reaches = f"against USGS's {short(usgs)} answer" if usgs else "live with USGS"
+    epa_t = f"EPA's answer recorded {full(epa)}" if epa else f"EPA live on {full(c['date'])}"
+    usgs_t = f"USGS's answer recorded {full(usgs)}" if usgs else f"USGS live on {full(c['date'])}"
+    return {
+        "wide": f"on {day:%B} {day.day}: sales {sales}, river reaches {reaches}",
+        "narrow": f"matched {short(c['date'])}. Sales {short(epa) if epa else 'live'}, river reaches {short(usgs) if usgs else 'live'}",
+        "strip": f"{c['total']} of {c['total']} matched {short(c['date'])}: sales {sales}, river reaches {reaches}",
+        "title": f"{c['sale']['matched']} sale records matched {epa_t}; {c['river']['matched']} river reaches matched {usgs_t}.",
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8993)
@@ -153,9 +178,40 @@ def main():
             c = {k["key"]: k for k in cards(page)}
             check(list(c) == ["second", "holds", "time", "cypher"] and all(k["shown"] for k in c.values()), f"1440 px: four cards ({list(c)})")
             title = page.get_attribute('.try [data-try="second"] .n', "title")
-            check(c["second"]["n"] == f"{x['hops']} matched" and x["hops"] == x["matched"] and c["second"]["o"] == f"on {d:%B} {d.day}. Check each link live against EPA and USGS"
-                  and title == f"All {x['matched']} links matched EPA and USGS records on {d:%B} {d.day}, {d.year}",
-                  f"1440 px: Source check card reads {x['hops']} matched, as recorded {d} ({c['second']}, {title!r})")
+            # Wave 13 (U-C2) and the Dec 8 hotfix: the card says the last passing run the page knows. With the #checked block
+            # filled (C7's tool; checked_card() reads it as app.js secondPass does), its date, sales and river reaches apart, and
+            # a title with the same facts; with the block empty, no date on the card and the recorded run's date in its title.
+            exp = checked_card()
+            if exp:
+                check(c["second"]["n"] == "139 matched" and c["second"]["o"] == exp["wide"] and title == exp["title"],
+                      f"1440 px: the card follows the #checked block ({c['second']}, {title!r}, want {exp['wide']!r} / {exp['title']!r})")
+                check(exp["strip"] in page.inner_text("#proofbar"), f"1440 px: the proof strip's line is the block's ({exp['strip']!r})")
+            else:
+                check(c["second"]["n"] == f"{x['hops']} links" and c["second"]["o"] == "Each one checked live against EPA and USGS when you press"
+                      and title == f"All {x['matched']} links matched EPA and USGS records on {d:%B} {d.day}, {d.year}",
+                      f"1440 px: empty #checked block: the card reads {x['hops']} links, recorded {d} in its title ({c['second']}, {title!r})")
+            page.evaluate("localStorage.setItem('first-call-source-check', JSON.stringify({ day: '2099-12-09', hops: 139 }))")
+            page.reload()
+            page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
+            c2 = {k["key"]: k for k in cards(page)}
+            check(c2["second"]["n"] == "139 matched" and c2["second"]["o"] == "on December 9 in this browser. Check each link live against EPA and USGS",
+                  f"1440 px: a newer live pass stored in this browser dates the card ({c2['second']})")
+            page.evaluate("localStorage.removeItem('first-call-source-check')")
+            # A test can blank the block: the page falls back to the recorded run, the card undated, its title Dec 2.
+            def blanked(route):
+                body = re.sub(r'(<script type="application/json" id="checked">)[^<]*(</script>)', r"\1\2", route.fetch().text())
+                route.fulfill(body=body, headers={"content-type": "text/html"})
+            page.route(url, blanked)
+            page.reload()
+            page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
+            c3 = {k["key"]: k for k in cards(page)}
+            t3 = page.get_attribute('.try [data-try="second"] .n', "title")
+            strip_txt = page.inner_text("#proofbar")
+            check(c3["second"]["n"] == f"{x['hops']} links" and c3["second"]["o"] == "Each one checked live against EPA and USGS when you press"
+                  and t3 == f"All {x['matched']} links matched EPA and USGS records on {d:%B} {d.day}, {d.year}"
+                  and f"{x['hops']} of {x['hops']} hops matched EPA and USGS, recorded {d:%b} {d.day}" in strip_txt,
+                  f"1440 px: a blank #checked block falls back to the recorded run ({c3['second']}, {t3!r}, {strip_txt[-90:]!r})")
+            page.unroute(url, blanked)
             st = strip(page)
             check(st and st["text"] == strip_text and st["href"] == "eval.html#two-agents" and st["shown"] and st["above"],
                   f"1440 px: the board strip above the cards: graph {g_ok} of {g_n}, web {w_ok} of {w_n}, from eval/web/SCORES.md ({st})")
@@ -239,7 +295,8 @@ def main():
                 check(shown == ["second"], f"{w} px: one card ({shown})")
                 st = strip(page)
                 check(st and st["text"] == strip_text and st["shown"] and st["above"], f"{w} px: the board strip shows above the card ({st})")
-                check(cards(page)[0]["o"] == f"matched {d:%b} {d.day}. Check live with EPA, USGS", f"{w} px: the card's short wording, dated {d} ({cards(page)[0]['o']!r})")
+                want = exp["narrow"] if exp else "links. Check each live with EPA, USGS"
+                check(cards(page)[0]["o"] == want, f"{w} px: the card's short wording follows the #checked block ({cards(page)[0]['o']!r}, want {want!r})")
                 check(page.evaluate(FILLED) == [TOUR_START], f"{w} px, List: one filled button ({page.evaluate(FILLED)})")
                 if w == 390:
                     page.click('.try [data-try="second"]')

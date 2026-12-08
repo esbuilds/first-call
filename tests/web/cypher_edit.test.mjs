@@ -2,7 +2,7 @@ import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initSync, RelateDb } from "@relate/relate-wasm";
-import { openDb, keywordHit, scrubLiterals, writeOperators } from "../../web/db.js";
+import { openDb, keywordHit, scrubLiterals, writeOperators, procedureNames } from "../../web/db.js";
 
 // The Edit view's guard, driven through web/db.js on the shipped graph. Every write form must be
 // refused and leave the counts unchanged; a read runs; a syntax error comes back as an error.
@@ -167,16 +167,47 @@ test("writeOperators finds write operators at any depth and ignores read operato
   assert.deepEqual(writeOperators(null), []);
 });
 
-test("read-only CALLs run from the Edit tab, and a procedure it can't check is refused without claiming a write (wave 11)", async () => {
+test("read-only CALLs and catalog reads run on the in-memory copy (wave 11; wave 13 for SHOW and read procedures)", async () => {
   const before = await snapshot();
   for (const q of ["MATCH (u:Utility {pwsid: 'NC0410020'}) RETURN u.set AS s",
     "CALL db.index.fulltext.queryNodes('facility_name_ft', 'asheboro') YIELD node RETURN node.name",
-    "CALL { MATCH (u:Utility {pwsid: 'NC0410020'}) RETURN u.name AS n } RETURN n"]) {
+    "CALL { MATCH (u:Utility {pwsid: 'NC0410020'}) RETURN u.name AS n } RETURN n",
+    "CALL db.labels() YIELD label RETURN label", "CALL db.relationshipTypes()", "CALL db.propertyKeys()",
+    "SHOW INDEXES", "SHOW CONSTRAINTS", "SHOW PROCEDURES", "SHOW INDEXES YIELD name RETURN name",
+    "CALL `db.labels`()", "CALL `db` . labels() YIELD label RETURN label"]) {
     const r = await db.editRun(q, null);
     assert.equal(r.ok, true, `${q}: ${r.error}`);
   }
-  const r = await db.editRun("CALL db.labels() YIELD label RETURN label", null);
-  assert.equal(r.refused, true);
-  assert.ok(!/would change the graph/.test(r.error), r.error);
+  // Cold judge 7: after a Stop the tab falls back here, and SHOW INDEXES was refused as "would change the graph".
+  assert.equal((await db.editRun("SHOW INDEXES", null)).rows.length, 14);
   assert.equal(await snapshot(), before, "a read-only CALL changed the graph");
+});
+
+test("catalog writes and write procedures are still refused on the in-memory copy, and the counts do not move (wave 13)", async () => {
+  const before = await snapshot();
+  const labels = await db.query("CALL db.labels() YIELD label RETURN label ORDER BY label");
+  for (const q of ["CREATE CONSTRAINT probe_c FOR (u:Utility) REQUIRE u.pwsid IS UNIQUE", "DROP INDEX utility_pwsid",
+    "CREATE INDEX probe_idx FOR (u:Utility) ON (u.name)", "CALL db.createLabel('Probe')",
+    "SHOW INDEXES YIELD name CALL db.createLabel('Probe') RETURN name",
+    // relate-wasm 1.6.0 plans these compatibility procedures as a bare CallSubquery, so only the name gives them away.
+    "MATCH (u:Utility {pwsid: 'NC0410020'}) CALL apoc.create.addLabels(u, ['Probe']) YIELD node RETURN node.name",
+    "MATCH (u:Utility {pwsid: 'NC0410020'}) CALL db.create.setNodeVectorProperty(u, 'v', [1.0]) RETURN 1",
+    // Backtick names (coordinator probe of 28ee396): the first two ran and wrote before the name parser read backticks.
+    "CALL `db.createLabel`('Probe')",
+    "MATCH (u:Utility) WITH u LIMIT 1 CALL `apoc.create.addLabels`(u, ['Probe']) YIELD node RETURN node",
+    "CALL `db`.`createLabel`('Probe')"]) {
+    const r = await db.editRun(q, null);
+    assert.equal(r.ok, false, q);
+    assert.equal(r.refused, true, `${q}: ${r.error}`);
+  }
+  assert.equal(await snapshot(), before);
+  assert.deepEqual((await db.query("CALL db.labels() YIELD label RETURN label ORDER BY label")).rows, labels.rows);
+  assert.equal((await db.query("MATCH (n:Probe) RETURN count(n) AS n")).rows[0].n, 0);
+  assert.equal((await db.query("MATCH (u:Utility {pwsid: 'NC0410020'}) RETURN u.v AS v")).rows[0].v, null);
+  assert.match((await db.editRun("CALL `db`.`createLabel`('Probe')", null)).error, /doesn't list db\.createLabel as a read procedure/);
+});
+
+test("procedureNames reads bare and backtick names, and skips strings and comments", () => {
+  assert.deepEqual(procedureNames("CALL `db`.`createLabel`('x') CALL `a``b` . c() RETURN 'CALL db.x' // CALL db.y\n CALL { RETURN 1 }"), ["db.createLabel", "a`b.c"]);
+  assert.deepEqual(procedureNames("CALL db.labels() YIELD label RETURN label"), ["db.labels"]);
 });

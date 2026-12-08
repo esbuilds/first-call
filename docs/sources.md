@@ -77,6 +77,19 @@ Johnston Co-West (NC0351070), the buyer in the sale record the page takes away (
 
 Two of the three pages also back the people-count caveat above: Oak Island and Wrightsville Beach get part of their water from wells.
 
+### In the utilities' own words, on the page
+
+`web/data/receipts.json` holds one quote per sale for eight sales, read again on 2026-12-08 from the buyer's or the seller's own page (robots.txt checked on each host; nothing from ncwater.org or johnstonnc.gov/files/). An opened buyer row shows the quote under its "Sold to" step, as "In its own words" when the page is the buyer's and "In its seller's words" when it is the seller's (`web/receipts.js`). `tests/web/receipts.test.mjs` checks that each pair is a `BUYS_FROM` link in the store. A quote says what that page says; no utility reviewed First Call.
+
+| Link in the store | What the page says | Page |
+|---|---|---|
+| Holly Springs (NC0392050) buys from Harnett Regional Water (NC0343045) | "Currently, the Town gets its drinking water from Harnett Regional Water, which uses the Cape Fear River as its source." | [Town of Holly Springs, Water and Wastewater Expansions](https://www.hollyspringsnc.gov/2627/Water-Wastewater-Expansions), accessed 2026-12-08 |
+| Bald Head Island (NC0410130), Holden Beach (NC0410060), Oak Island (NC0410020) and Ocean Isle Beach (NC0410035) buy from Brunswick County (NC0410045) | "As of December 2024, Brunswick County’s current wholesale customers include Bald Head Island, Holden Beach, Oak Island, and Ocean Isle Beach." | [Brunswick County 2024 Annual Drinking Water Quality Report](https://brunswickcountync.gov/DocumentCenter/View/6738) (PDF), accessed 2026-12-08, unchanged since 2026-11-13 |
+| CFPUA - Wrightsville Beach (NC0465020) buys from CFPUA-Wilmington (NC0465010) | "This system receives water from the CFPUA-Wilmington Water System, but also relies upon groundwater wells located within Wrightsville Beach." The same report: "In September 2025, CFPUA officially assumed management of Wrightsville Beach’s water and sewer systems following a utility consolidation with the Town." | [CFPUA 2025 Drinking Water Quality Report](https://www.cfpua.org/2025waterquality) (PDF), accessed 2026-12-08 |
+| Spring Lake (NC0326020) buys from Fayetteville PWC (NC0326010) and from Harnett Regional Water (NC0343045) | "The water that is used by this system is surface water and is purchased from Fayetteville Public Works Commission and Harnett Regional Water." | [Town of Spring Lake 2025 Water Quality Report](https://www.townofspringlake.com/wp-content/uploads/2026/06/2025-Spring-Lake-CCR-Water-Quality-Report.pdf) (PDF), linked from the town's [public works page](https://www.townofspringlake.com/general-public-works/), accessed 2026-12-08 |
+
+The Holly Springs Drinking Water page and the Wrightsville Beach town page above still said the same on 2026-12-08.
+
 ### Against the 2025 local water supply plans
 
 Each buyer's 2025 local water supply plan (NC DWR, WUDC) lists its purchases with a use type, average MGD and days used. Claude fetched these on 2026-11-26. "Type" is the plan's use type; "Store" is the SDWIS availability the call list reads. The default call list follows only `P` links; with Asheboro as the start, every sales link it uses is `P` (`test_default_call_list_follows_only_permanent_sales`).
@@ -91,7 +104,7 @@ Each buyer's 2025 local water supply plan (NC DWR, WUDC) lists its purchases wit
 | Angier (NC0343015) buys from Harnett Regional Water | [Angier 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-43-015&year=2025) | Regular | 0.7940, 365 | `P` |
 | Benson (NC0351025) buys from Dunn (NC0343010) | [Benson 2025](https://www.ncwater.org/wudc/app/lwsp/report.php?pwsid=03-51-025&year=2025) | Regular | 0.7800, 365 | `P` |
 
-The five spot checks agree with the store. The Harnett and Dunn pair is the one difference: SDWIS marks both directions `E`, while Harnett's plan lists its purchase from Dunn as a regular one ("Dunn Water System 03-43-010 is the only system that we purchase water from daily"). So the default list never reaches Harnett through Dunn; Harnett appears only where the river reaches its own intake. The store keeps SDWIS as the one source for sales; `test_harnett_dunn_pair_is_emergency_both_ways_in_the_store` pins the encoding. A plan's numbers are 2025 averages; they don't show that a link carried water on any given day. (Spring Lake's 2025 page has no purchase table, so it isn't in this list.)
+The five spot checks agree with the store. The Harnett and Dunn pair is the one difference: SDWIS marks both directions `E`, while Harnett's plan lists its purchase from Dunn as a regular one ("Dunn Water System 03-43-010 is the only system that we purchase water from daily"). So the default list never reaches Harnett through Dunn; Harnett appears only where the river reaches its own intake. The store keeps SDWIS as the one source for sales; `test_harnett_dunn_pair_is_emergency_both_ways_in_the_store` pins the encoding. A plan's numbers are 2025 averages; they don't show that a link carried water on any given day. (Spring Lake's 2025 plan page has no purchase table, so it isn't in this list; its own 2025 water report names both sellers, above.)
 
 ## Prior research
 

@@ -12,6 +12,7 @@ Serves web/ itself and stops that server by PID. What it checks:
 """
 import argparse
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -55,6 +56,22 @@ def main():
         with sync_playwright() as p:
             browser = launch(p)
             rows = None
+            # W7 step 9: while watch.html's data-seal-date is empty, "Since the seal" stays hidden and nothing asks
+            # DEQ's feed. Once tools/seal.mjs writes a date the section reads the feed once per view, so this skips.
+            seal_date = re.search(r'data-seal-date="([^"]*)"', open(os.path.join(ROOT, "web/watch.html")).read()).group(1)
+            if seal_date:
+                print(f"skip  default view: data-seal-date is {seal_date}, so the section reads DEQ's feed by design")
+            else:
+                ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+                page = ctx.new_page()
+                asked = []
+                page.on("request", lambda r: asked.append(r.url) if "arcgis.com" in r.url else None)
+                page.goto(base + "watch.html")
+                page.wait_for_function(READY, timeout=60000)
+                time.sleep(1.5)
+                check(not asked and page.evaluate("document.getElementById('since').hidden"),
+                      f"default view, no seal date: #since hidden and no request to DEQ's feed ({asked[:1]})")
+                ctx.close()
             for width in (1440, 390):
                 ctx = browser.new_context(viewport={"width": width, "height": 900})
                 page = ctx.new_page()

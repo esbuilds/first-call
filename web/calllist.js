@@ -118,6 +118,9 @@ export async function callList(db, start, { includeEmergency = false, rivers = n
     }
   }
 
+  // own_source, looked up apart from call_list_one so the parity tests compare two derivations of its column
+  const own = rows.length ? new Map((await fetchRows(db, "utility_sources", { pwsids: rows.map((r) => r.pwsid) })).map((r) => [r.pwsid, r.own_source])) : new Map();
+  for (const r of rows) r.ownSource = own.get(r.pwsid) ?? null;
   const conservative = rows.filter((r) => r.kind === "intake" || sellersOf.get(r.pwsid).every((s) => river.has(s)));
   const sum = (rs) => rs.reduce((n, r) => n + (r.people ?? 0), 0);
   return {
@@ -229,7 +232,7 @@ async function finishList(db, rows) {
     const ph = phones.get(r.pwsid) ?? { phone: null, phoneExt: null };
     return { pwsid: r.pwsid, name: r.name, kind: r.kind, via: r.via, salesDeep: r.sales_deep,
       riverKm: r.river_km, hours, clock: clk, reason, people: r.people, path: r.path,
-      phone: ph.phone, phoneExt: ph.phoneExt, ...("source" in r && { source: r.source, sources: r.sources }) };
+      phone: ph.phone, phoneExt: ph.phoneExt, ownSource: r.own_source ?? null, ...("source" in r && { source: r.source, sources: r.sources }) };
   });
   const sum = (rs) => rs.reduce((n, r) => n + (r.people ?? 0), 0);
   const conservative = out.filter((_, i) => rows[i].conservative);

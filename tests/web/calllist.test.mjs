@@ -662,3 +662,8 @@ test("Holly Springs (NC0392050): 51,947 people served, one sale from Harnett Reg
   assert.equal(Math.round(harnett.hours), 123);
   assert.ok(readFileSync(new URL("../../web/app.js", import.meta.url), "utf8").includes("whose Cape Fear intake is 174.4 river km below this outfall."));
 });
+
+test("callListOne rows carry ownSource: Asheboro's 67 buyers, 61 buy all their water and 6 also have their own source", async () => {
+  const buyers = (await callListOne(db, ASHEBORO)).rows.filter((r) => r.kind === "buyer");
+  assert.deepEqual([buyers.length, buyers.filter((r) => r.ownSource === false).length, buyers.filter((r) => r.ownSource === true).length], [67, 61, 6]);
+});

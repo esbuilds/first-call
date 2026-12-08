@@ -9,6 +9,8 @@ text lands large in the crop, and there are no lower-thirds: each frame's number
 Each clip then becomes a GIF (ffmpeg palettegen/paletteuse, 12 fps, looping, the last frame held 2 s), with three
 stills pulled from it (start, middle, end) and a contact sheet of the middles and ends, FOR-ERIC-gifs.png.
 
+g0-route: the route (wave 13 V7), Replay from the lit hold frame back to it: each intake at its hour with its row number,
+the sale lines from each seller, the readout to 77 systems and 1,322,885 people served. Opens on the hold frame.
 g1-river: Asheboro's story, within a radius, down the river, through water sales, to 77 systems and 1,322,885 people.
 g2-strike: one sale record away (Harnett Regional to Johnston Co-West), 77 to 61, and the 16 that leave.
 g3-ranthis: the any-graph page's "Relate ran this" on NC: one statement, 77 rows, the walk's 157; the Cypher; the plan.
@@ -62,7 +64,7 @@ def run_strike(ctx, ok):
 
 def setup_story(ctx):
     park(ctx)
-    ctx.page.goto(ctx.base)  # a cold load lands on the finished 77; "Play it step by step" plays the story at its own pace
+    ctx.page.goto(ctx.base + "?arrive=0")  # a cold load lands on the finished 77, no route; "Play it step by step" plays the story
     ctx.page.wait_for_function("document.body.dataset.stage === 'done'", timeout=90000)
     ctx.page.add_style_tag(content="#__cur, .__pulse { display: none !important; }")  # no pointer: the press is not the subject
 
@@ -81,6 +83,29 @@ def run_river(ctx, ok):
     film.hold(ctx, 1.2)
     film.cam(ctx, [".purpose", "#caption"], 1.0, text="#caption .line", pad=28, within=".right")  # from the purpose line, so no half sentence tops the frame
     film.hold(ctx, 2.2)  # the push lands, then the answer holds (the GIF adds 2 s more on the last frame)
+
+
+def setup_route(ctx):
+    """The route (wave 13 V7) with ?arrive=hold: the load's own run and every Replay stop on the lit frame, so the clip
+    ends there and end_first opens the GIF on it."""
+    park(ctx)
+    ctx.page.goto(ctx.base + "?arrive=hold")
+    ctx.page.wait_for_function("document.body.dataset.arrive === 'hold'", timeout=90000)
+    ctx.page.add_style_tag(content="#__cur, .__pulse { display: none !important; }")
+
+
+def run_route(ctx, ok):
+    """The lit frame, then Replay: the route from the rows, in arrival order, to the same frame."""
+    page = ctx.page
+    film.cam(ctx, (15, 0, 1170, 780), 0)  # 3:2, the plate and the headline numbers
+    film.hold(ctx, 0.6)
+    page.evaluate("document.querySelector('[data-arrive-replay]').click()")
+    page.wait_for_function("document.body.dataset.arrive === 'run'", timeout=10000)
+    page.wait_for_function("document.body.dataset.arrive === 'hold'", timeout=10000)
+    ok(0)
+    ok(1)
+    ok(2)
+    film.hold(ctx, 0.4)
 
 
 def setup_upstream(ctx):
@@ -157,6 +182,11 @@ def run_ranthis(ctx, ok):
 
 
 BEATS = [
+    # Dec 8 (V7): the route; Devpost slot 2 and docs/img/route.gif. Frame 0 is the lit hold frame (end_first).
+    {"name": "g0-route", "secs": 7, "setup": setup_route, "run": run_route, "end_first": 1.2, "want": [
+        (".arrive-tag.first", "First call"),
+        (".arrive-read .n", "77 systems"),
+        (".arrive-read .n", "1,322,885 people served")]},
     {"name": "g1-river", "secs": 13, "setup": setup_story, "run": run_river, "want": [
         ("#caption", "The circle holds 2 of the 10 systems the notice named."),
         ("#answer-head", "77 water systems · 1,322,885 people served"),

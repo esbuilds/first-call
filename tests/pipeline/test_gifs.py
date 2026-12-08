@@ -8,11 +8,11 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def test_gifs_dry_run_lists_the_five_gifs_and_their_numbers():
+def test_gifs_dry_run_lists_the_six_gifs_and_their_numbers():
     out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gifs.py"), "--dry-run"],
                          capture_output=True, text=True, check=True, timeout=60)
     gifs = json.loads(out.stdout)
-    assert [g["gif"] for g in gifs] == ["gif-1-river.gif", "gif-2-strike.gif", "gif-3-ranthis.gif", "gif-4-fixes.gif",
+    assert [g["gif"] for g in gifs] == ["gif-0-route.gif", "gif-1-river.gif", "gif-2-strike.gif", "gif-3-ranthis.gif", "gif-4-fixes.gif",
                                           "gif-5-handoff.gif"]
     said = {g["gif"]: " ".join(a["text"] for a in g["asserts"]) for g in gifs}
     assert "77 water systems · 1,322,885 people served" in said["gif-1-river.gif"]

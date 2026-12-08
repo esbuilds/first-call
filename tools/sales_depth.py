@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASHEBORO = "NC0026123001"
-BOUND3, BOUND5 = "(u)<-[:BUYS_FROM]-{0,3}(b:Utility)", "(u)<-[:BUYS_FROM]-{0,5}(b:Utility)"
+BOUND3, BOUND5 = "]-{0,3}(b:Utility)", "]-{0,5}(b:Utility)"  # the sales chain's bound, after its inline predicate
 
 
 def deep_statement():

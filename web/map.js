@@ -1,5 +1,6 @@
 // The map: Leaflet on a canvas, no tiles. Every shape comes from web/data.
 import { esc } from "./esc.js";
+import { toFixedEven } from "./calllist.js";
 
 const L = globalThis.L;
 
@@ -7,6 +8,10 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 // The map is drawn on its own dark plate: --map-<name> where the page sets one, else the page's --<name>.
 const mapVar = (name) => css(`--map-${name}`) || css(`--${name}`);
 const ll = ([lon, lat]) => [lat, lon];
+// The route (wave 13 V7): ?arrive=hold freezes on the lit frame, still skips to the finished frame, 0 draws nothing.
+const ARRIVE = new URLSearchParams(globalThis.location?.search ?? "").get("arrive");
+const ARRIVE_DEFAULT = false; // off for the Dec 8 publish: a cold load in a headed Chrome lost its tags and readout; ?arrive=1 turns it on
+const ARRIVE_ON = ARRIVE == null ? ARRIVE_DEFAULT : ARRIVE !== "0";
 
 export function createMap(el, { nc, rivers, intakes }) {
   const renderer = L.canvas({ padding: 0.3 });
@@ -14,7 +19,7 @@ export function createMap(el, { nc, rivers, intakes }) {
   new ResizeObserver(() => map.invalidateSize()).observe(el); // the Cypher drawer changes the map's height
   // halo rings a filled dot against the land; hollow fills an open one.
   const c = { land: mapVar("land"), hydro: mapVar("hydro"), sewer: mapVar("sewer"), casing: mapVar("casing") || "#fff",
-    water: mapVar("water"), tidal: mapVar("tidal"), ink: mapVar("ink"), muted: mapVar("muted"), halo: mapVar("halo") || "#fff", hollow: mapVar("hollow") || "#fff" };
+    water: mapVar("water"), sea: mapVar("sea"), tidal: mapVar("tidal"), ink: mapVar("ink"), muted: mapVar("muted"), halo: mapVar("halo") || "#fff", hollow: mapVar("hollow") || "#fff" };
 
   const allLines = rivers.features.flatMap((f) => f.geometry.coordinates.map((line) => line.map(ll)));
   map.fitBounds(L.latLngBounds(allLines.flat())); // the view is the rivers' own extent, so no second bounding box lives here
@@ -69,6 +74,8 @@ export function createMap(el, { nc, rivers, intakes }) {
   }
   const litLines = []; // [lat, lon] lines of the lit river, which no name may cross
   let startWater = null; // the first named river the lit path reaches: its name is set first, from the start down
+  const litMeta = []; // per lit line, for the route's run: its reach (first two points) and whether it is tidal
+  let arriveSpans = []; // the route's tags: placed after the story's towns, then furniture for every other name
 
   // Rect r ({l, t, r, b}, container px) against segment ab: Liang-Barsky clipping.
   const crosses = (r, ax, ay, bx, by) => {
@@ -118,9 +125,9 @@ export function createMap(el, { nc, rivers, intakes }) {
       return !rects.some((q) => near.some((s) => crosses(grow(q, 4), ...s)));
     };
 
-    const town = (span) => {
+    const town = (span, offs = ["8px", "22px"]) => {
       span.style.visibility = "hidden";
-      for (const off of ["8px", "22px"]) {
+      for (const off of offs) {
         span.style.setProperty("--off", off);
         for (const side of ["e", "w", "ne", "nw", "se", "sw", "n", "s"]) {
           span.dataset.side = side;
@@ -183,6 +190,8 @@ export function createMap(el, { nc, rivers, intakes }) {
     // the other rivers, each at normal spacing before tight; then the optional towns. The start river may also drop
     // to 85%, bow more and stand further off, and looks first nearest the start.
     shown.filter((p) => !p.optional).forEach((p) => town(p.span));
+    // A tag is wider than a name, so it may stand further off; one with no clear spot is dropped, never overlapped.
+    arriveSpans.forEach((span) => town(span, ["8px", "22px", "36px", "52px"]));
     for (const w of [...waters].sort((a, b) => (b === startWater) - (a === startWater))) {
       const pts = resample(w.line.map((x) => map.latLngToContainerPoint(x)), 6);
       const R = 6; // smooth over +-36 px, then space the points evenly again
@@ -237,11 +246,290 @@ export function createMap(el, { nc, rivers, intakes }) {
   };
   const caption = el.parentElement.querySelector(".caption");
 
-  return {
+  // ---------------------------------------------------------------- the route (wave 13 V7, docs/showpiece.md)
+  // Over the finished map, from the rows: its own canvas pane, projected once after the page's fit settles, drawn
+  // per frame. The base map is never touched while it runs: one Leaflet layer added costs 12 ms on a slow phone.
+  // An animated fit in flight. Its own zoomend ends it: a moveend can't, since invalidateSize (the page's layout
+  // settling mid-fly) fires one while the fly goes on, and a run projected then lands offset from the map.
+  let flying = false;
+  map.on("zoomend", () => { flying = false; });
+  const runPane = map.createPane("arrive"), tagPane = map.createPane("arriveTags");
+  runPane.style.zIndex = 440; // over the base canvas (overlay pane, 400), under the lettering (450)
+  tagPane.style.zIndex = 460;
+  runPane.style.pointerEvents = tagPane.style.pointerEvents = "none";
+  const cv = L.DomUtil.create("canvas", "arrive-run", runPane), g = cv.getContext("2d");
+  const state = document.body.dataset;
+  let reachKm = null; // a reach's first two points -> its NHDPlus km, built on the first run
+  let A = null; // the run on the map
+  const stripMap = () => el.clientHeight < 300;
+
+  /** End the route now: the canvas, tags and readout go, and the map is today's again. */
+  function arriveStop() {
+    if (!A) return;
+    cancelAnimationFrame(A.raf);
+    map.off("movestart zoomstart", arriveStop);
+    for (const m of A.marks) m.remove();
+    A.read?.remove();
+    A.cover?.remove();
+    el.querySelector(".leaflet-control-scale")?.style.removeProperty("visibility");
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cv.width, cv.height);
+    arriveSpans = [];
+    A = null;
+    state.arrive = "";
+    later();
+  }
+
+  /** Play the route for these rows (the call list's, as returned), or show it still under reduced motion. */
+  function arrive(rows, { hold = ARRIVE === "hold" } = {}) {
+    if (!ARRIVE_ON && ARRIVE !== "0") return; // off: the page is exactly today's
+    arriveStop();
+    const plan = arrivalPlan(rows, { placed: new Set(pipeOf.keys()) });
+    if (!plan) return;
+    state.arriveRows = String(plan.total.systems);
+    if (ARRIVE === "0") { state.arrive = "done"; return; }
+    arriveStyle();
+    const me = A = { rows, plan, marks: [], raf: 0, read: null, cover: null };
+    // A phone's map is a strip under 300 px tall, too small for tags: the arrival line goes over it instead. (A narrow
+    // map column that is tall, 504 x 690 at 1024 px, keeps the route and its tags.)
+    const go = () => { if (A === me) (stripMap() ? beginLine : begin)(me, hold, matchMedia("(prefers-reduced-motion: reduce)").matches); };
+    // Fit once, then start: the run never moves the map. ponytail: a fly another move cancelled never ends with
+    // zoomend, so 1.5 s (the fly is 0.8) starts the run anyway.
+    let started = false;
+    const once = () => { if (!started) { started = true; go(); } };
+    if (flying) { map.once("zoomend", once); setTimeout(once, 1500); } else once();
+  }
+
+  function begin(me, hold, reduce) {
+    const { plan } = me;
+    const px = (latlng) => map.latLngToContainerPoint(latlng);
+    // Tags: river rows whose intakes land under 14 px apart share one disc and one tag ("7 to 9").
+    const groups = [];
+    for (const tag of plan.tags) {
+      const at = intakeMarks.get(plan.river[tag.ns[0] - 1].intake)?.getLatLng();
+      if (!at) continue;
+      const p = px(at), last = groups.at(-1);
+      if (last && Math.hypot(last.x - p.x, last.y - p.y) < 14) last.ns.push(...tag.ns);
+      else groups.push({ ...tag, ns: [...tag.ns], at, x: p.x, y: p.y, o: 0 });
+    }
+    me.marks = groups.map((gr) => {
+      const first = plan.river[gr.ns[0] - 1];
+      const n = gr.first ? "First call" : gr.ns.length > 1 ? `${gr.ns[0]} to ${gr.ns.at(-1)}` : String(gr.ns[0]);
+      const html = `<span class="arrive-tag${gr.first ? " first" : ""}${first.text.startsWith("tidal") ? " tidal" : ""}" data-ns="${gr.ns.join(" ")}" `
+        + `data-pwsid="${esc(first.pwsid)}" data-x="${Math.round(gr.x)}" data-y="${Math.round(gr.y)}" style="opacity:0"`
+        + `${first.text.startsWith("tidal") ? "" : ` title="${esc(gr.text)} at mean annual flow"`}><b>${n}</b>${esc(gr.text)}</span>`;
+      return L.marker(gr.at, { pane: "arriveTags", interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [0, 0], html }) }).addTo(map);
+    });
+    arriveSpans = me.marks.map((m) => m.getElement().firstChild);
+
+    // The readout: the count steps with the rows (aria-hidden while it counts); the sentence is final from the start.
+    me.read = L.control({ position: "bottomleft" });
+    me.read.onAdd = () => {
+      const d = L.DomUtil.create("div", "arrive-read");
+      d.innerHTML = `<p class="n" aria-hidden="true"></p><p class="s">${esc(arrivalSentence(plan))}</p>`
+        + (plan.unplaced ? `<p class="q">${plan.unplaced} of the ${plan.total.buyers} have no map point. They are counted here and listed.</p>` : "")
+        + (reduce ? "" : `<button type="button" data-arrive-replay>Replay the route</button>`);
+      L.DomEvent.disableClickPropagation(d);
+      L.DomEvent.disableScrollPropagation(d);
+      d.querySelector("[data-arrive-replay]")?.addEventListener("click", () => arrive(me.rows));
+      return d;
+    };
+    me.read.addTo(map);
+    const count = me.read.getContainer().querySelector(".n");
+    let step = -2;
+    const showCount = (k) => {
+      if (k === step) return;
+      step = k;
+      const s = plan.steps[k] ?? { systems: 0, people: 0 };
+      count.innerHTML = `${s.systems} systems<br>${s.people.toLocaleString("en-US")} people served`;
+    };
+    relabel(); // once, before the first frame, with the tags and the readout in place
+    const finish = (path) => { // the finished frame: canvas clear, every tag, the final count
+      cancelAnimationFrame(me.raf);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, cv.width, cv.height);
+      for (const s of arriveSpans) s.style.opacity = 1;
+      showCount(plan.steps.length - 1);
+      state.arrivePath = path;
+      state.arrive = "done";
+    };
+    if (reduce) return finish("still");
+
+    // Project once: the lit reaches in container px, each vertex with its river km (the reach's NHDPlus km spread
+    // along it by length, from where the reach above it ended), the intakes and both ends of each sale line.
+    reachKm ??= new Map(rivers.features.flatMap((f) => f.geometry.coordinates.map((l, i) => [`${l[0]}|${l[1]}`, f.properties.km[i]])));
+    const { x: W, y: H } = map.getSize(), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.width = `${W}px`; cv.style.height = `${H}px`;
+    L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));
+    const endAt = new Map();
+    const lines = litLines.map((line, i) => {
+      const n = line.length, xy = new Float32Array(2 * n), km = new Float32Array(n);
+      let len = 0;
+      for (let j = 0; j < n; j++) {
+        const p = px(line[j]);
+        xy[2 * j] = p.x; xy[2 * j + 1] = p.y;
+        if (j) len += Math.hypot(xy[2 * j] - xy[2 * j - 2], xy[2 * j + 1] - xy[2 * j - 1]);
+        km[j] = len;
+      }
+      const k0 = endAt.get(String(line[0])) ?? 0, k = reachKm.get(litMeta[i].key) ?? 0;
+      for (let j = 0; j < n; j++) km[j] = k0 + (len ? k * km[j] / len : 0);
+      endAt.set(String(line[n - 1]), k0 + k);
+      return { xy, km, n, k0, tidal: litMeta[i].tidal };
+    });
+    const sales = plan.sales.flatMap((s) => {
+      const pl = pipeOf.get(s.pwsid);
+      if (!pl) return []; // a buyer with no map point: counted at t1, no line
+      const [a, b] = pl[0].getLatLngs().map(px);
+      return [{ ax: a.x, ay: a.y, bx: b.x, by: b.y, t0: s.t0, t1: s.t1 }];
+    });
+    const heads = [];
+    const trace = (tidal, km) => {
+      g.beginPath();
+      for (const l of lines) {
+        if (l.tidal !== tidal || l.k0 >= km) continue;
+        g.moveTo(l.xy[0], l.xy[1]);
+        let j = 1;
+        for (; j < l.n && l.km[j] <= km; j++) g.lineTo(l.xy[2 * j], l.xy[2 * j + 1]);
+        if (j < l.n) {
+          const f = (km - l.km[j - 1]) / (l.km[j] - l.km[j - 1] || 1);
+          const hx = l.xy[2 * j - 2] + (l.xy[2 * j] - l.xy[2 * j - 2]) * f, hy = l.xy[2 * j - 1] + (l.xy[2 * j + 1] - l.xy[2 * j - 1]) * f;
+          g.lineTo(hx, hy);
+          heads.push(hx, hy);
+        }
+      }
+    };
+    const fadeAt = plan.ms - 340;
+    const draw = (T) => {
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, W, H);
+      const fade = T > fadeAt ? Math.max(0, (plan.ms - T) / 340) : 1;
+      g.globalAlpha = 0.56 * Math.min(1, T / plan.lead) * fade; // the veil
+      g.fillStyle = c.sea;
+      g.fillRect(0, 0, W, H);
+      const km = plan.endKm * Math.max(0, Math.min(1, (T - plan.lead) / plan.run));
+      g.lineCap = "round"; g.lineJoin = "round";
+      // Sale lines grow from the seller over 420 ms; the buyer's disc lands with the line.
+      g.beginPath();
+      for (const s of sales) {
+        if (T <= s.t0) continue;
+        const f = Math.min(1, (T - s.t0) / 420);
+        g.moveTo(s.ax, s.ay);
+        g.lineTo(s.ax + (s.bx - s.ax) * f, s.ay + (s.by - s.ay) * f);
+      }
+      g.strokeStyle = c.water;
+      g.globalAlpha = 0.2 * fade; g.lineWidth = 5; g.stroke();
+      g.globalAlpha = fade; g.lineWidth = 1.5; g.stroke();
+      g.beginPath();
+      for (const s of sales) if (T >= s.t1) { g.moveTo(s.bx + 4.2, s.by); g.arc(s.bx, s.by, 4.2, 0, 2 * Math.PI); }
+      g.fillStyle = c.water; g.fill();
+      g.lineWidth = 1.4; g.strokeStyle = c.sea; g.stroke();
+      // The river to km: casing, a two-stroke glow (no shadowBlur on a long path), the white core; tidal dashed.
+      heads.length = 0;
+      trace(false, km);
+      g.strokeStyle = c.casing; g.lineWidth = 8; g.stroke();
+      g.strokeStyle = c.water; g.globalAlpha = 0.18 * fade; g.lineWidth = 10; g.stroke();
+      g.globalAlpha = 0.32 * fade; g.lineWidth = 6; g.stroke();
+      g.globalAlpha = fade; g.strokeStyle = "#fff"; g.lineWidth = 3.2; g.stroke();
+      trace(true, km);
+      g.setLineDash([2, 5]); g.globalAlpha = 0.85 * fade; g.strokeStyle = c.ink; g.lineWidth = 3; g.stroke(); g.setLineDash([]);
+      g.globalAlpha = fade;
+      // Intakes: 0 to 8 to 7 px over 220 ms at the row's time (8.5 for a shared disc).
+      for (const d of groups) {
+        if (T < d.t) continue;
+        const u = (T - d.t) / 220, r = (u >= 1 ? 7 : u < 0.6 ? 8 * u / 0.6 : 8 - (u - 0.6) / 0.4) * (d.ns.length > 1 ? 8.5 / 7 : 1);
+        g.beginPath(); g.arc(d.x, d.y, r, 0, 2 * Math.PI);
+        g.fillStyle = c.water; g.fill();
+        g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke();
+      }
+      if (heads.length && km < plan.endKm) { // the head, the one place with shadowBlur
+        g.save();
+        g.shadowColor = c.water; g.shadowBlur = 14; g.fillStyle = "#fff";
+        g.beginPath();
+        for (let k = 0; k < heads.length; k += 2) { g.moveTo(heads[k] + 5, heads[k + 1]); g.arc(heads[k], heads[k + 1], 5, 0, 2 * Math.PI); }
+        g.fill();
+        g.restore();
+      }
+      groups.forEach((gr, k) => { // tags fade in over 160 ms
+        const o = Math.max(0, Math.min(1, (T - gr.t) / 160));
+        if (o !== gr.o) arriveSpans[k].style.opacity = gr.o = o;
+      });
+      let k = step;
+      while (k + 1 < plan.steps.length && plan.steps[k + 1].t <= T) k++;
+      showCount(k);
+    };
+
+    map.on("movestart zoomstart", arriveStop); // bound only now, so the page's own fit cannot end it
+    showCount(-1);
+    state.arrive = "run";
+    if (ARRIVE === "still") return finish("still");
+    let t0 = null, slow = 0;
+    const tick = () => {
+      if (A !== me) return;
+      const now = performance.now();
+      t0 ??= now;
+      const T = now - t0;
+      if (hold && T >= fadeAt) { draw(fadeAt); state.arrive = "hold"; return; }
+      if (T >= plan.ms) return finish("run");
+      draw(T);
+      const cost = performance.now() - now; // a slow device gets the finished frame, not a stutter
+      slow = cost > 20 ? slow + 1 : 0;
+      if (slow >= 2 || cost > 50) return finish("still");
+      me.raf = requestAnimationFrame(tick);
+    };
+    me.raf = requestAnimationFrame(tick);
+  }
+
+  /** The arrival line over the phone's strip: the SVG built once, revealed by one clip rectangle at constant km,
+   *  each stop switched on as the edge passes it. The text is final from the first frame. A tap lifts it. */
+  function beginLine(me, hold, reduce) {
+    const { plan } = me, W = el.clientWidth, H = el.clientHeight, RUN = 2400;
+    const still = reduce || ARRIVE === "still";
+    const cover = me.cover = L.DomUtil.create("div", "arrive-line", el);
+    cover.innerHTML = arrivalLine(me.rows, { width: W, height: H, progress: still ? 1 : 0 });
+    cover.addEventListener("pointerdown", arriveStop);
+    el.querySelector(".leaflet-control-scale")?.style.setProperty("visibility", "hidden");
+    const edge = cover.querySelector("rect.edge"), stops = [...cover.querySelectorAll(".stop")];
+    const x = (km) => 26 + (W - 90) * km / (plan.endKm || 1); // arrivalLine's own scale, x 26 to width - 64
+    const finish = (path) => {
+      cancelAnimationFrame(me.raf);
+      edge.setAttribute("width", W);
+      for (const st of stops) st.classList.add("on");
+      state.arrivePath = path;
+      state.arrive = hold && path === "run" ? "hold" : "done";
+    };
+    map.on("movestart zoomstart", arriveStop);
+    state.arrive = "run";
+    if (still) return finish("still");
+    let t0 = null, slow = 0, next = 0;
+    const tick = () => {
+      if (A !== me) return;
+      const now = performance.now();
+      t0 ??= now;
+      const T = now - t0;
+      if (T >= RUN) return finish("run");
+      const km = plan.endKm * T / RUN;
+      edge.setAttribute("width", (x(km) + 6).toFixed(1));
+      while (next < stops.length && Number(stops[next].dataset.km) <= km) stops[next++].classList.add("on");
+      const cost = performance.now() - now;
+      slow = cost > 20 ? slow + 1 : 0;
+      if (slow >= 2 || cost > 50) return finish("still");
+      me.raf = requestAnimationFrame(tick);
+    };
+    me.raf = requestAnimationFrame(tick);
+  }
+
+  const api = {
     leaflet: map,
+    arrive,
+    arriveStop,
+    /** "run", "hold", "done" or "" (no route on the map). */
+    get arriving() { return document.body.dataset.arrive ?? ""; },
     clear() {
+      arriveStop();
       run = 0;
       litLines.length = 0;
+      litMeta.length = 0;
       startWater = null;
       later();
       result.clearLayers();
@@ -277,6 +565,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     lightReach(coords, tidal) {
       const line = coords.map(ll);
       litLines.push(line);
+      litMeta.push({ key: `${coords[0]}|${coords[1]}`, tidal: !!tidal });
       startWater ??= nameOf.get(key(coords[0])) ?? null;
       later();
       // A cream casing under the navy line, as charts case a road. Butt caps, so the next reach's casing
@@ -307,6 +596,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     /** Upstream of a tap: the river above its intakes (lines of [lon, lat]) and every permitted outfall on it.
      *  dots: {lat, lon, major, label}, label plain text (escaped here). Majors are drawn larger and on top. */
     showUpstream(lines, dots) {
+      arriveStop();
       const line = lines.map((l) => l.map(ll));
       L.polyline(line, { renderer, interactive: false, color: c.water, weight: 9, opacity: 0.12, lineCap: "butt", lineJoin: "round" }).addTo(lit);
       L.polyline(line, { renderer, interactive: false, color: c.water, weight: 2.4, lineCap: "round" }).addTo(lit);
@@ -320,6 +610,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     /** The flow clock's USGS gauges: a triangle each, filled where the shown list's clock crosses that gauge's
      *  reaches. marks: {lat, lon, used, label}, label plain text (escaped here). An empty list hides them. */
     showGauges(marks) {
+      if (marks.length) arriveStop();
       gaugeLayer.clearLayers();
       if (!marks.length) return gaugeLayer.remove();
       for (const g of [...marks].sort((a, b) => a.used - b.used)) {
@@ -332,6 +623,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     /** The basin sweep: one dot per outfall, filled by its bin (0 = no buyer reached, a hollow gray ring;
      *  1 to 3 = the --sweep1 to --sweep3 ramp). dots: {lat, lon, bin, label}, label plain text. on false hides it. */
     showSweep(dots, on = true) {
+      if (on) arriveStop();
       sweepLayer.clearLayers();
       if (!on) return sweepLayer.remove();
       const fill = [null, mapVar("sweep1"), mapVar("sweep2"), mapVar("sweep3")];
@@ -347,6 +639,7 @@ export function createMap(el, { nc, rivers, intakes }) {
      *  muted hue; lit (a zone index or null) is drawn last, wide, on a dark halo. Redraws in place, so the
      *  highlight can move with the start. on false removes the layer. */
     showZones(zones, { lit = null, on = true } = {}) {
+      if (on) arriveStop();
       zoneLayer.clearLayers();
       if (!on) return zoneLayer.remove();
       const order = zones.map((_, i) => i).sort((a, b) => (a === lit) - (b === lit));
@@ -398,6 +691,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     /** A struck sale record: the pipes and dots of these buyers go grey, and link's pipe (the struck sale
      *  itself, when its buyer stays on the list); an empty set brings every pipe back. */
     greyPipes(pwsids, link = null) {
+      if (pwsids.size || link) arriveStop();
       let n = 0;
       for (const [id, [line, dot]] of pipeOf) {
         const off = pwsids.has(id), cut = off || id === link;
@@ -418,25 +712,35 @@ export function createMap(el, { nc, rivers, intakes }) {
       // ponytail: the card's height changes per beat and is measured before the new beat's text lands, so floor it.
       // The card only costs room where it actually overlaps the map (at phone widths it can sit below it).
       const over = card && card.top < box.bottom && card.bottom > box.top;
-      const below = over ? Math.max(box.bottom - card.top, 220) : 0, beside = over ? card.right - box.left : 0;
-      const options = [
-        { paddingTopLeft: [pad, pad], paddingBottomRight: [pad, pad + below] },
-        { paddingTopLeft: [pad + beside, pad], paddingBottomRight: [pad, pad] },
-      ];
-      const zoomOf = (o) => map.getBoundsZoom(bounds, false, L.point(o.paddingTopLeft).add(o.paddingBottomRight));
-      // An option that leaves almost no map makes getBoundsZoom return a bogus high zoom, which then "wins"
-      // and frames empty river at 1024 to 1100 px and 390 px. Only options that leave 200 px count.
-      const room = (o) => Math.min(box.width - o.paddingTopLeft[0] - o.paddingBottomRight[0], box.height - o.paddingTopLeft[1] - o.paddingBottomRight[1]);
-      const usable = options.filter((o) => room(o) >= 200);
-      const pick = usable.length ? usable.reduce((a, c) => (zoomOf(c) > zoomOf(a) ? c : a)) : { paddingTopLeft: [pad, pad], paddingBottomRight: [pad, pad] };
-      const opts = { ...pick, maxZoom: 11 };
-      if (animate) map.flyToBounds(bounds, { ...opts, duration: 0.8 });
+      const choose = (below, beside) => {
+        const options = [
+          { paddingTopLeft: [pad, pad], paddingBottomRight: [pad, pad + below] },
+          { paddingTopLeft: [pad + beside, pad], paddingBottomRight: [pad, pad] },
+        ];
+        const zoomOf = (o) => map.getBoundsZoom(bounds, false, L.point(o.paddingTopLeft).add(o.paddingBottomRight));
+        // An option that leaves almost no map makes getBoundsZoom return a bogus high zoom, which then "wins"
+        // and frames empty river at 1024 to 1100 px and 390 px. Only options that leave 200 px count.
+        const room = (o) => Math.min(box.width - o.paddingTopLeft[0] - o.paddingBottomRight[0], box.height - o.paddingTopLeft[1] - o.paddingBottomRight[1]);
+        const usable = options.filter((o) => room(o) >= 200);
+        const pick = usable.length ? usable.reduce((a, c) => (zoomOf(c) > zoomOf(a) ? c : a)) : { paddingTopLeft: [pad, pad], paddingBottomRight: [pad, pad] };
+        return { ...pick, maxZoom: 11 };
+      };
+      let opts = over ? choose(Math.max(box.bottom - card.top, 220), card.right - box.left) : choose(0, 0);
+      // With the route on, its readout takes the bottom left of a wide map (about 380 x 210 px). Only a view that
+      // would put a point there gives up room for it, so a route that runs elsewhere keeps its full size.
+      if (!over && ARRIVE_ON && !stripMap()) {
+        const { center, zoom } = map._getBoundsCenterZoom(bounds, opts), mid = map.project(center, zoom);
+        const at = (p) => map.project(p, zoom).subtract(mid).add([box.width / 2, box.height / 2]);
+        if (points.some((p) => { const q = at(p); return q.x < 380 && q.y > box.height - 210; })) opts = choose(210, 380);
+      }
+      if (animate) { flying = true; map.flyToBounds(bounds, { ...opts, duration: 0.8 }); }
       else map.fitBounds(bounds, opts);
     },
     intakeLatLng(id) {
       return intakeMarks.get(id)?.getLatLng() ?? null;
     },
   };
+  return api;
 }
 
 // ---------------------------------------------------------------- trace it back (wave 5 T)
@@ -455,6 +759,7 @@ export function showTrace(m, t) {
   }
   layer.clearLayers();
   if (!t) return layer.remove();
+  m.arriveStop();
   const ink = mapVar("ink"), sewer = mapVar("sewer"), halo = mapVar("halo") || "#fff", hollow = mapVar("hollow") || "#fff";
   for (const line of t.lines) L.polyline(line.map(ll), { interactive: false, color: sewer, weight: 5, opacity: 0.85, lineCap: "round" }).addTo(layer);
   for (const d of t.dots) L.circleMarker([d.lat, d.lon], { radius: 4, weight: 1.5, color: halo, fillColor: sewer, fillOpacity: 1 }).bindTooltip(esc(d.label)).addTo(layer);
@@ -463,4 +768,145 @@ export function showTrace(m, t) {
       fillColor: s.state === "found" ? ink : hollow, fillOpacity: 1 }).bindTooltip(esc(s.label)).addTo(layer);
   }
   layer.addTo(m.leaflet);
+}
+
+// ---------------------------------------------------------------- the route, in arrival order (wave 13 V7)
+// docs/showpiece.md. Everything the route and the arrival line draw comes from the rows call_list_one returned;
+// these three are pure, so tests/web/arrive.test.mjs runs them on the store's own rows.
+
+/** One hour label, by the list's own rule: never an hour on a tidal row, never "at least" shortened. */
+export const hourText = (r) => (r.clock === "refused" ? "tidal, no estimate"
+  : `${r.clock === "warning" ? "at least " : ""}${toFixedEven(r.hours, 0)} h`);
+
+/** The run's schedule from the rows alone, in ms from the start of the run. placed: the buyer pwsids that have a
+ *  drawn sale line (null: all); it changes unplaced and nothing else. null for a list with no river rows. */
+export function arrivalPlan(rows, { lead = 300, run = 2500, placed = null } = {}) {
+  const on = rows.filter((r) => r.kind === "intake");
+  if (!on.length) return null;
+  const endKm = on.at(-1).riverKm;
+  const at = (km) => lead + (endKm ? run * km / endKm : 0);
+  const river = on.map((r, i) => ({ n: i + 1, pwsid: r.pwsid, intake: r.path.at(-2), km: r.riverKm, t: at(r.riverKm),
+    text: hourText(r), first: !i, people: r.people ?? 0 }));
+  const tags = []; // rows at one river km share a tag; rows that land close on screen are merged when drawn
+  for (const r of river) {
+    const last = tags.at(-1);
+    if (last?.km === r.km) last.ns.push(r.n);
+    else tags.push({ ns: [r.n], km: r.km, t: r.t, text: r.text, first: r.first });
+  }
+  const by = new Map(rows.map((r) => [r.pwsid, r])), tOf = new Map(river.map((r) => [r.pwsid, r.t]));
+  const rootOf = (r) => { while (r.kind !== "intake") r = by.get(r.via); return r.pwsid; };
+  const sales = rows.filter((r) => r.kind === "buyer").map((r) => {
+    const root = rootOf(r), t0 = tOf.get(root) + 120 * (r.salesDeep - 1);
+    return { pwsid: r.pwsid, via: r.via, root, depth: r.salesDeep, t0, t1: t0 + 420, people: r.people ?? 0 };
+  });
+  let systems = 0, people = 0;
+  const steps = [...river.map((r) => [r.t, r.people]), ...sales.map((s) => [s.t1, s.people])]
+    .sort((a, b) => a[0] - b[0]).map(([t, p]) => ({ t, systems: ++systems, people: (people += p) }));
+  return { lead, run, endKm, river, tags, sales, steps,
+    total: { systems, people, river: river.length, buyers: sales.length },
+    unplaced: placed ? sales.filter((s) => !placed.has(s.pwsid)).length : 0,
+    firstText: rows[0].clock === "refused" ? null : hourText(rows[0]),
+    ms: Math.max(lead + run, ...sales.map((s) => s.t1)) + 340 };
+}
+
+/** The readout's sentence. short: the arrival line's "through water sales" ending. */
+export function arrivalSentence(p, short = false) {
+  const f = p.firstText?.replace(/ h$/, " hours"), n = p.total.river;
+  const head = f == null ? `${n} on the river, on a tidal reach with no hour estimate.`
+    : f.startsWith("at least") ? `${n} on the river, the first ${f} downstream.` : `${n} on the river, first at ${f}.`;
+  return p.total.buyers ? `${head} ${p.total.buyers} more ${short ? "through water sales" : "buy water from them"}.` : head;
+}
+
+/** The arrival line as an SVG string: the river pulled straight, a disc at each river row's km with its hour above,
+ *  one stroke per buyer fanned below its seller. Stops past progress (0 to 1, by km) are drawn without "on".
+ *  Colours are the plate's (--map-water, --map-ink, --map-sea), written out since this runs without a page. */
+export function arrivalLine(rows, { width, height, progress = 1 } = {}) {
+  const p = arrivalPlan(rows);
+  if (!p) return "";
+  const on = rows.filter((r) => r.kind === "intake");
+  const X0 = 26, X1 = width - 64, Y = 66, LEN = [0, 30, 16, 11], f = (v) => v.toFixed(1);
+  const x = (km) => X0 + (X1 - X0) * (p.endKm ? km / p.endKm : 0);
+  const kids = new Map();
+  for (const b of rows) if (b.kind === "buyer") kids.set(b.via, [...(kids.get(b.via) ?? []), b]);
+  const leaves = (id) => (kids.get(id) ?? []).reduce((n, k) => n + Math.max(1, leaves(k.pwsid)), 0);
+  const fan = (id, px, py, a0, a1, out) => {
+    const ks = kids.get(id) ?? [], all = ks.reduce((n, k) => n + Math.max(1, leaves(k.pwsid)), 0);
+    let a = a0;
+    for (const k of ks) {
+      const w = (a1 - a0) * Math.max(1, leaves(k.pwsid)) / all, mid = a + w / 2;
+      a += w;
+      const qx = px + Math.cos(mid) * LEN[k.salesDeep], qy = py + Math.sin(mid) * LEN[k.salesDeep];
+      out.push(`<line data-pwsid="${esc(k.pwsid)}" x1="${f(px)}" y1="${f(py)}" x2="${f(qx)}" y2="${f(qy)}"/><circle cx="${f(qx)}" cy="${f(qy)}" r="1.5"/>`);
+      fan(k.pwsid, qx, qy, mid - Math.max(w, 0.5) / 2, mid + Math.max(w, 0.5) / 2, out);
+    }
+    return out;
+  };
+  const edge = progress * p.endKm;
+  const tidalKm = Math.min(...on.filter((r) => r.clock === "refused").map((r) => Number(r.reason?.match(/km ([\d.]+)/)?.[1] ?? r.riverKm)), Infinity);
+  const split = Math.min(x(Math.min(tidalKm, p.endKm)), X1);
+  let last = -99, firstLabel = null;
+  const seen = new Set();
+  const stops = on.map((r, i) => {
+    const px = x(r.riverKm), span = Math.min(2.5, 0.075 * leaves(r.pwsid) + 0.2);
+    const lines = fan(r.pwsid, px, Y, Math.PI / 2 - span / 2, Math.PI / 2 + span / 2, []).join("");
+    let label = ""; // left to right, skipped whole when it would crowd the last one; one per river km
+    if (!seen.has(r.riverKm) && px - last >= (r.clock === "warning" ? 60 : 34)) {
+      const text = r.clock === "refused" ? "tidal" : hourText(r);
+      label = `<text x="${f(px)}" y="${Y - 13}" text-anchor="middle"${i ? "" : ' font-weight="700"'}>${text}</text>`;
+      firstLabel ??= { px, text };
+      last = px;
+    }
+    seen.add(r.riverKm);
+    return `<g class="stop${r.riverKm <= edge ? " on" : ""}" data-km="${r.riverKm}"><g class="fan" stroke="#4da3e8" fill="#4da3e8">${lines}</g>`
+      + `<circle class="disc" data-pwsid="${esc(r.pwsid)}" cx="${f(px)}" cy="${Y}" r="4.6" fill="#4da3e8" stroke="#fff" stroke-width="1.4"/>${label}</g>`;
+  });
+  // "0 h" at the outfall gives way to the first stop's own label when they would touch (about 6 px a character at
+  // 11.5 px). The sentence wraps at its full stop when it would not fit one line at 12 px (about 5.3 px a character).
+  const zero = !firstLabel || firstLabel.px - firstLabel.text.length * 3.3 > X0 + 16;
+  const sentence = arrivalSentence(p, true), cut = sentence.indexOf(". ");
+  const said = sentence.length * 5.3 > width - 32 && cut > 0 ? [sentence.slice(0, cut + 1), sentence.slice(cut + 2)] : [sentence];
+  const up = 18 * (said.length - 1);
+  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">`
+    + `<clipPath id="arrive-edge"><rect class="edge" x="0" y="0" width="${f(x(edge) + 6)}" height="${height}"/></clipPath>`
+    + `<g clip-path="url(#arrive-edge)" stroke-linecap="round">`
+    + `<line x1="${X0}" y1="${Y}" x2="${f(split)}" y2="${Y}" stroke="#4da3e8" stroke-width="7" opacity="0.35"/>`
+    + `<line x1="${X0}" y1="${Y}" x2="${f(split)}" y2="${Y}" stroke="#fff" stroke-width="2.6"/>`
+    + (split < X1 ? `<line x1="${f(split)}" y1="${Y}" x2="${X1}" y2="${Y}" stroke="#e9f1f7" stroke-width="2.4" stroke-dasharray="2 5"/>` : "")
+    + `</g><rect x="${X0 - 5}" y="${Y - 5}" width="10" height="10" transform="rotate(45 ${X0} ${Y})" fill="#e9f1f7" stroke="#131c24" stroke-width="1.5"/>`
+    + (zero ? `<text x="${X0 - 6}" y="${Y - 13}">0 h</text>` : "") + stops.join("")
+    + `<text class="n" x="16" y="${height - 34 - up}">${p.total.systems} systems, ${p.total.people.toLocaleString("en-US")} people served</text>`
+    + said.map((line, k) => `<text class="s" x="16" y="${height - 16 - up + 18 * k}">${esc(line)}</text>`).join("") + "</svg>";
+}
+
+// The route's styles, once (SHOWPIECE.md's colour table; the tag sides are the town names' own).
+const SIDES = { e: "var(--off), -50%", w: "calc(-100% - var(--off)), -50%", s: "-50%, var(--off)", n: "-50%, calc(-100% - var(--off))",
+  ne: "var(--d), calc(-100% - var(--d))", nw: "calc(-100% - var(--d)), calc(-100% - var(--d))", se: "var(--d), var(--d)", sw: "calc(-100% - var(--d)), var(--d)" };
+function arriveStyle() {
+  if (document.querySelector("style[data-arrive]")) return;
+  const st = document.head.appendChild(document.createElement("style"));
+  st.dataset.arrive = "";
+  st.textContent = `
+.arrive-tag { position: absolute; white-space: nowrap; font: 600 12.5px/1 Archivo, system-ui, sans-serif; color: #fff; --off: 8px; --d: calc(var(--off) * 0.7);
+  background: rgba(19, 28, 36, 0.94); border: 1px solid rgba(233, 241, 247, 0.42); border-radius: 2px; padding: 4px 7px 4px 6px;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.arrive-tag b { font-weight: 700; margin-right: 6px; padding-right: 6px; border-right: 1px solid rgba(233, 241, 247, 0.42); }
+.arrive-tag.first { background: var(--map-ink); color: var(--map-sea); border-color: var(--map-ink); }
+.arrive-tag.first b { border-right-color: rgba(19, 28, 36, 0.35); }
+.arrive-tag.tidal { color: #c9d5de; }
+${Object.entries(SIDES).map(([k, v]) => `.arrive-tag[data-side="${k}"] { transform: translate(${v}); }`).join("\n")}
+.leaflet-bottom.leaflet-left .arrive-read { margin: 0 0 22px 24px; max-width: 330px; color: #fff; }
+.arrive-read .n { font: 500 27px/1.12 var(--serif); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.005em; margin: 0 0 7px; }
+.arrive-read .s { font: 400 13px/1.4 Archivo, system-ui, sans-serif; margin: 0 0 4px; }
+.arrive-read .q { font: 400 12px/1.4 Archivo, system-ui, sans-serif; margin: 0 0 10px; opacity: 0.86; }
+.arrive-read button { position: relative; font: 600 12.5px/1 Archivo, system-ui, sans-serif; color: #fff; background: none; cursor: pointer;
+  border: 1px solid rgba(233, 241, 247, 0.55); border-radius: 2px; padding: 6px 10px; margin-top: 6px; }
+.arrive-read button::after { content: ""; position: absolute; inset: -9px -4px; } /* a 44 px hit area */
+body[data-arrive="run"] .flow-arrow, body[data-arrive="hold"] .flow-arrow { opacity: 0; } /* the head shows the way */
+.arrive-line { position: absolute; inset: 0; z-index: 700; background: rgba(19, 28, 36, 0.95); cursor: pointer; }
+.arrive-line svg { display: block; font: 11.5px Archivo, system-ui, sans-serif; fill: #fff; }
+.arrive-line .n { font: 500 17px var(--serif); }
+.arrive-line .s { font-size: 12px; }
+.arrive-line .stop:not(.on) { visibility: hidden; }
+.arrive-read button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+`;
 }

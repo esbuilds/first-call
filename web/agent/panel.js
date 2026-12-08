@@ -123,7 +123,7 @@ export function initPanel({ db, doc = document, askFn = ask, getPrompt = loadPro
     head.textContent = line;
     const more = doc.createElement("details"), sum = doc.createElement("summary"), ol = doc.createElement("ol");
     more.open = res.rows.length <= 20;
-    sum.textContent = `The graph's call list, ${res.rows.length} systems in the order the water reaches them`;
+    sum.textContent = `The graph's call list, ${res.rows.length} systems: river systems in the order the river reaches their intakes, buyers under their sellers`;
     ol.append(...res.rows.map((r) => {
       const li = doc.createElement("li");
       li.textContent = `${r.name} (${r.pwsid})`;

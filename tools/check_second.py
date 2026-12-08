@@ -20,6 +20,9 @@ which tools/second_opinion.mjs --record wrote from a run. What it checks:
   run in the file's expect.views, agency answers served from data/raw/second/ only; in storm mode the counter says
   how many river hops from the other starts it leaves out. Undo hides the struck list's answer.
 - 360 px: the section is one button before the press, and nothing is wider than the screen after it.
+- Cold load at 20 Mbps, Source check opened at once: while #sales-mode is disabled (the graph still loading behind the
+  saved answer) the tab's .boot-wait line shows; once it is enabled the line is gone and #second is there. Skipped, with a
+  note, when index.html has no #lens-second .boot-wait line.
 - --live: EPA live (18 calls, 8 in flight), NLDI answered from data/raw/second/ so the check spends none of the
   NLDI allowance: the counter has no "recorded" in it.
 """
@@ -42,6 +45,9 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 import ui_reveal  # noqa: F401  (opens the tab or menu that holds a control before pressing it)
 
 DONE = "document.body.dataset.stage === 'done' && /call_list_one/.test(document.getElementById('proof-run').textContent)"
+BOOT = """() => ({ disabled: document.getElementById('sales-mode').disabled,
+  shown: (() => { const e = document.querySelector('#lens-second .boot-wait'); return !!e && e.getBoundingClientRect().height > 0; })(),
+  button: !document.getElementById('second').hidden })"""
 AGENCY = re.compile(r"https://(data\.epa\.gov|api\.water\.usgs\.gov)/")
 FINISHED = "() => /hops match EPA and USGS records/.test(document.getElementById('second-line')?.textContent ?? '')"
 STATE = """() => ({ line: document.getElementById('second-line').textContent,
@@ -239,6 +245,26 @@ def main():
                     page.locator("#second").scroll_into_view_if_needed()
                     page.screenshot(path=os.path.join(args.shots, "second-390.png"))
                 ctx.close()
+            # W7 step 6: a saved answer paints first and the graph keeps loading behind it (about 4 MB gzipped cold).
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900}, service_workers="block")
+            page = ctx.new_page()
+            cdp = ctx.new_cdp_session(page)
+            cdp.send("Network.enable")
+            cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": 40, "downloadThroughput": 20 * 125000, "uploadThroughput": 20 * 125000})
+            page.goto(url, wait_until="domcontentloaded")
+            if page.locator("#lens-second .boot-wait").count() == 0:
+                print("skip  loading: index.html has no #lens-second .boot-wait line yet")
+            else:
+                page.evaluate("() => document.querySelector('[data-lens=\"second\"]').click()")
+                early = page.evaluate(BOOT)
+                if not early["disabled"]:
+                    print(f"skip  loading: the graph was in before the first look ({early})")
+                else:
+                    check(early["shown"] and not early["button"], f"loading: Source check says the graph is loading while #sales-mode is disabled ({early})")
+                page.wait_for_function(DONE, timeout=120000)
+                late = page.evaluate(BOOT)
+                check(not late["disabled"] and not late["shown"] and late["button"], f"loading: once the graph is in, the line is gone and #second is there ({late})")
+            ctx.close()
             browser.close()
     finally:
         server.terminate()

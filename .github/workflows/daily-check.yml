@@ -1,0 +1,28 @@
+# The daily Source check: tools/daily_check.mjs runs the page's own check (web/second.js) on Asheboro's
+# list. Sale hops go to EPA live; river hops use USGS's recorded answer (robots.txt keeps automated clients
+# out of NLDI's /linked-data/). The run is red if any hop differs or EPA doesn't answer live. It commits and
+# deploys nothing: the run, and checked.json kept as its artifact, are the record.
+name: Daily Source check
+
+on:
+  schedule:
+    - cron: "17 13 * * *" # 13:17 UTC, once a day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "23"
+      - run: npm ci
+      - run: node tools/daily_check.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked
+          path: web/data/checked.json

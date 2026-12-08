@@ -22,8 +22,8 @@ const WRITE_OP = /^(Create|Merge|Set|Remove|Delete|Detach|Drop|Load|Foreach|Call
 // Not after a dot (a property, n.set) and not before a colon (a map key, {set: 1}): those are names, not clauses.
 const WRITE_WORD = /(?<!\.\s*)\b(CREATE|MERGE|SET|DELETE|REMOVE|DROP|LOAD|CALL|FOREACH)\b(?!\s*:)/i;
 
-/** Cypher with string literals, backtick names and comments blanked, so a keyword inside them does not count. */
-export function scrubLiterals(cypher) {
+/** Cypher with string literals, backtick names and comments blanked, so a keyword inside them does not count. keepNames: backtick names stay as written. */
+export function scrubLiterals(cypher, keepNames = false) {
   let out = "";
   let i = 0;
   while (i < cypher.length) {
@@ -36,7 +36,7 @@ export function scrubLiterals(cypher) {
         else if (cypher[j] === c) break;
         else j++;
       }
-      out += " ";
+      out += keepNames && c === "`" ? cypher.slice(i, j + 1) : " ";
       i = j + 1;
     } else if (c === "/" && cypher[i + 1] === "/") {
       const end = cypher.indexOf("\n", i);
@@ -51,6 +51,16 @@ export function scrubLiterals(cypher) {
     }
   }
   return out;
+}
+
+// A procedure name after CALL: dot-separated parts, each a bare word or a backtick name (`` inside is a backtick).
+const NAME_PART = "(?:\\w+|`(?:[^`]|``)*`)";
+const PROC_CALL = new RegExp(`\\bCALL\\s+(${NAME_PART}(?:\\s*\\.\\s*${NAME_PART})*)`, "gi");
+
+/** The procedures a statement CALLs, backticks stripped ("CALL `db`.`labels`()" gives "db.labels"). Strings and comments don't count. */
+export function procedureNames(cypher) {
+  return [...scrubLiterals(cypher, true).matchAll(PROC_CALL)].map((m) =>
+    m[1].match(new RegExp(NAME_PART, "g")).map((p) => (p[0] === "`" ? p.slice(1, -1).replace(/``/g, "`") : p)).join("."));
 }
 
 /** The keyword that would write, or null. Layer 2. */
@@ -165,6 +175,7 @@ export async function openDb(opts = {}) {
   // opts.readOnly: that engine was opened read-only, so the engine itself refuses every write (see editRun).
   const raw = opts.raw ?? new RelateDb();
   const engineReadOnly = Boolean(opts.raw && opts.readOnly);
+  let readProcs = null; // lower-cased names SHOW PROCEDURES lists with mode READ, read on the first edited run that gets this far
   const exec = (cypher, params) => {
     const r = JSON.parse(raw.execute(cypher, params == null ? null : JSON.stringify(params)));
     if (r.error) throw new Error(`relate: ${typeof r.error === "string" ? r.error : JSON.stringify(r.error)}`);
@@ -184,6 +195,14 @@ export async function openDb(opts = {}) {
     graph,
     wasmModule,
     engineReadOnly,
+    /** The engine's own version, as CALL dbms.components() names it ("1.6.0"), or "" (wave 13: the first screen's proof). */
+    version() {
+      try {
+        return exec("CALL dbms.components()").rows.find((r) => r.name === "Relate")?.versions?.[0] ?? "";
+      } catch {
+        return "";
+      }
+    },
     // relate-wasm 1.6.0 transactions (#1246, fixed by #1251): holds.js undoes a take with rollback().
     begin: () => raw.begin(),
     commit: () => raw.commit(),
@@ -204,9 +223,10 @@ export async function openDb(opts = {}) {
      * profile: run it as PROFILE and return the plan tree (the statement still runs, so the guard applies).
      * The keyword scan is on for every write word but CALL, which the plan judges (wave 11: typed text too, not only the
      * committed recordings of eval.html's Rerun all, which call the read-only full-text index and use CALL { }). In the
-     * plan a ProcedureCall passes only when every CALL in it is that full-text query, and a CallSubquery passes because
-     * the keyword scan found no write inside it (a SET inside CALL { } plans as the CallSubquery alone). Any other write
-     * operator is refused. recorded is kept for callers and no longer changes anything.
+     * plan a ProcedureCall passes only when every CALL in it is a procedure SHOW PROCEDURES lists with mode READ, a Catalog
+     * passes when the statement starts with SHOW, and a CallSubquery passes because the keyword scan found no write inside
+     * it (a SET inside CALL { } plans as the CallSubquery alone). Any other write operator is refused. recorded is kept for
+     * callers and no longer changes anything.
      */
     async editRun(cypher, params, { profile = false, recorded = false } = {}) {
       const text = String(cypher ?? "").trim();
@@ -234,11 +254,20 @@ export async function openDb(opts = {}) {
         return { ok: false, refused: true, error: parseError(err.message) ?? `Not run: the engine could not plan it, so it cannot be checked. ${err.message}` };
       }
       if (!ex.plan?.root) return { ok: false, refused: true, error: "Not run: EXPLAIN gave no plan, so it cannot be checked." };
-      const calls = scrubLiterals(text).match(/\bCALL\s+[\w.]+/gi) ?? [];
-      const fulltextOnly = calls.every((c) => /^CALL\s+db\.index\.fulltext\.queryNodes$/i.test(c));
-      const writes = writeOperators(ex.plan).filter((op) => !(fulltextOnly && op === "ProcedureCall") && op !== "CallSubquery");
-      // A procedure other than the full-text index may not write, but this tab can't tell from the plan, so say that.
-      if (writes.length && writes.every((op) => op === "ProcedureCall")) return { ok: false, refused: true, error: `Not run: ${calls.map((c) => c.replace(/^CALL\s+/i, "")).filter((c) => !/^db\.index\.fulltext\.queryNodes$/i.test(c)).join(", ")} is a procedure this tab can't check as read-only. Only CALL db.index.fulltext.queryNodes runs here.` };
+      // A procedure passes when the engine's own SHOW PROCEDURES lists it with mode READ (db.labels, the full-text index, ...).
+      // A SHOW statement plans as Catalog, as CREATE CONSTRAINT does, but only reads; the keyword scan above already refused
+      // any CREATE or DROP, so Catalog passes when the statement starts with SHOW (wave 13, cold judge 7).
+      readProcs ??= new Set(exec("SHOW PROCEDURES").rows.filter((p) => p.mode === "READ").map((p) => p.name.toLowerCase()));
+      const procs = procedureNames(text);
+      const notRead = procs.filter((p) => !readProcs.has(p.toLowerCase()));
+      // Refused by name, not by plan: relate-wasm 1.6.0 plans its compatibility write procedures (apoc.create.addLabels,
+      // db.create.setNodeVectorProperty) as a bare CallSubquery with no write operator under it.
+      if (notRead.length) return { ok: false, refused: true, error: `Not run: SHOW PROCEDURES doesn't list ${[...new Set(notRead)].join(", ")} as a read procedure, so this tab won't run it. Edits run read-only in this tab.` };
+      const ops = writeOperators(ex.plan);
+      // Backstop: a ProcedureCall in the plan with no procedure name read from the text means the name wasn't parsed.
+      if (ops.includes("ProcedureCall") && !procs.length) return { ok: false, refused: true, error: "Not run: its plan calls a procedure this tab couldn't name, so it can't check it as read-only. Edits run read-only in this tab." };
+      const show = /^\s*SHOW\b/i.test(scrubLiterals(text));
+      const writes = ops.filter((op) => op !== "ProcedureCall" && !(op === "Catalog" && show) && op !== "CallSubquery");
       if (writes.length) return { ok: false, refused: true, error: `Not run: its plan has ${[...new Set(writes)].join(", ")}, which would change the graph. Edits run read-only in this tab.` };
       try {
         const r = exec(profile ? `PROFILE ${text}` : text, params);

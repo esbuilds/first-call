@@ -10,13 +10,15 @@ What it checks:
 - the first Edit open builds and saves the store, and the status line says so; a reload, and then a browser restart, reopen it
   ("reopened in ... no rebuild") in under 1 s;
 - on the saved store: the full-text CALL runs and returns three Brunswick names; a read-only CALL {} runs; CALL db.labels(),
-  CALL db.relationshipTypes() and SHOW INDEXES run (the in-memory copy refuses them, as it can't check them); CREATE, MERGE, SET,
-  DETACH DELETE, FOREACH, a CREATE inside CALL {} and CREATE INDEX each come back as the engine's own refusal
+  CALL db.relationshipTypes() and SHOW INDEXES run; CREATE, MERGE, SET, DETACH DELETE, FOREACH, a CREATE inside CALL {},
+  CREATE INDEX and the write procedure apoc.create.addLabels each come back as the engine's own refusal
   ("Relate refused it: ... WriteOnReadOnlyAccessDatabase ..."); node and relationship counts are unchanged afterwards;
 - the remedy example still gives the same 77 rows, row for row; Sales one deep returns rows;
 - a second tab, while the first holds the store, says it uses its in-memory copy because another tab holds the saved store,
-  and still answers RETURN 1 and refuses CALL db.labels() and FOREACH with the page's own checks;
-- a runaway query stops at 5 s, the next run answers, on the in-memory copy, with the status line saying why;
+  answers RETURN 1, runs CALL db.labels(), CALL db.relationshipTypes() and SHOW INDEXES (wave 13: read procedures and SHOW
+  statements pass the page's own checks), and refuses FOREACH and apoc.create.addLabels with those checks;
+- a runaway query stops at 5 s; the next run waits for the stopped worker's lock, reopens the saved store and answers there
+  (wave 13; the status line gives the wait), and a write after it is still the engine's own refusal;
 - no page error at any step.
 """
 import argparse
@@ -44,11 +46,12 @@ WRITES = {
     "FOREACH": "FOREACH (i IN [1] | CREATE (:X))",
     "CREATE inside CALL {}": "CALL { CREATE (:X) } RETURN 1 AS one",
     "CREATE INDEX": "CREATE INDEX zz FOR (n:X) ON (n.a)",
+    "apoc.create.addLabels": "MATCH (u:Utility {pwsid: 'NC0410020'}) CALL apoc.create.addLabels(u, ['X']) YIELD node RETURN node.name",
 }
 FULLTEXT = "CALL db.index.fulltext.queryNodes('utility_name_ft', 'brunswick') YIELD node RETURN node.name AS name LIMIT 3"
 CALL_READ = "MATCH (u:Utility {pwsid: 'NC0410045'}) CALL { WITH u MATCH (u)<-[:BUYS_FROM]-(b:Utility) RETURN count(b) AS c } RETURN c"
 COUNTS = "MATCH (n) WITH count(n) AS nodes MATCH ()-[r]->() RETURN nodes, count(r) AS rels"
-PROCS = ["CALL db.labels()", "CALL db.relationshipTypes()", "SHOW INDEXES"]  # the in-memory copy can't check these, so it refuses them
+PROCS = ["CALL db.labels()", "CALL db.relationshipTypes()", "SHOW INDEXES"]  # read-only on both engines (wave 13: the in-memory copy too)
 RUNAWAY = "MATCH (o:Outfall {id:'NC0026123001'})-[:DISCHARGES_TO]->(s0:Seg) MATCH p=(s0)-[:FLOWS_TO]->{0,200}(b:Seg) RETURN count(p)"
 
 
@@ -144,7 +147,7 @@ def main():
             page.click("#qedit-remedy")
             page.wait_for_function("/row for row|differ/.test(document.getElementById('qedit-out').textContent) || document.querySelector('#qedit-out .err')", timeout=30000)
             out = page.inner_text("#qedit-out")
-            check("Same 77 rows, row for row." in out and "1,021 db hits" in out, "the remedy example on the saved store: same 77 rows, 1,021 db hits")
+            check("Same 77 rows, row for row." in out and "1,360 db hits" in out and "601 db hits" in out, "the remedy example on the saved store: same 77 rows, 1,360 db hits before, 601 now")
             page.click('[data-example="sales"]')
             page.wait_for_function("/rows? ·/.test(document.querySelector('#qedit-out .phead')?.textContent || '')", timeout=15000)
             check(re.match(r"\d+ rows", page.inner_text("#qedit-out .phead")) is not None, "Sales one deep returns rows")
@@ -154,13 +157,16 @@ def main():
             line2 = open_edit(page2, url)
             check(line2 == "Runs on this tab's in-memory copy (another tab holds the saved store); the page's own checks refuse writes.", f"second tab falls back: {line2!r}")
             check(run(page2, "RETURN 1 AS one").startswith("1 row"), "second tab: RETURN 1 answers")
-            out = run(page2, "CALL db.labels()")
-            check(out.startswith("Not run: db.labels is a procedure this tab can't check as read-only."), f"second tab: the page's own check refuses db.labels as before: {out[:80]!r}")
+            for q in PROCS:
+                out = run(page2, q)
+                check(re.match(r"\d+ rows? ·", out) is not None and not out.startswith("0 rows"), f"second tab: {q} runs on the in-memory copy: {out[:60]!r}")
+            out = run(page2, WRITES["apoc.create.addLabels"])
+            check(out.startswith("Not run: SHOW PROCEDURES doesn't list apoc.create.addLabels as a read procedure"), f"second tab: the page's own check refuses apoc.create.addLabels: {out[:90]!r}")
             out = run(page2, WRITES["FOREACH"])
             check(out.startswith("Not run: FOREACH would change the graph."), f"second tab: the page's own check refuses FOREACH: {out[:70]!r}")
             page2.close()
 
-            # Stop at 5 s, then the next run answers on the in-memory copy.
+            # Stop at 5 s, then the next run reopens the saved store once the stopped worker lets go of it.
             page.fill("#qedit-text", RUNAWAY)
             page.fill("#qedit-params", "")
             t = time.time()
@@ -170,9 +176,14 @@ def main():
             t = time.time()
             out = run(page, "RETURN 1 AS one")
             sec = time.time() - t
-            check(out.startswith("1 row") and sec < 4, f"the next run answers in {sec:.1f} s")
+            check(out.startswith("1 row") and sec < 8, f"the next run answers in {sec:.1f} s")
             line = page.inner_text("#qedit-store")
-            check(line == "Runs on this tab's in-memory copy (the saved store is still closing after the last stop); the page's own checks refuse writes.", f"after Stop: {line!r}")
+            m = re.match(r"Runs on a Relate store saved in this browser \(OPFS\), opened read-only by the engine: reopened in ([0-9.]+) s, no rebuild(?:, after ([0-9.]+) s waiting for the stopped run to let go of it)?\. Relate itself refuses any write\.", line)
+            check(m is not None, f"after Stop the next run is on the saved store again: {line!r}")
+            if m:
+                print(f"      lock released {m.group(2) or '0.0'} s after the stop; reopened in {m.group(1)} s")
+            out = run(page, WRITES["SET"])
+            check(out.startswith("Relate refused it:") and "WriteOnReadOnlyAccessDatabase" in out, f"after Stop a write is still the engine's own refusal: {out[:80]!r}")
 
             # Reload, then a browser restart: both reopen without a rebuild.
             line = open_edit(page, url)

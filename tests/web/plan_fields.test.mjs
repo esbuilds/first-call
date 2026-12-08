@@ -23,13 +23,15 @@ test("call_list_one from Asheboro: the three walks print the engine's own rung, 
   const r = await db.query(db.queries.call_list_one, ASHEBORO, { profile: true });
   assert.equal(r.rows.length, 77);
   const all = ops(r.plan);
-  assert.equal(all.length, 16, "call_list_one keeps its 16 operators");
-  const find = (re) => {
-    const hit = all.filter((n) => n.actual && re.test(n.details ?? ""));
+  // 17 operators since 2026-12-08 (the intake match starts from Intake, two Expands); call_list_one_before has 16, below.
+  assert.equal(all.length, 17, "call_list_one: 17 operators");
+  const find = (re, plan = all) => {
+    const hit = plan.filter((n) => n.actual && re.test(n.details ?? ""));
     assert.equal(hit.length, 1, String(re));
     return hit[0];
   };
-  const river = find(/FLOWS_TO\*0\.\.200/), intake = find(/^\(u:Utility\)-\[:OPERATES\]->\(i:Intake\)/), seek = find(/Outfall\(id\)/);
+  const river = find(/FLOWS_TO\*0\.\.200/), intake = find(/^\(i:Intake\)-\[:DRAWS_FROM\]->\(s:Seg\)/), seek = find(/Outfall\(id\)/);
+  const sales = find(/^chain = \(u\)<-\[l:BUYS_FROM\*0\.\.3\]/);
   // PROFILE's own values, then the line the page prints from them.
   assert.equal(river.actual.kernel.rung, "shortest-route");
   assert.equal(river.actual.frontier_decline, "full-enumeration");
@@ -39,16 +41,26 @@ test("call_list_one from Asheboro: the three walks print the engine's own rung, 
   assert.equal(text(engineFields(seek)[0]), "Kernel: chain, 1 hop");
   const st = seek.actual.start;
   assert.ok(engineFields(seek).map(text).includes(`Start: #${st.element}, ${st.backward ? "backward" : "forward"}, ${st.reason}`));
-  // The intake match starts at the pattern's element 1, the Intake, by the cheapest rule, and reads 370 nodes
-  // (on 1.5.0 it started at element 2, the Seg end, and read 6,552).
-  assert.deepEqual(intake.actual.start, { element: 1, backward: false, reason: "cheapest" });
-  assert.equal(intake.actual.node_reads, 370);
-  assert.equal(intake.estimated_rows, 700);
+  // The intake match starts at the Intake, element 0, from its index, estimated at all 185 intakes and keeping 31:
+  // under ten times, so no Estimation miss. The sales walk carries the availability test inline (BUYS_FROM bound as l).
+  assert.deepEqual(intake.actual.start, { element: 0, backward: false, reason: "index-0" });
+  assert.equal(intake.actual.node_reads, 185);
+  assert.equal(intake.estimated_rows, 185);
   assert.equal(intake.estimate_provenance, "measured");
   const line = engineFields(intake).map(text);
-  assert.ok(line.includes("Start: #1, forward, cheapest"), line.join(" | "));
-  assert.ok(line.includes(`Estimated 700 rows (measured), got ${intake.actual.rows}`), line.join(" | "));
-  assert.ok(line.includes("Node reads 370"), line.join(" | "));
+  assert.ok(line.includes("Start: #0, forward, index-0"), line.join(" | "));
+  assert.ok(line.includes(`Estimated 185 rows (measured), got ${intake.actual.rows}`), line.join(" | "));
+  assert.ok(line.includes("Node reads 185"), line.join(" | "));
+  assert.equal(sales.actual.kernel.rung, "walker");
+  assert.ok(all.every((n) => !(n.warnings ?? []).length), "no warning on call_list_one");
+  // call_list_one_before, the Remedy's before: the intake match starts at element 1, the Intake, by the cheapest rule,
+  // reads 370 nodes against an estimate of 700 (the Utility count), and the engine flags it.
+  const b = ops((await db.query(db.queries.call_list_one_before, ASHEBORO, { profile: true })).plan);
+  assert.equal(b.length, 16, "call_list_one_before: 16 operators");
+  const was = find(/^\(u:Utility\)-\[:OPERATES\]->\(i:Intake\)/, b);
+  assert.deepEqual(was.actual.start, { element: 1, backward: false, reason: "cheapest" });
+  assert.deepEqual([was.actual.node_reads, was.estimated_rows, was.estimate_provenance], [370, 700, "measured"]);
+  assert.ok(engineFields(was).map(text).includes(`Estimated 700 rows (measured), got ${was.actual.rows}`));
   // Folded steps (actual: null) print nothing, and neither does ProduceResults: its start is the RETURN's pattern
   // comprehension, which reports no kernel.
   assert.ok(all.filter((n) => !n.actual).every((n) => engineLine(n) === ""));

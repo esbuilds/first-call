@@ -409,7 +409,7 @@ def lower_html(text):
 # optional lower-third, a setup run off camera, and the run that is recorded. run(ctx, ok) calls ok(i) to
 # assert want[i] on the page, or ok(i, value) to compare a value it read itself.
 def setup_asheboro(ctx):
-    ctx.page.goto(ctx.base)
+    ctx.page.goto(ctx.base + "?arrive=0")  # the page as it was: the route (wave 13 V7) is shot by gifs.py's g1-route
     ctx.page.wait_for_function(DONE, timeout=90000)
     ctx.page.wait_for_timeout(800)
 
@@ -473,7 +473,7 @@ def run_notice(ctx, ok):
 
 
 def setup_story(ctx):
-    ctx.page.goto(ctx.base + "?pace=slow")
+    ctx.page.goto(ctx.base + "?pace=slow&arrive=0")
     ctx.page.wait_for_function("document.body.dataset.stage === 'radius'", timeout=90000)
 
 
@@ -739,7 +739,9 @@ BEATS = [
     {"name": "3-statement", "secs": 14, "setup": setup_asheboro, "run": run_statement,
      "lower": "One Cypher statement: call_list_one", "want": [
         ("#qtitle", "Cypher · call_list_one"),
-        ("#qplan .phead", "16 operators · 77 rows"),
+        # call_list_one since 2026-12-08 (intake match from Intake, sale filter inline): 17 operators. v8.5 was filmed on
+        # the statement now named call_list_one_before, 16 operators; see docs/video-checklist.md.
+        ("#qplan .phead", "17 operators · 77 rows"),
         (HOLLY, "buys from HARNETT REGIONAL WATER"),
         (HOLLY, "174.4 river km")]},
     {"name": "4-sheet", "secs": 10, "setup": setup_sheet, "run": run_sheet,

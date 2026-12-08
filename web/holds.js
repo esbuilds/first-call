@@ -144,7 +144,7 @@ export async function eachTaken(db, list, kept, { onEach = null } = {}) {
 
 // ---------------------------------------------------------------- the page (#holds)
 // run(box, ctx) on the press: builds the worker, shows progress, then the headline, the three groups and the map.
-// ctx: {db, kind, start, includeEmergency, maxSales, map, segGeom, segs, names, isCurrent}. Everything on screen
+// ctx: {db, kind, start, cut, includeEmergency, maxSales, map, segGeom, segs, names, isCurrent}. Everything on screen
 // comes from the worker's runs.
 
 const int = (n) => n.toLocaleString("en-US");
@@ -154,14 +154,29 @@ const PHASE = { count: "Taking each relationship away in turn", check: "With onl
 
 let workers = [], layer = null;
 
-/** The list the page shows, as {name, params} for the worker: outfall, pin or storm box, with the page's sales settings. */
+/**
+ * The list the page shows, as {name, params} for the worker: outfall, pin or storm box, with the page's sales settings.
+ * ctx.cut is a struck sale ("buyer>seller"): then the list on screen is call_list_cut(_seg) without it, as calllist.js runs it.
+ */
 export function listFor(ctx) {
   const common = { include_emergency: ctx.includeEmergency, max_sales: ctx.maxSales };
   if (ctx.kind === "storm") return { name: "call_list_many", params: { ids: ctx.start.ids, ...common } };
+  const [name, cut] = ctx.cut ? ["call_list_cut", { cut: [ctx.cut] }] : ["call_list_one", {}];
   if (ctx.kind === "pin") {
-    return { name: "call_list_one_seg", params: { start_id: `pin:${ctx.start.comid}`, seg_id: ctx.start.seg, ...pinOffset(ctx.segs.get(ctx.start.seg), ctx.start.comid), ...common } };
+    return { name: `${name}_seg`, params: { start_id: `pin:${ctx.start.comid}`, seg_id: ctx.start.seg, ...pinOffset(ctx.segs.get(ctx.start.seg), ctx.start.comid), ...common, ...cut } };
   }
-  return { name: "call_list_one", params: { start_id: ctx.start, ...common } };
+  return { name, params: { start_id: ctx.start, ...common, ...cut } };
+}
+
+/** A strike or its undo changes the list on screen: drop the answer, the map layer and the runs that belonged to the old one. */
+export function forget(box) {
+  workers.forEach((w) => w.terminate());
+  workers = [];
+  layer?.clearLayers();
+  const out = box.querySelector("#holds-out");
+  out.hidden = true;
+  out.replaceChildren();
+  box.querySelector("[data-holds]").disabled = false;
 }
 
 /** What a held relationship is, in words. */
@@ -301,7 +316,8 @@ function render(out, ctx, held, total, secs, statement) {
       return `<button type="button" class="tick${e.gone.length ? "" : " none"}" data-hold="${esc(c.key)}" style="height: ${3 + 2.5 * Math.min(e.gone.length, 30)}px" title="${esc(lab)}" aria-label="${esc(lab)}"></button>`;
     }).join("")}</div>`;
   }).join("");
-  out.innerHTML = `<p id="holds-line" class="holds-head">${int(total)} relationships in the store. ${int(n)} of them are enough to give the same ${plural(held.base.length, "system", "systems")}. `
+  out.innerHTML = `<p id="holds-line" class="holds-head">${int(total)} relationships in the store. ${int(n)} of them are enough to give the same ${plural(held.base.length, "system", "systems")}`
+    + `${ctx.cut ? `, the list without the sale record ${esc(labelOf({ type: "BUYS_FROM", key: ctx.cut }, ctx))}` : ""}. `
     + (changed === n ? `With only those ${int(n)} left, take any one away and the list changes.` : `With only those ${int(n)} left, ${int(changed)} of them change the list when taken away.`) + `</p>
     <p class="small" id="holds-whole">From the whole store: counting…</p>
     <p class="small">On the map in white: the ${plural(held.kept.filter((c) => c.type === "FLOWS_TO").length, "river reach", "river reaches")} and ${plural(held.kept.filter((c) => c.type === "DRAWS_FROM").length, "intake", "intakes")}. Sale records have no place on a map.</p>

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { openDb } from "../../web/db.js";
 import { callListOne, riverSegments } from "../../web/calllist.js";
 import { buildSegIndex } from "../../web/snap.js";
-import { routeReport, streamIndex, watchStarts, watchStartsParam } from "../../web/watch.js";
+import { checkSides, headline, routeReport, streamIndex, watchLists, watchListsLiteral, watchStarts, watchStartsParam } from "../../web/watch.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const read = (p) => readFileSync(join(ROOT, p));
@@ -41,6 +41,36 @@ test("only a Cape Fear index (16-, 17-, 18-) is routed; a 27- (Neuse) or 12- (Ya
   for (const r of other) assert.equal(r.status, "other basin", r.report.incident_number);
   for (const r of routed) assert.match(streamIndex(r.report.waterbody), /^1[678]-/);
   assert.ok(routed.length >= 5, `only ${routed.length} routed reports`);
+});
+
+test("a routed report's reach drains the way DEQ's index says, or no call list is offered: 202601713 is held back", async () => {
+  const held = (await checkSides(db, routes)).filter((r) => r.status === "other side");
+  // South Buffalo Creek, 16-11-14-2 (Haw side); its nearest reach (216 m) drains to Bull Run and the Deep River.
+  assert.deepEqual(held.map((r) => [r.report.incident_number, r.index, r.side]), [["202601713", "16-11-14-2", "17"]]);
+  const shipped = JSON.parse(read("web/data/reports.json")).reports;
+  const kept = (await checkSides(db, shipped.map((report) => ({ report, ...routeReport(report, segIndex) })))).filter((r) => r.status === "routed");
+  assert.deepEqual(kept.map((r) => r.report.incident_number).sort(),
+    ["202601542", "202601587", "202601714", "202601726", "202601776", "202601833", "202601866", "202601886"]);
+});
+
+test("watch_lists, and its pasteable literal form, agree with call_list_one_seg report by report; the shipped copy gives eight", async () => {
+  const kept = (await checkSides(db, routes)).filter((r) => r.status === "routed");
+  const starts = watchStartsParam(kept, rivers);
+  const { rows } = await watchLists(db, starts);
+  const literal = (await db.query(watchListsLiteral(db.queries.watch_lists, starts))).rows;
+  assert.deepEqual(literal, rows);
+  const want = [];
+  for (const { report, snap } of kept) {
+    const cl = (await callListOne(db, { seg: snap.segId, comid: snap.comid }, { rivers })).rows;
+    if (cl.length) want.push({ report: report.incident_number, intake_systems: cl.filter((r) => r.kind === "intake").length,
+      buyers: cl.filter((r) => r.kind === "buyer").length });
+  }
+  assert.deepEqual(rows, want.sort((a, b) => a.report.localeCompare(b.report)));
+  const shipped = new Set(JSON.parse(read("web/data/reports.json")).reports.map((r) => r.incident_number));
+  const n = rows.filter((r) => shipped.has(r.report)).length;
+  assert.equal(n, 8);
+  assert.equal(headline(n), "At least eight reported overflows in 90 days of DEQ reports were upstream of a drinking water intake");
+  assert.deepEqual(rows.filter((r) => r.report === "202601587"), [{ report: "202601587", intake_systems: 7, buyers: 26 }]);
 });
 
 for (const includeEmergency of [false, true]) {

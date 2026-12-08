@@ -17,7 +17,7 @@ def test_film_dry_run_lists_the_beats_and_their_numbers():
     assert sum(b["secs"] for b in beats) == 115  # 1:55, docs/video-checklist.md
     said = " | ".join(a["text"] for b in beats for a in b["asserts"])
     for text in ["77 water systems · 1,322,885 people served", "The circle holds 2 of the 10", "The other 67 are reached through water sales.",
-                 "16 operators · 77 rows", "77 to 61 systems", "16 systems leave the list", "609 to 2 permitted outfalls",
+                 "17 operators · 77 rows", "77 to 61 systems", "16 systems leave the list", "609 to 2 permitted outfalls",
                  "9 river samples so far", "No path.", "57 of 57", "3 of 57"]:
         assert text in said, text
     sheet = {a["in"]: a["text"] for a in beats[3]["asserts"]}

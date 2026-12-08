@@ -1,5 +1,7 @@
 # First Call
 
+[![CI](https://github.com/esbuilds/first-call/actions/workflows/ci.yml/badge.svg)](https://github.com/esbuilds/first-call/actions/workflows/ci.yml)
+
 Rivers and water sales, walked as one Relate graph.
 
 For the duty officer after a discharge into a river: every water system downstream and every system that buys from them, in arrival order.
@@ -12,9 +14,12 @@ Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
 1.3 million people are served by water systems that draw from the river below one NC outfall, or buy from one that does. The state's notice named 10. First Call lists 77: all 10, and 67 that buy water from a system on the list.
 
-Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got all 57 list and count answers right. With web search it got 3 of 57 ([the board](docs/agent.md#two-agents-same-25-questions)).
+## What was checked
 
-Source check sends every hop, live, to the agency that owns it: each water sale must show active in EPA's SDWIS record, each river reach downstream of the start on USGS's network. On Dec 2 all 139 of Asheboro's hops passed, and so did all 879 sale records in the graph.
+- **Notices.** Five DEQ notices named 11 systems (25 mentions), all on the lists. EPA's records matched all 879 sale records in the graph on Dec 2.
+- **Source check.** All 139 of Asheboro's hops matched live on Dec 2: 67 water sales active in EPA's SDWIS record and 72 river reaches downstream of the outfall on USGS's network. Rechecked Dec 8, then daily in [Actions](https://github.com/esbuilds/first-call/actions/workflows/daily-check.yml): sales live, reaches against the Dec 2 answer.
+- **Two agents.** Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got all 57 list and count answers right. With web search it got 3 of 57 ([board](docs/agent.md#two-agents-same-25-questions)). Both got all 18 yes/no answers, graded against the same store; the key was committed with the store hash and timestamped Nov 30, before either ran.
+- **People.** 1,322,885 sums each system's reported people served; not a headcount.
 
 Four Relate issues found here went upstream with repros; fixes for three (#1251, #1270, #1308) are released in relate-wasm 1.6.0, which the page runs ([the list](docs/relate.md#reported-upstream)).
 
@@ -38,11 +43,9 @@ Which relationships matter: one Cypher statement, `call_list_one`, walks the riv
 
 Three more tabs (two under More):
 
-- **Supporting records.** One minimal set: 143 river links, intake links and sale records give Asheboro's 77, with the outfall's own reach and each intake's owner kept; with only those left, taking any one away changes the list. Another order gives 142 ([how](docs/relate.md)).
+- **Supporting records.** With the outfall's reach and intake operators fixed, 143 river links, intake links and sale records keep the same 77; removing any one changes the list (another order gives 142). Method: [Witness](https://devpost.com/software/witness-why-does-this-query-return-this-row)'s rollback deletion; here the tab tries each of 8,182 river, intake and sale links, in the transactions #1251 added ([how](docs/relate.md)).
 - **Notice chain.** The list as the path a notice takes: at the top, the 10 river systems DEQ's notice named; under each, the systems that buy water from it, by SDWIS sale record. That is the channel the federal public-notice rule (40 CFR 141.201(c)(1)) sets for violations. A buyer with two sellers could sit under either ([more](docs/numbers.md)).
 - **Past records.** A slider replays the list on four archived EPA files, 2021 to 2025. As EPA's records stood on Jul 23, 2021, Asheboro had 77 systems; it has 77 now, but not the same 77: 6 joined and 6 left ([more](docs/page.md)).
-
-**Two agents, same 25 questions.** One answered with Cypher over the store, one with web search, scored against answers timestamped with OpenTimestamps in a Bitcoin block before the scored run. Yes/no: both 18 of 18. The key and the graph agent read the same store, so this measures agreement with it; [Setup, caveats, transcripts](docs/agent.md#two-agents-same-25-questions).
 
 Measured in a [pre-registered eval](docs/agent.md#the-same-question-with-and-without-the-graph): with the graph, every run named every system; with raw files, Osborne's median run named 39 of 78.
 
@@ -78,7 +81,7 @@ claude mcp add --scope user first-call -- relate serve --database :memory: --loa
 
 From a clone you need `git`, `make`, `python3` 3.9 or later and a browser. Nothing gets installed, no key is needed, and only the live checks reach outside your machine.
 
-Ask, in the Tools tab, is optional: paste an Anthropic API key in its "Anthropic API key" field. The model defaults to `claude-sonnet-5-5`. The key is never stored, goes only to api.anthropic.com and is gone on reload. With no key, Ask replays 7 answers recorded with `claude-opus-5-5` on Nov 28, 2026. Over MCP, your own Claude client and model answer.
+Ask, in the Tools tab, is optional: paste an Anthropic API key (model `claude-sonnet-5-5`). The key is never stored and goes only to api.anthropic.com. With no key, Ask replays 7 answers recorded with `claude-opus-5-5` on Nov 28, 2026. Over MCP, your own Claude client answers.
 
 ```sh
 git clone https://github.com/esbuilds/first-call.git first-call
@@ -113,12 +116,12 @@ Load a graph takes your own graph.json, or copies one in from Neo4j, read-only, 
 
 ![First Call's graph model: 9 labels, 11 relationship types and their counts; in navy, the walk every call list takes](docs/img/schema.svg)
 
-- **Mode: single file.** `store/first-call.rl` (0.97 MB, committed) is the whole graph: 12,874 nodes and 19,046 relationships.
+- **Mode: single file.** `store/first-call.rl` (0.98 MB, committed) is the whole graph: 12,874 nodes and 19,046 relationships.
 - **Why this mode.** A judge can open the one file read-only with the `relate` CLI, in Neo4j Browser over Bolt or from a Claude client over MCP ([Neo4j's tools](docs/relate.md#open-it-in-neo4js-tools), [the agent](docs/agent.md)), and the tests run on the same bytes.
-- **In the page.** relate-wasm 1.6.0 can't open `.rl` bytes, so the tab rebuilds the same graph from `web/data/graph.json`, written by the same build; the Edit tab saves it once in the browser (OPFS) and Relate opens that read-only.
+- **Which mode the page runs.** relate-wasm 1.6.0 can't open `.rl` bytes, so the main page builds an in-memory store from `web/data/graph.json` on every load; only the Edit tab opens a store saved in the browser (OPFS), read-only.
 - **Quantified path patterns with `ALL SHORTEST`.** `call_list_one` and the no-clone line in Setup.
 - **The engine's own plan, and your own Cypher.** "Plan" draws the shown statement's `PROFILE` tree. The Edit tab runs your edit of it, read-only: a plan with a write operator is refused.
-- **Rollback deletion in a worker.** Supporting records deletes each relationship on a store copy inside a transaction and rolls it back when the list changes: `rollback()`, released in relate-wasm 1.6.0 after report #1246 ([issues](docs/relate.md#reported-upstream)).
+- **Rollback deletion in a worker.** Supporting records deletes on a store copy inside transactions, released in relate-wasm 1.6.0 after report #1246 ([issues](docs/relate.md#reported-upstream)).
 
 Why a graph and not SQL: one statement walks the river and the sales chain together and returns each path, which a duty officer reads out on the phone. Without the graph, the eval's model needed 11 to 26 tool calls, not 2 or 3.
 

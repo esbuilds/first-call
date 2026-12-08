@@ -55,7 +55,10 @@ test("PROFILE call_list_one for Asheboro: 77 rows and a relate.plan/v1 tree, Pro
   const plain = await db.query(db.queries.call_list_one, params);
   assert.equal(plain.rows.length, 77);
   assert.equal(plain.plan, undefined, "a plain query carries no plan");
-  const r = await db.query(db.queries.call_list_one, params, { profile: true });
+  // graph.json's load makes each of the nine node keys a uniqueness constraint (pipeline/build_store.py), here as in the store
+  assert.deepEqual((await db.query("SHOW CONSTRAINTS", {})).rows.map((c) => `${c.labelsOrTypes[0]}.${c.properties[0]}`).sort(),
+    Object.entries(JSON.parse(read("web/data/graph.json")).schema.nodes).map(([l, k]) => `${l}.${k}`).sort());
+  const r =await db.query(db.queries.call_list_one, params, { profile: true });
   assert.equal(r.rows.length, 77);
   assert.equal(r.plan.schema, "relate.plan/v1");
   assert.equal(r.plan.profiled, true);
@@ -63,9 +66,10 @@ test("PROFILE call_list_one for Asheboro: 77 rows and a relate.plan/v1 tree, Pro
   const ops = [];
   const walk = (n) => { ops.push(n); (n.children ?? []).forEach(walk); };
   walk(r.plan.root);
-  // relate-wasm 1.5.0 (wave 6 A): 16 operators, was 14 on 1.1.0. The seek on Outfall(id) is fused with its
+  // relate-wasm 1.5.0 (wave 6 A): 16 operators, was 14 on 1.1.0; 17 since 2026-12-08, when the intake match started
+  // from Intake (call_list_one_before keeps 16, tests/web/remedy.test.mjs). The seek on Outfall(id) is fused with its
   // first expand into one counted operator, and its two steps are listed under it with actual: null.
-  assert.equal(ops.length, 16);
+  assert.equal(ops.length, 17);
   const counted = ops.filter((n) => n.actual), folded = ops.filter((n) => !n.actual);
   assert.deepEqual(folded.map((n) => n.operator), ["NodeIndexSeek", "Expand"]);
   const seek = counted.filter((n) => n.operator === "NodeIndexSeek");

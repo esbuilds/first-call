@@ -75,9 +75,19 @@ def test_notice_pwsids_are_the_intake_notice_systems():
     assert NOTICE["id"] == "deq-2026-07-22-asheboro"
 
 
-def test_notice_index_in_graph_load():
+def test_every_node_key_is_a_uniqueness_constraint(con):
     graph = json.loads((WEB_DATA / "graph.json").read_text())
-    assert "CREATE INDEX notice_id IF NOT EXISTS FOR (n:Notice) ON (n.id)" in graph["load"]["indexes"]
+    keys = graph["schema"]["nodes"]
+    assert "CREATE CONSTRAINT notice_id IF NOT EXISTS FOR (n:Notice) REQUIRE n.id IS UNIQUE" in graph["load"]["indexes"]
+    got = {(r["labelsOrTypes"][0], r["properties"][0]) for r in con.execute("SHOW CONSTRAINTS").fetchall()
+           if r["type"] == "NODE_PROPERTY_UNIQUENESS"}
+    assert got == set(keys.items()) and len(keys) == 9
+    # what the constraint is for: a duplicated key fails the load instead of doubling a system's rows
+    dup = relate.connect(":memory:")
+    for q in graph["load"]["indexes"]:
+        dup.execute(q)
+    with pytest.raises(Exception, match="ConstraintValidationFailed"):
+        dup.execute(graph["load"]["nodes"]["Utility"], {"rows": [{"pwsid": "NC0000000"}, {"pwsid": "NC0000000"}]})
 
 
 def test_counts_in_graph_json_match_the_store(con):

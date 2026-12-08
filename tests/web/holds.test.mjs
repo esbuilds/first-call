@@ -118,3 +118,19 @@ test("20 outfalls: Relate's minimal set is the plain walk's, and taking any one 
   }
   console.log(`# slowest of the 20: ${slowest.id}, ${slowest.kept.length} held, ${slowest.ms} ms (${slowest.runs} list runs)`);
 });
+
+// W7 step 5: with a sale record struck, Supporting records runs the list on screen (call_list_cut), not the full one.
+test("listFor follows a struck sale: call_list_cut gives Asheboro's 61, and with no cut call_list_one gives 77", async () => {
+  const { listFor } = await import("../../web/holds.js");
+  const ctx = { kind: "outfall", start: ASHEBORO, includeEmergency: false, maxSales: 3 };
+  const cut = "NC0351070>NC0343045"; // Johnston Co-West buys from Harnett Regional Water (app.js STAGE_CUT)
+  const full = listFor(ctx), struck = listFor({ ...ctx, cut });
+  assert.equal(full.name, "call_list_one");
+  assert.deepEqual(struck, { name: "call_list_cut", params: { start_id: ASHEBORO, include_emergency: false, max_sales: 3, cut: [cut] } });
+  assert.equal((await listRows(db, full)).length, 77);
+  assert.equal((await listRows(db, struck)).length, 61);
+  const seg = "s1", comid = 1; // a pin's shape only: one reach, one comid
+  const pin = listFor({ ...ctx, kind: "pin", cut, start: { seg, comid }, segs: new Map([[seg, { comids: [comid], km: [0], hours: [0] }]]) });
+  assert.equal(pin.name, "call_list_cut_seg");
+  assert.deepEqual(pin.params.cut, [cut]);
+});

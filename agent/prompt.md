@@ -35,7 +35,8 @@ RETURN o.id AS id, 'outfall' AS kind, o.name AS name, 100.0 AS score, o.major AS
 ```cypher
 // pattern: (:Outfall)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{0,200}(:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(:Utility)<-[:BUYS_FROM]-{0,3}(:Utility)
 MATCH (o:Outfall {id: $start_id})-[d:DISCHARGES_TO]->(s0:Seg)
-MATCH (s:Seg)<-[:DRAWS_FROM]-(i:Intake)<-[:OPERATES]-(u:Utility)
+MATCH (i:Intake)-[:DRAWS_FROM]->(s:Seg)
+MATCH (u:Utility)-[:OPERATES]->(i)
 MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)
 WITH u, i.id AS intake, [n IN nodes(p) | n.id] AS segs,
      d.km + reduce(k = 0.0, f IN relationships(p) | k + f.km) AS river_km,
@@ -54,9 +55,8 @@ WITH collect({u: u, r: r}) AS roots
 WITH roots, [x IN roots | x.u.pwsid] AS river
 UNWIND roots AS root
 WITH river, root.u AS u, root.r AS r
-MATCH chain = (u)<-[:BUYS_FROM]-{0,3}(b:Utility)
-WHERE all(l IN relationships(chain) WHERE l.availability = 'P' OR $include_emergency)
-  AND all(x IN nodes(chain)[1..-1] WHERE x.active)
+MATCH chain = (u)<-[l:BUYS_FROM WHERE l.availability = 'P' OR $include_emergency]-{0,3}(b:Utility)
+WHERE all(x IN nodes(chain)[1..-1] WHERE x.active)
   AND (size(relationships(chain)) = 0 OR b.active)
   AND size(relationships(chain)) <= $max_sales
 WITH river, b, u, r, size(relationships(chain)) AS depth, [n IN nodes(chain) | n.pwsid] AS sales
@@ -70,7 +70,8 @@ RETURN b.pwsid AS pwsid, b.name AS name, b.population AS people,
        r.tidal AS tidal, r.pool AS pool, r.tidal_from_km AS tidal_from_km,
        [$start_id] + r.segs + [r.intake] + sales AS path,
        depth = 0 OR all(y IN [(b)-[l:BUYS_FROM]->(x:Utility) WHERE l.availability = 'P' OR $include_emergency | x.pwsid]
-                        WHERE y IN river) AS conservative
+                        WHERE y IN river) AS conservative,
+       b.own_source AS own_source
 ORDER BY sales_deep, river_km, sales
 ```
 

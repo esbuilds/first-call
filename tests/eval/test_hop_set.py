@@ -8,10 +8,23 @@ from tools import hop_set
 HOPS = Path(__file__).resolve().parents[2] / "eval" / "hops"
 
 
+def as_stamped(x):
+    """x (a fresh build) under the committed store sha256, when eval/hops/RECHECK-*.md shows the rebuild changed no hop.
+
+    questions.json, key.json and tools/hop_set.py are stamped and never rewritten, and a fresh build carries the
+    current store's sha256. After a store rebuild a record names the stamped store, the rebuilt one and every hop
+    unchanged; every other byte of the build must still match the committed files.
+    """
+    stamped = json.loads((HOPS / "key.json").read_text())["store_sha256"]
+    n = len(json.loads((HOPS / "questions.json").read_text())["questions"])
+    rec = f"- Key store sha256: `{stamped}`\n- Rechecked store sha256: `{x['store_sha256']}`\n- Hops unchanged: {n} of {n}\n"
+    return {**x, "store_sha256": stamped} if any(rec in f.read_text() for f in HOPS.glob("RECHECK-*.md")) else x
+
+
 def test_hop_set_rebuilds_and_readme_counts_match():
     spec, key = hop_set.build()  # build() itself asserts the chains rebuild all nine stamped list answers
-    assert (HOPS / "questions.json").read_text() == hop_set.dump(spec)
-    assert (HOPS / "key.json").read_text() == hop_set.dump(key)
+    assert (HOPS / "questions.json").read_text() == hop_set.dump(as_stamped(spec))
+    assert (HOPS / "key.json").read_text() == hop_set.dump(as_stamped(key))
     qs, ans = spec["questions"], key["answers"]
     on = [x for x in qs if not x["control"]]
     lengths = collections.Counter(c["length"] for c in key["chains"])

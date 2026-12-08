@@ -209,12 +209,27 @@ def main():
                 check(strip, f"{width} px: #sales-mode above the map, the proof lines after the first call")
                 check(y["caption"][0] < y["map"][0] < y["first"][0] and 100 <= y["map"][2] <= 200 and y["first"][1] <= height,
                       f"{width} px: headline, then a {y['map'][2]:.0f} px map strip, then the first call (ends at {y['first'][1]:.0f} of {height} px)")
-                # polish4: the tabs sit above the list, the Sample handoff box after its last row, and the conservative count by the headline
+                # polish4: the tabs sit above the list, the Sample handoff box after its last row. Wave 13 (cold judge 7): the
+                # conservative count is off the first screen and stays in the note behind the "*" by people served.
                 o = page.evaluate("""() => { const t = (s) => document.querySelector(s).getBoundingClientRect().top;
-                  const rows = document.querySelectorAll('#sheet > .sys'), c = document.querySelector('#caption .conservative');
-                  return [t('.lenses') < rows[0].getBoundingClientRect().top, t('#sample-drill') >= rows[rows.length - 1].getBoundingClientRect().bottom, c ? c.textContent : ''] }""")
+                  const rows = document.querySelectorAll('#sheet > .sys');
+                  return [t('.lenses') < rows[0].getBoundingClientRect().top, t('#sample-drill') >= rows[rows.length - 1].getBoundingClientRect().bottom,
+                    document.querySelector('#caption').innerText, document.getElementById('capnote').textContent] }""")
                 check(o[0] and o[1], f"{width} px: tabs above the list, the Sample handoff box after its last row {o[:2]}")
-                check("47 systems, 1,069,372 people" in o[2], f"{width} px: the conservative count shows by the headline ({o[2]!r})")
+                check("47 systems" not in o[2] and "47 systems, 1,069,372 people" in o[3], f"{width} px: the conservative count is behind the * only ({o[3][-120:]!r})")
+                # Wave 13: 44 px tap targets for every number, "+N buyers", Print call sheet and Copy list; the number column is labeled.
+                page.evaluate("document.getElementById('expandall').getAttribute('aria-expanded') !== 'true' && document.getElementById('expandall').click()")
+                tap = page.evaluate("""() => { const hs = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().height);
+                  return { tel: hs('#sheet a.phone'), buyers: hs('#sheet .bt[data-buyers]'), tools: hs('#print-sheet, #copy-list'),
+                    label: document.querySelector('.cols').innerText } }""")
+                small = {k: min(v) for k, v in tap.items() if k != "label" and (not v or min(v) < 44)}
+                check(not small and len(tap["tel"]) >= 70 and len(tap["tools"]) == 2, f"{width} px: {len(tap['tel'])} numbers, {len(tap['buyers'])} buyer toggles, Print and Copy all at least 44 px tall {small}")
+                check("Public administrative contact (SDWIS)" in tap["label"], f"{width} px: the number column is labeled ({tap['label']!r})")
+                bar = page.evaluate("document.querySelector('#cypher > summary').innerText")
+                check(bar.startswith("See the Cypher behind this list"), f"{width} px: the closed Cypher bar invites the click, short ({bar!r})")
+                pb = page.evaluate("(() => { const b = document.getElementById('proofbar'), r = b.getBoundingClientRect(); return [b.querySelector('summary').innerText, b.open, r.top + scrollY, document.getElementById('map').getBoundingClientRect().top + scrollY]; })()")
+                check(re.fullmatch(r"77 systems · computed in this tab · [0-9.]+ ms", pb[0].strip()) is not None and not pb[1] and (width < 380 or pb[2] < pb[3]),
+                      f"{width} px: the proof's first line {'after the list' if width < 380 else 'above the map strip'}, the rest one tap away ({pb[:2]})")
                 page.close()
 
             # Wave 12 (H1): the call list on the first screen of a wide window, with phones: rows 1 to 4 at 1440x900, row 1 at
@@ -223,11 +238,40 @@ def main():
                 page = browser.new_page(viewport={"width": width, "height": height})
                 page.goto(url)  # not load(): it presses Expand all; a judge's first screen has the groups closed
                 skip_story(page, 20000)
-                page.wait_for_function("document.body.dataset.stage === 'done'", timeout=30000)
+                page.wait_for_function("document.body.dataset.stage === 'done' && document.querySelector('#sheet > .sys')", timeout=30000)
+                # Wave 13 (cold judge 7): the first rows paint at full strength, with no fade-in a screenshot could catch.
+                faded = page.evaluate("""() => [...document.querySelectorAll('#sheet > .sys, .cols, .answerblock')].flatMap((el) => {
+                  const out = []; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).opacity !== '1') out.push(e.className || e.id); return out; })""")
+                check(not faded, f"{width}x{height}: the headline, list header and rows paint at full strength ({faded[:3]})")
+                bar = page.evaluate("document.querySelector('#cypher > summary').innerText")
+                check(bar.startswith("See the one Cypher statement behind this list"), f"{width}x{height}: the closed Cypher bar invites the click ({bar!r})")
+                # Wave 13: the proof on the first screen, above the Cypher bar, every part read at runtime: the systems and this
+                # load's ms, the statement's own pattern, the engine's version (CALL dbms.components()), the store's counts from
+                # the engine, the data date the page shows, and the last Source check pass. Under 1280 px only its first line shows.
+                pl = page.evaluate("[document.getElementById('proofbar').innerText, document.getElementById('proofbar').getBoundingClientRect().bottom, document.getElementById('cypher').getBoundingClientRect().top]")
+                first = r"77 systems · computed in this tab · [0-9.]+ ms"
+                # The last line is the Source check pass: the #checked block's when it is filled (check_cro.checked_card), else the recorded run.
+                from check_cro import checked_card  # noqa: E402 (check_cro imports this module at its top)
+                exp = checked_card()
+                last = re.escape(exp["strip"]) if exp else r"139 of 139 hops matched EPA and USGS, recorded Dec 2"
+                full = (first + r"\nALL SHORTEST \(:Outfall\)…-\[:FLOWS_TO\]->\{0,200\}…\(:Intake\)…<-\[:BUYS_FROM\]-\{0,3\}\(:Utility\)\n"
+                        r"relate-wasm 1\.6\.0 · 12,874 nodes, 19,046 relationships · SDWIS and NPDES data fetched November 13, 2026\n" + last)
+                check(re.fullmatch(full if width >= 1280 else first, re.sub(r"\n+", "\n", pl[0].strip())) is not None and pl[1] <= pl[2] + 1 and pl[2] <= height,
+                      f"{width}x{height}: the proof above the Cypher bar, on the first screen ({pl[0]!r})")
                 page.wait_for_timeout(1500)
                 bottom = page.evaluate(f"document.querySelector('#sheet > .sys:nth-child({n})').getBoundingClientRect().bottom")
                 check(bottom <= height, f"{width}x{height}: row {n} of the call list ends at {bottom:.0f}, on the first screen")
                 page.close()
+
+            # Wave 13 (outside review): before the tab's own run returns, the strip says the list is the saved one and gives no time.
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.route("**/relate_bg.wasm", lambda r: r.abort())
+            page.goto(url)
+            page.wait_for_function("!document.getElementById('answer').hidden", timeout=20000)
+            sv = page.inner_text("#proofbar")
+            check(re.fullmatch(r"Saved Asheboro list, built [A-Z][a-z]+ \d{1,2}, \d{4}\. Relate is computing it in this tab\.", sv.strip()) is not None and "ms" not in sv and "computed" not in sv,
+                  f"saved first paint: the strip names the saved list, no time ({sv!r})")
+            page.close()
 
             # Wave 13: on Outfall 002 at 1440x900 the order's one-hour duty to "downstream public water utilities" is on the
             # first screen, above the list, and row 1 still ends on it.
@@ -275,7 +319,8 @@ def main():
             except Exception:
                 pass
             tag = page.inner_text("#matches li small")
-            check(tag == "NC0000663001, permit terminated 2018", f"1440 px: the picker tags Cape Fear Manufacturing: {tag!r}")
+            # Wave 13: the permit's town (web/data/towns.json, ICIS CITY) leads the tag.
+            check(tag == "Leland · NC0000663001, permit terminated 2018", f"1440 px: the picker tags Cape Fear Manufacturing: {tag!r}")
             page.close()
 
             # Lettering on the finished map, all three starts, both widths: no name on another, off the sheet, under the

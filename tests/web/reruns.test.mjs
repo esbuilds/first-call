@@ -3,8 +3,10 @@
 // on relate-wasm 1.6.0, 205 of 209 same rows in the same order; run 1 q17/4 and run 3 q16/6 same rows in another order
 // (no ORDER BY), run 2 q24/3 other rows (LIMIT with no ORDER BY), run 3 q23/1 refused at the engine's 256 MB value
 // limit (an unanchored walk), and those four are the only ones the file carries a note for.
-// ponytail: the stop here is 15 s, not the page's 5 s: npm test runs files side by side, and the slowest statement that
-// finishes (2.9 s alone) could cross 5 s under that load. The unanchored walk is refused by the engine either way.
+// ponytail: the stop here is 30 s (60 s when CI is set), not the page's 5 s: npm test runs files side by side, and the slowest
+// statement that finishes (2.9 s alone) crossed 15 s once with two builders' test runs on one machine (q19/3, Dec 8); a
+// shared CI runner can be slower still. The unanchored walk is refused by the engine at about 5 s either way. The page's
+// own stop (EDIT_STOP_MS) is unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,7 +16,7 @@ import { rerunAll, rerunLines, rowsHash } from "../../web/eval.js";
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url));
 const file = JSON.parse(read("web/data/reruns.json"));
-const STOP_MS = 15000;
+const STOP_MS = process.env.CI ? 60000 : 30000;
 const workerData = { wasm: read("web/vendor/relate-wasm/relate_bg.wasm"), graph: JSON.parse(read("web/data/graph.json")) };
 
 let w = null;
@@ -59,9 +61,9 @@ test("Rerun all: 205 of 209 same rows in the same order; the other four are name
   assert.equal(rerunLines(file, { same: 205, other: [], stopped: [{ ...out.failed[0] }], failed: [] })[1], `Run 3, question 23, statement 1 was stopped at 5 s. ${q23}`);
 });
 
-test("recorded statements still can't write: a write, a write inside CALL { }, and any other procedure are refused", async () => {
+test("recorded statements still can't write: a write, a write inside CALL { }, and a write procedure are refused", async () => {
   const db = await openDb({ ...workerData, queries: {} });
-  for (const cypher of ["CREATE (:Seg {id: 'x'})", "MATCH (s:Seg {id: 's8869838'}) CALL { WITH s SET s.km = 0 } RETURN 1", "CALL db.labels() YIELD label RETURN label"]) {
+  for (const cypher of ["CREATE (:Seg {id: 'x'})", "MATCH (s:Seg {id: 's8869838'}) CALL { WITH s SET s.km = 0 } RETURN 1", "CALL db.createLabel('Probe')"]) {
     const r = await db.editRun(cypher, {}, { recorded: true });
     assert.equal(r.ok, false, cypher);
     assert.equal(r.refused, true, cypher);

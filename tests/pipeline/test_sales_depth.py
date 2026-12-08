@@ -37,10 +37,9 @@ def run(con, statement, depth):
 
 @pytest.mark.parametrize("depth,systems,people", PINNED)
 def test_asheboro_at_each_sales_depth(con, depth, systems, people):
-    bound = "(u)<-[:BUYS_FROM]-{0,3}(b:Utility)"
     statement = QUERIES["call_list_one"]
-    assert statement.count(bound) == 1
-    deep = statement.replace(bound, "(u)<-[:BUYS_FROM]-{0,5}(b:Utility)")
+    deep = sales_depth.deep_statement()  # only the sales chain's bound raised, {0,3} to {0,5}
+    assert deep.replace(sales_depth.BOUND5, sales_depth.BOUND3) == statement
     n, p, pwsids = run(con, deep, depth)
     assert (n, p) == (systems, people)
     if depth <= 3:  # the shipped statement gives the same systems at the depths it can reach

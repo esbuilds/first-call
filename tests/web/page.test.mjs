@@ -337,7 +337,7 @@ test("one proof row: only Oak Island's sale from Brunswick County carries a publ
 
 test("the first screen says what the page is for, and the finished card keeps the story one press away", () => {
   const app = read("web/app.js"), html = read("web/index.html");
-  assert.ok(html.includes('<p class="purpose">For the duty officer after a discharge into a river: every water system downstream and every system that buys water from them, in the order the water arrives.</p>\n      <p class="incline" id="incline" hidden></p>\n      <p class="answer-head"'), "no purpose line above the figures");
+  assert.ok(html.includes('<p class="purpose">For the duty officer after a discharge into a river: each system downstream, in the order the river reaches its intake, and each system that buys from them.</p>\n      <p class="incline" id="incline" hidden></p>\n      <p class="answer-head"'), "no purpose line above the figures");
   assert.ok(html.includes('<p class="gloss">Relate is Neo4j\'s embedded graph database; here it runs inside this tab.</p>'), "no line on what Relate is");
   assert.ok(app.includes('<button type="button" class="bt" data-play>Play it step by step</button>') && /setCaption\("done", `\$\{playHead\(\)\}\n/.test(app), "the finished card has no Play it step by step");
   assert.ok(app.includes('if (e.target.closest("[data-play]") && view) show(view.start, { at: { lat: view.lat, lon: view.lon } });'), "Play it step by step does not replay this start's story");
@@ -351,7 +351,7 @@ test("the list prints and copies as a call sheet, its numbers dial, and its hour
   assert.ok(html.includes('.cols::after { content: "Called / time / reached"; }'), "the printed sheet has no column to note each call");
   assert.ok(app.includes('`<a class="phone" href="${telHref(r)}">'), "the numbers are not tel: links");
   assert.ok(html.includes('Hours<span class="wide">, <span id="hours-basis">mean annual flow</span></span>') && app.includes('$("hours-basis").textContent = hoursBasis(false);'), "the column header does not name the hours' basis");
-  assert.ok(app.includes('["Order", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\\t")'), "Copy list has no header row with Buys from");
+  assert.ok(app.includes('["No.", "Buyer no.", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\\t")'), "Copy list has no header row with Buys from");
   assert.ok(app.includes('say("Diesel in North Buffalo Creek, Greensboro"') && app.includes('say("Sewer overflow to Thorntons Creek, Coats"'), "an incident preset does not name itself above the figures");
 });
 

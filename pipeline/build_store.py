@@ -61,7 +61,7 @@ from pipeline.intakes import UNSNAPPED, load_intakes, snap_intakes
 from pipeline.nhd import basin, bridge_gaps, downstream_edges, load_reaches
 from pipeline.permits import load_outfalls
 from pipeline.queries import QUERIES, pin_offset, radius_contrast
-from pipeline.sdwa import load_sales, load_utilities
+from pipeline.sdwa import load_sales, load_utilities, source_tags
 from pipeline.flow import GAUGES, assign as assign_gauges, fetch_gauge, readings
 from pipeline.segments import merge_segments
 
@@ -93,8 +93,10 @@ RIVER_TOLERANCE = 0.001
 OUTLINE_TOLERANCE = 0.005
 # The relate CLI compacts the store: `relate clone` rewrites it from its checkpoint without the
 # load's write-ahead log (about 20 MB down to about 1 MB). The Python package has no clone call.
-# The CLI's version must read what the Python package writes: relate-db 1.1.0 stores need CLI 1.1.0 or later
-# (CLI 1.0.1 fails with "Parquet error: Could not parse metadata"). RELATE_CLI in the environment overrides.
+# The CLI's version must read what the Python package writes: relate-db 1.6.0 writes snapshot version 9, which
+# needs CLI 1.6.0 (CLI 1.3.0 fails with "unsupported snapshot version 9"; relate-db 1.1.0 stores needed CLI 1.1.0 or
+# later). The committed store was built by relate-db 1.1.0 and CLI 1.3.0, so it opens in CLI 1.1 or later
+# (docs/relate.md, "Store versions"). RELATE_CLI in the environment overrides.
 RELATE_CLI = os.environ.get("RELATE_CLI") or shutil.which("relate") or str(Path.home() / ".local" / "bin" / "relate")
 
 # Key property of each node label, and (from label, to label) of each relationship type.
@@ -141,14 +143,16 @@ def _r(x: float | None, nd: int = 4) -> float | None:
 
 
 def load_statements(schema: dict, rels_with_props: set[str]) -> dict:
-    """Cypher that loads graph.json: indexes first, then one UNWIND statement per label and type.
+    """Cypher that loads graph.json: constraints and indexes first, then one UNWIND statement per label and type.
 
-    Run each node statement with {rows: <a batch of graph.json nodes[label]>} and each rel
-    statement with {rows: <a batch of rels[type]>}. Rel rows are {a, b} endpoint keys plus
-    p, the property map (absent for types without properties).
+    Each node key is a uniqueness constraint, so a duplicated key fails the load instead of doubling
+    rows; the engine backs each constraint with a range index of the same name, which the rel
+    statements' MATCH on the key uses. Run each node statement with {rows: <a batch of graph.json
+    nodes[label]>} and each rel statement with {rows: <a batch of rels[type]>}. Rel rows are {a, b}
+    endpoint keys plus p, the property map (absent for types without properties).
     """
     keys = schema["nodes"]
-    idx = [f"CREATE INDEX {label.lower()}_{key} IF NOT EXISTS FOR (n:{label}) ON (n.{key})"
+    idx = [f"CREATE CONSTRAINT {label.lower()}_{key} IF NOT EXISTS FOR (n:{label}) REQUIRE n.{key} IS UNIQUE"
            for label, key in keys.items()]
     idx += [f"CREATE FULLTEXT INDEX {label.lower()}_{prop}_ft IF NOT EXISTS FOR (n:{label}) ON EACH [n.{prop}]"
             for label, prop in schema["fulltext"].items()]
@@ -241,6 +245,7 @@ def assemble(bbox=BBOX) -> tuple[dict, dict, dict]:
         raise SystemExit(f"intake PWSIDs not in SDWIS: {missing}")
     pwsids = {i["pwsid"] for i in intakes} | {s["buyer"] for s in sales} | {s["seller"] for s in sales}
     utilities = [sdwis.get(p) or {"pwsid": p, "name": p, "phone": None, "phone_ext": None} for p in sorted(pwsids)]
+    tags = source_tags(pws_csv, fac_csv)
 
     facilities, permits = {}, {}
     for o in outfalls:
@@ -261,7 +266,8 @@ def assemble(bbox=BBOX) -> tuple[dict, dict, dict]:
         "Intake": [{"id": i["id"], "name": i["name"], "pwsid": i["pwsid"], "lat": i["lat"], "lon": i["lon"],
                     "availability": i["availability"], "comid": snapped.get(i["id"])}
                    for i in sorted(intakes, key=lambda i: i["id"])],
-        "Utility": utilities,
+        # own_source and primary_source (pipeline/sdwa.py source_tags) ride on the nodes only; utilities.json keeps its fields.
+        "Utility": [{**u, **tags.get(u["pwsid"], {})} for u in utilities],
         "Gauge": [{"site": g["site"], "name": g["name"], "ix": ix, "comid": g["comid"], "lat": g["lat"], "lon": g["lon"],
                    "qa_cfs": g["qa_cfs"], "da_sqmi": g["da_sqmi"]} for ix, g in enumerate(gauges)],
         "Reading": [{"id": f'{g["site"]}:{r["date"]}', **r} for g in gauges for r in readings(g)],

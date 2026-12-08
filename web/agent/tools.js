@@ -65,7 +65,7 @@ export const TOOLS = [
   },
   {
     name: "downstream_call_list",
-    description: "Every drinking-water system downstream of a starting point, in the order the water reaches them, including systems that buy from them, with people served, the clock wording and a breadcrumb for each. Set from, then give that start: from outfall with start_id (a discharge), from utility with utility_pwsid (that utility's river intake: a withdrawal, the utility itself and its own buyers left out), or from point with lat and lon (any point on a stream, such as a proposed site).",
+    description: "Every drinking-water system downstream of a starting point: the systems with a river intake, in the order the river reaches their intakes, and under each one the systems that buy water from it, with people served, the clock wording and a breadcrumb for each. Set from, then give that start: from outfall with start_id (a discharge), from utility with utility_pwsid (that utility's river intake: a withdrawal, the utility itself and its own buyers left out), or from point with lat and lon (any point on a stream, such as a proposed site).",
     strict: true,
     input_schema: {
       type: "object",
