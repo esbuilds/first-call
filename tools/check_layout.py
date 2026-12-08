@@ -15,10 +15,12 @@ What it checks, on the Asheboro call list (77 systems, every buyer list open):
 - 390, 360, 1024, 1100 and 1440 px: the finished map keeps the outfall in view.
 - 390 and 360 px: the answer strip and the headline, then a short map strip (100 to 200 px), then the first call,
   inside the first screen; the proof lines come after it.
-- Asheboro, Greensboro and Coats at 1440 and 390 px: no map name overlaps another, leaves the neatline,
-  sits under the caption, legend or a control, or has lit river under it; Asheboro names its five towns.
+- Asheboro, Greensboro, Coats and Outfall 002 at 1440, 390 and 360 px: no map name overlaps another, leaves the neatline,
+  sits under the caption, legend or a control, or has lit river under it; Asheboro names its five towns at 1440, and
+  under 600 px the strip names only the town nearest the start and Wilmington.
 - 390 px, a pin at NC DEQ report 202601763 in Durham: the incident block names Sandy Creek and its metres,
   and warns that a closer stream is not in this river network.
+- Outfall 002 at 1440x900: the consent order's one-hour duty line sits on the first screen above row 1, and row 1 ends on it.
 - Print (US letter): no cell runs into its neighbour or out of its column, the sheet is two pages,
   and every buyer row keeps a space or newline before "buys from" (print makes the note inline).
 - The eval board (eval.html) at 1440 and 390 px: the recorded answers paint within 2 s of navigation,
@@ -155,6 +157,7 @@ LABELS = """() => {
   return out;
 }"""
 TOWNS = ["Asheboro", "Sanford", "Fayetteville", "Wilmington", "Raleigh"]
+PLACES = TOWNS + ["Greensboro", "Lillington", "Dunn"]  # data/places.json
 
 
 def start_in_view(page):
@@ -226,6 +229,20 @@ def main():
                 check(bottom <= height, f"{width}x{height}: row {n} of the call list ends at {bottom:.0f}, on the first screen")
                 page.close()
 
+            # Wave 13: on Outfall 002 at 1440x900 the order's one-hour duty to "downstream public water utilities" is on the
+            # first screen, above the list, and row 1 still ends on it.
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(f"http://127.0.0.1:{args.port}/?start=NC0003573002")
+            skip_story(page, 20000)
+            page.wait_for_function("document.body.dataset.stage === 'done'", timeout=30000)
+            page.wait_for_timeout(1500)
+            d = page.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+              const duty = document.querySelector('#casecard .case-duty');
+              return [duty ? duty.textContent : '', duty ? r('#casecard .case-duty').top : -1, duty ? r('#casecard .case-duty').bottom : 1e9, r('#sheet > .sys:first-child').top, r('#sheet > .sys:first-child').bottom] }""")
+            check("downstream public water utilities" in d[0] and "one (1) hour" in d[0] and 0 <= d[1] and d[2] <= d[3] and d[4] <= 900,
+                  f"Outfall 002, 1440x900: the one-hour duty at {d[1]:.0f} to {d[2]:.0f}, above row 1, which ends at {d[4]:.0f}")
+            page.close()
+
             # map.fit once framed empty river here: a padding option that left no map won the zoom comparison.
             for width, height in ((1024, 800), (1100, 800)):
                 page = browser.new_page(viewport={"width": width, "height": height})
@@ -263,8 +280,9 @@ def main():
 
             # Lettering on the finished map, all three starts, both widths: no name on another, off the sheet, under the
             # furniture or on the lit river; on the Asheboro sheet the five towns of the story are all named.
-            for name, start in (("Asheboro", "NC0026123001"), ("Greensboro", "pin:36.08587,-79.79704"), ("Coats", "pin:35.40662,-78.68063")):
-                for width, height in ((1440, 900), (390, 844)):
+            # Wave 13: under 600 px the map names only the town nearest the start and Wilmington (Outfall 002 added).
+            for name, start in (("Asheboro", "NC0026123001"), ("Greensboro", "pin:36.08587,-79.79704"), ("Coats", "pin:35.40662,-78.68063"), ("Outfall 002", "NC0003573002")):
+                for width, height in ((1440, 900), (390, 844), (360, 800)):
                     page = browser.new_page(viewport={"width": width, "height": height})
                     page.goto(f"http://127.0.0.1:{args.port}/?start={start}")
                     skip_story(page, 20000)
@@ -272,9 +290,14 @@ def main():
                     lab = page.evaluate(LABELS)
                     bad = lab["overlaps"] + lab["outside"] + lab["covered"] + lab["lit"]
                     check(not bad, f"{name}, {width} px: {len(lab['names'])} names clear of each other, the sheet edge, the furniture and the lit river {bad}")
-                    if name == "Asheboro":
+                    if name == "Asheboro" and width == 1440:
                         missing = [t for t in TOWNS if t not in lab["names"]]
                         check(not missing, f"{name}, {width} px: the five towns are named {missing}")
+                    towns = sorted(n for n in lab["names"] if n in PLACES)
+                    if name == "Asheboro" and width < 600:
+                        check(towns == ["Asheboro", "Wilmington"], f"{name}, {width} px: the strip names Asheboro and Wilmington only {towns}")
+                    if name == "Outfall 002" and width < 600:
+                        check(towns == ["Fayetteville", "Wilmington"], f"{name}, {width} px: the strip names Fayetteville and Wilmington only {towns}")
                     page.close()
 
             # A hand pin names the stream it took and the metres to it: NC DEQ report 202601763 ("Ellerbe Creek",

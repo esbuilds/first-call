@@ -360,10 +360,10 @@ test("the Outfall 002 card: Eric's naming, the order's own words, two dates kept
   // The menu and the headline describe the start; the company's name is the order's own, in its source line only.
   assert.ok(html.includes('<button class="btn" id="chemours" aria-pressed="false">Outfall 002, 2019 consent order</button>'), "no menu entry");
   assert.ok(app.includes('headline: "Outfall 002 under a 2019 NC consent order"') && app.includes('party: "The Chemours Company FC, LLC, Fayetteville Works"'));
-  assert.ok(app.includes("Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15:"), "the source line does not name the order and its party");
+  assert.ok(app.includes("Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15."), "the source line does not name the order and its party");
   assert.ok(!/Chemours (Fayetteville|Company FC)/.test(html), "the company is named outside the source line");
   assert.ok(app.includes('quote: "Chemours shall provide notice to downstream public water utilities, DEQ, and Cape Fear River Watch within one (1) hour of knowledge of the condition.'), "the order is not quoted");
-  assert.ok(app.includes('paragraph 15: "${esc(CASE_002.excerpt)}" The order names no utilities; it has the company keep its own contact list, updated from DEQ.</p>') && app.includes("<summary>Paragraph 15's notice duty, in full</summary>"), "the excerpt, or the full duty one press in, is missing");
+  assert.ok(app.includes('<p class="case-duty">"${esc(CASE_002.excerpt)}"</p>') && app.includes('paragraph 15. The order names no utilities; it has the company keep its own contact list, updated from DEQ.</p>') && app.includes("<summary>Paragraph 15's notice duty, in full</summary>"), "the excerpt, or the full duty one press in, is missing");
   assert.ok(app.includes('text: "October 6, 2017: a spill at the plant, described by NC DEQ on November 16, 2017"') && app.includes("<li>This list: the graph as of ${esc(dataDate())}</li>"), "the two dates are not kept apart");
   assert.ok(app.includes("Rerun the statement: river only, then with water sales") && app.includes("The river stops at the supplier") && app.includes("A sale record reaches the buyer"));
   assert.ok(!/ng\/L|GenX levels|not notified/.test(app), "a level or a notification claim on the page");

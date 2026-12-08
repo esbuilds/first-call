@@ -64,7 +64,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     places = d.places.map((p) => {
       const m = L.marker([p.lat, p.lon], { pane: "lettering", interactive: false, keyboard: false,
         icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<span class="place" aria-hidden="true">${esc(p.name)}</span>` }) }).addTo(map);
-      return { span: m.getElement().firstChild, optional: !!p.optional };
+      return { span: m.getElement().firstChild, optional: !!p.optional, ll: [p.lat, p.lon], name: p.name };
     });
   }
   const litLines = []; // [lat, lon] lines of the lit river, which no name may cross
@@ -129,8 +129,14 @@ export function createMap(el, { nc, rivers, intakes }) {
         }
       }
     };
+    // A phone map is a strip under 200 px tall: it names only the town nearest the start and Wilmington, at the mouth.
+    const startAt = litLines[0] && map.latLngToContainerPoint(litLines[0][0]);
+    const far = (p) => map.latLngToContainerPoint(p.ll).distanceTo(startAt);
+    const nearest = startAt && places.reduce((a, p) => (far(p) < far(a) ? p : a));
+    const shown = box.width >= 600 ? places : places.filter((p) => p === nearest || p.name === "Wilmington");
+    for (const p of places) if (!shown.includes(p)) p.span.style.visibility = "hidden";
     // Each town's dot is taken too, though its own name may sit beside it.
-    for (const p of places) { const r = local(p.span.parentElement.getBoundingClientRect()); taken.push({ ...grow({ ...r, r: r.l, b: r.t }, 5), span: p.span }); }
+    for (const p of shown) { const r = local(p.span.parentElement.getBoundingClientRect()); taken.push({ ...grow({ ...r, r: r.l, b: r.t }, 5), span: p.span }); }
 
     // A river name: windows along the smoothed river, flattest first, the name on a gentle quadratic through each
     // window's ends and middle (on the wiggly line itself an offset name bunches inside each bend and spreads past
@@ -176,8 +182,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     // The towns of the story first (rivers have fewer spots, but a missing town is worse), then the start river, then
     // the other rivers, each at normal spacing before tight; then the optional towns. The start river may also drop
     // to 85%, bow more and stand further off, and looks first nearest the start.
-    const startAt = litLines[0] && map.latLngToContainerPoint(litLines[0][0]);
-    places.filter((p) => !p.optional).forEach((p) => town(p.span));
+    shown.filter((p) => !p.optional).forEach((p) => town(p.span));
     for (const w of [...waters].sort((a, b) => (b === startWater) - (a === startWater))) {
       const pts = resample(w.line.map((x) => map.latLngToContainerPoint(x)), 6);
       const R = 6; // smooth over +-36 px, then space the points evenly again
@@ -193,7 +198,7 @@ export function createMap(el, { nc, rivers, intakes }) {
       });
       if (!set) w.text.style.display = "none";
     }
-    places.filter((p) => p.optional).forEach((p) => town(p.span));
+    shown.filter((p) => p.optional).forEach((p) => town(p.span));
   }
   let pending = 0;
   const later = () => { clearTimeout(pending); pending = setTimeout(relabel, 200); };
@@ -201,7 +206,9 @@ export function createMap(el, { nc, rivers, intakes }) {
   map.on("moveend", () => { svg.style.visibility = ""; relabel(); });
   map.on("resize", later);
   document.fonts?.ready.then(relabel);
-  L.control.scale({ position: "bottomright", maxWidth: 120 }).addTo(map);
+  // ponytail: sized once, by the map's width at load; a window dragged across 600 px keeps the first size.
+  const phone = el.clientWidth < 600;
+  L.control.scale({ position: "bottomright", maxWidth: phone ? 100 : 120, imperial: !phone }).addTo(map);
 
   const intakeMarks = new Map();
   for (const f of intakes.features) {

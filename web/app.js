@@ -2534,9 +2534,10 @@ function renderCase() {
   const card = $("casecard");
   card.hidden = !isChemours();
   if (card.hidden) return;
-  // Short enough that this start's first rows still show at 1440: the excerpt beside its source line, the full duty one press in.
+  // Short enough that this start's first rows still show at 1440: the duty first, in the order's words, then its source; the full duty one press in.
   card.innerHTML = `<h2>${esc(CASE_002.headline)}</h2>
-    <p class="case-src"><a href="${CASE_002.orderUrl}" target="_blank" rel="noopener">Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15: "${esc(CASE_002.excerpt)}" The order names no utilities; it has the company keep its own contact list, updated from DEQ.</p>
+    <p class="case-duty">"${esc(CASE_002.excerpt)}"</p>
+    <p class="case-src"><a href="${CASE_002.orderUrl}" target="_blank" rel="noopener">Feb 25, 2019 Consent Order, ${esc(CASE_002.party)}</a>, paragraph 15. The order names no utilities; it has the company keep its own contact list, updated from DEQ.</p>
     <ul class="case-dates"><li><a href="${CASE_002.spill.url}" target="_blank" rel="noopener">${esc(CASE_002.spill.text)}</a></li>
       <li>This list: the graph as of ${esc(dataDate())}</li></ul>
     <p><button type="button" class="bt" data-case-rerun>Rerun the statement: river only, then with water sales</button></p>
