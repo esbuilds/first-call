@@ -9,13 +9,14 @@
 // are not tried.
 //
 // This runs on its own copy of the store (a Worker's, or a test's), never the page's: it really takes the
-// relationships away (TAKE) and puts them back with the store's own load statement (graph.load.rels), and
-// asks call_list_one, unchanged, after each one.
+// relationships away (TAKE) inside a relate-wasm 1.6.0 transaction, and asks call_list_one, unchanged, after
+// each one. A take the list needs is rolled back; one it doesn't need is committed.
 //
-// ponytail: DELETE and put back, not a $cut list in the statement. On relate-wasm 1.5.0 a WHERE after
+// ponytail: DELETE in a transaction, not a $cut list in the statement. On relate-wasm 1.5.0 a WHERE after
 // ALL SHORTEST is applied to the shortest paths already picked (cut the short side of a braid and the long
 // side is lost); any predicate inside the {0,200} quantifier, and allShortestPaths with a WHERE once a cut
-// leaves a target unreachable, each run past 20 s. Switch to a $cut statement if Relate filters during the search.
+// leaves a target unreachable, each run past 20 s. relate-wasm 1.6.0 filters during the search (#1270), so a $cut
+// statement is possible now; it would need a key on each river link (docs/relate.md), so it is not done here.
 
 import { esc } from "./esc.js";
 import { pinOffset } from "./calllist.js";
@@ -36,14 +37,6 @@ export async function take(db, cands) {
   for (const type of Object.keys(TAKE)) {
     const rows = cands.filter((c) => c.type === type).map((c) => ({ a: c.rel.a, b: c.rel.b }));
     if (rows.length) await db.query(TAKE[type], { rows });
-  }
-}
-
-/** Put cands back with the store's own load statements, properties and all. */
-export async function putBack(db, cands) {
-  for (const type of Object.keys(TAKE)) {
-    const rows = cands.filter((c) => c.type === type).map((c) => c.rel);
-    if (rows.length) await db.query(db.graph.load.rels[type], { rows });
   }
 }
 
@@ -81,12 +74,28 @@ export function pathKeys(rows) {
 }
 
 /**
+ * The list with c taken away, inside a transaction that is always rolled back (finally), so the store is as it was.
+ * A failed statement leaves the transaction failed; rollback() is what clears it.
+ */
+export async function listWithout(db, list, c) {
+  db.begin();
+  try {
+    await take(db, [c]);
+    return await listRows(db, list);
+  } finally {
+    db.rollback();
+  }
+}
+
+/**
  * Rollback deletion over cands, in order, on db's own store. Returns {kept, runs, base}: kept is the minimal
  * set, base the full list's rows. The store is left holding only kept of the candidates.
  * A candidate that no row's path uses is taken away without a run: every row keeps its path, so every system
  * stays, and taking a relationship away never adds one. That is the answer the plain method gives, with one
  * run per relationship on a path instead of one per relationship in the store. Those are taken in batches,
  * just before the next run.
+ * A candidate that is run is taken inside a transaction: committed when the answer stays the same, rolled back
+ * when it changes (so it stays in the store and is kept).
  * onEach(i, n, runs) is awaited after each run (the Worker posts progress there).
  */
 export async function holdsUp(db, list, cands, { onEach = null } = {}) {
@@ -102,29 +111,32 @@ export async function holdsUp(db, list, cands, { onEach = null } = {}) {
       pending.push(c);
       continue;
     }
-    pending.push(c);
     await take(db, pending);
     pending = [];
-    const rows = await listRows(db, list);
-    runs++;
-    if (answerOf(rows) === want) onPath = pathKeys(rows);
-    else {
-      await putBack(db, [c]);
-      kept.push(c);
+    db.begin();
+    let same = false, rows = null;
+    try {
+      await take(db, [c]);
+      rows = await listRows(db, list);
+      runs++;
+      same = answerOf(rows) === want;
+    } finally {
+      if (same) db.commit();
+      else db.rollback();
     }
+    if (same) onPath = pathKeys(rows);
+    else kept.push(c);
     if (onEach) await onEach(i, cands.length, runs);
   }
   await take(db, pending);
   return { kept, runs, base };
 }
 
-/** With only kept left, the list after taking each one away in turn: [{c, rows}], the store put back after each. */
+/** With only kept left, the list after taking each one away in turn: [{c, rows}]. Each take is rolled back. */
 export async function eachTaken(db, list, kept, { onEach = null } = {}) {
   const out = [];
   for (const c of kept) {
-    await take(db, [c]);
-    out.push({ c, rows: await listRows(db, list) });
-    await putBack(db, [c]);
+    out.push({ c, rows: await listWithout(db, list, c) });
     if (onEach) await onEach(out.length - 1, kept.length);
   }
   return out;

@@ -144,7 +144,7 @@ def main():
             page.click("#qedit-remedy")
             page.wait_for_function("/row for row|differ/.test(document.getElementById('qedit-out').textContent) || document.querySelector('#qedit-out .err')", timeout=30000)
             out = page.inner_text("#qedit-out")
-            check("Same 77 rows, row for row." in out and "1,036 db hits" in out, "the remedy example on the saved store: same 77 rows, 1,036 db hits")
+            check("Same 77 rows, row for row." in out and "1,021 db hits" in out, "the remedy example on the saved store: same 77 rows, 1,021 db hits")
             page.click('[data-example="sales"]')
             page.wait_for_function("/rows? ·/.test(document.querySelector('#qedit-out .phead')?.textContent || '')", timeout=15000)
             check(re.match(r"\d+ rows", page.inner_text("#qedit-out .phead")) is not None, "Sales one deep returns rows")

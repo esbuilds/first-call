@@ -22,7 +22,7 @@ const FILES = [
   "vendor/fonts/archivo-latin-wdth-wght.woff2", "vendor/fonts/jetbrains-mono-latin-wght.woff2",
   "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js",
   "vendor/relate-wasm/package.json", "vendor/relate-wasm/relate.js", "vendor/relate-wasm/relate_bg.wasm",
-  "vendor/relate-wasm/snippets/relate-wasm-a53e75858bb6d8c3/js/opfs.js",
+  "vendor/relate-wasm/snippets/relate-wasm-790feba5c64d2149/js/opfs.js",
 ];
 
 self.addEventListener("install", (e) => {

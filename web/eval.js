@@ -428,7 +428,7 @@ export function rerunLines(file, out) {
   return [`${out.same} of ${n} give the same rows, in the same order, in this tab.`,
     ...out.other.map((s) => `${cap(stmtName(s))} gives other rows.${why(s)}`),
     ...out.stopped.map((s) => `${cap(stmtName(s))} was stopped at 5 s.${why(s)}`),
-    ...out.failed.map((s) => `${cap(stmtName(s))} didn't run here: ${s.error}`)];
+    ...out.failed.map((s) => `${cap(stmtName(s))} didn't run here${file.notes[s.id] ? `.${why(s)}` : `: ${s.error}`}`)];
 }
 
 /** run(cypher, params) in the Edit tab's worker (edit-worker.js), ended at EDIT_STOP_MS or a trap and rebuilt for the next. */

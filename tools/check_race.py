@@ -1,6 +1,10 @@
 """The race page in Chrome (tools/race/): both builds load, Run fills all eight cells, every answer is the one asserted.
 
     /usr/bin/python3 tools/check_race.py --engine ~/code/relate-builds/main-699e435-pkg [--port 9042] [--shots DIR]
+    /usr/bin/python3 tools/check_race.py --web [--port 9042] [--shots DIR]
+
+--web checks option (a) instead, web/upstream.html (tools/race/to_web.py): left lane npm 1.5.0, right lane the page's
+own engine, labelled "relate-wasm <version>, the npm release".
 
 At 1440x900 and 390x844: the page loads both lanes cold, Run, then the left lane (the vendored 1.5.0) must read
 Can't / Stopped at 5 s / Stopped at 5 s / Refused and the right lane must answer each case with its `want`
@@ -61,7 +65,13 @@ def main():
     ap.add_argument("--label", default=LABEL)
     ap.add_argument("--port", type=int, default=9042)
     ap.add_argument("--shots", help="write race-before-<w>.png and race-after-<w>.png here")
+    ap.add_argument("--web", action="store_true", help="check web/upstream.html, both lanes from npm")
     args = ap.parse_args()
+    path = "/tools/race/"
+    if args.web:
+        mine = os.path.join(os.path.dirname(HERE), "web", "vendor", "relate-wasm")
+        with open(os.path.join(mine, "package.json")) as f:
+            args.engine, args.label, path = mine, f"relate-wasm {json.load(f)['version']}, the npm release", "/web/upstream.html"
     if not args.engine:
         print("check_race: no --engine (or RACE_ENGINE): skipped")
         return 0
@@ -74,7 +84,7 @@ def main():
             b = p.chromium.launch(channel="chrome")
             for w, h in ((1440, 900), (390, 844)):
                 page = b.new_context(viewport={"width": w, "height": h}).new_page()
-                race, bad = check(page, f"http://127.0.0.1:{args.port}/tools/race/", args.shots, w)
+                race, bad = check(page, f"http://127.0.0.1:{args.port}{path}", args.shots, w)
                 if race["lanes"]["b"]["label"] != args.label:
                     bad.append(f"right lane label {race['lanes']['b']['label']!r}")
                 print(f"{w}: done in {race['totalMs']} ms; " + json.dumps({k: v.get("ms", v.get("shown")) for k, v in race["cells"].items()}))

@@ -7,10 +7,12 @@ import { rowsHash } from "../web/eval.js";
 
 const ROOT = new URL("../", import.meta.url);
 const dir = "eval/web/transcripts/graph";
-// Why the two that don't match in relate-wasm 1.5.0 don't (tests/web/reruns.test.mjs pins that these are the only two).
+// Why the four that don't match in relate-wasm 1.6.0 don't (tests/web/reruns.test.mjs pins that these are the only four).
 const NOTES = {
+  "run1/q17/4": "Same rows, other order: it has no ORDER BY.",
   "run2/q24/3": "It ends in LIMIT 3 with no ORDER BY, so which 3 rows come back isn't fixed.",
-  "run3/q23/1": "It walks FLOWS_TO up to 60 deep from every reach, with no start or end bound; the native CLI finished it inside 10 s.",
+  "run3/q16/6": "Same rows, other order: it has no ORDER BY.",
+  "run3/q23/1": "It walks FLOWS_TO up to 60 deep from every reach, with no start or end bound; relate-wasm 1.6.0 refuses it at about 5 s at its 256 MB limit on one value, and the native CLI finished it inside 10 s.",
 };
 const statements = [];
 for (const run of readdirSync(new URL(dir, ROOT)).sort()) {

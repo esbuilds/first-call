@@ -132,7 +132,9 @@ if (typeof p.snapshots === "string") {
   const pr = await pastRecords(db, p, key, j(`${dir}/${p.snapshots}`));
   out.past = { dates: pr.dates.length, counts: pr.lists.map((l) => l.length) };
 }
-console.log(JSON.stringify(out));
+// relate-wasm 1.5.1+ (1.6.0 too): a Node process that ran supportingRecords stays idle and never exits; the
+// browser is unaffected. Exit once stdout is flushed (a pipe on macOS is asynchronous).
+process.stdout.write(JSON.stringify(out) + "\n", () => process.exit(0));
 """
 
 FAILS = []

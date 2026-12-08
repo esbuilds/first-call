@@ -30,7 +30,8 @@ Vendored code:
 
 | Library | Version | License | File |
 |---|---|---|---|
-| relate-wasm (`@relate/relate-wasm`) | 1.5.0 | Apache-2.0 | `web/vendor/relate-wasm/LICENSE` |
+| relate-wasm (`@relate/relate-wasm`) | 1.6.0 | Apache-2.0 | `web/vendor/relate-wasm/LICENSE` |
+| relate-wasm, the race page's left lane (`web/upstream.html`) | 1.5.0 | Apache-2.0 | `web/vendor/relate-wasm-1.5.0/LICENSE` |
 | Leaflet | 1.9.4 | BSD-2-Clause | `web/vendor/leaflet/LICENSE` |
 | Archivo (variable, width and weight axes) | 2.001 | OFL-1.1 | `web/vendor/fonts/OFL-Archivo.txt` |
 | JetBrains Mono (variable, weight axis) | 2.304 | OFL-1.1 | `web/vendor/fonts/OFL-JetBrainsMono.txt` |

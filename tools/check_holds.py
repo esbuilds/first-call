@@ -58,10 +58,10 @@ const out = { total: Object.values(graph.rels).reduce((n, rs) => n + rs.length, 
   gone: Object.fromEntries(each.map((e) => [e.c.key, base.filter((r) => !e.rows.some((x) => x.pwsid === r.pwsid)).length])) };
 if (extras) {
   const keys = new Set(kept.map((c) => c.key));
-  await h.putBack(db, cands.filter((c) => !keys.has(c.key)));
+  const whole = await openDb({ wasm: read("web/vendor/relate-wasm/relate_bg.wasm"), graph, queries: JSON.parse(read("agent/queries.json")) });
   out.whole = 0;
-  for (const c of kept) { await h.take(db, [c]); if (h.answerOf(await h.listRows(db, list)) !== want) out.whole++; await h.putBack(db, [c]); }
-  const rev = await h.holdsUp(db, list, [...cands].reverse());
+  for (const c of kept) if (h.answerOf(await h.listWithout(whole, list, c)) !== want) out.whole++;
+  const rev = await h.holdsUp(whole, list, [...cands].reverse());
   out.reverse = rev.kept.length;
   out.same = rev.kept.length === keys.size && rev.kept.every((c) => keys.has(c.key));
 }

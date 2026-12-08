@@ -16,7 +16,7 @@ Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got a
 
 Source check sends every hop, live, to the agency that owns it: each water sale must show active in EPA's SDWIS record, each river reach downstream of the start on USGS's network. On Dec 2 all 139 of Asheboro's hops passed, and so did all 879 sale records in the graph.
 
-Four Relate issues found here went upstream with repros; fixes for three are merged in relatedb/relate (#1251, #1270, #1308); none is in a release yet ([the list](docs/relate.md#reported-upstream)).
+Four Relate issues found here went upstream with repros; fixes for three (#1251, #1270, #1308) are released in relate-wasm 1.6.0, which the page runs ([the list](docs/relate.md#reported-upstream)).
 
 To check the Cypher without Relate, 35 lines of plain Python walk `web/data/graph.json` and agree with `call_list_one` on all 759 non-stormwater outfalls, with only pytest:
 
@@ -115,10 +115,10 @@ Load a graph takes your own graph.json, or copies one in from Neo4j, read-only, 
 
 - **Mode: single file.** `store/first-call.rl` (0.97 MB, committed) is the whole graph: 12,874 nodes and 19,046 relationships.
 - **Why this mode.** A judge can open the one file read-only with the `relate` CLI, in Neo4j Browser over Bolt or from a Claude client over MCP ([Neo4j's tools](docs/relate.md#open-it-in-neo4js-tools), [the agent](docs/agent.md)), and the tests run on the same bytes.
-- **In the page.** relate-wasm 1.5.0 can't open `.rl` bytes, so the tab rebuilds the same graph from `web/data/graph.json`, written by the same build; the Edit tab saves it once in the browser (OPFS) and Relate opens that read-only.
+- **In the page.** relate-wasm 1.6.0 can't open `.rl` bytes, so the tab rebuilds the same graph from `web/data/graph.json`, written by the same build; the Edit tab saves it once in the browser (OPFS) and Relate opens that read-only.
 - **Quantified path patterns with `ALL SHORTEST`.** `call_list_one` and the no-clone line in Setup.
 - **The engine's own plan, and your own Cypher.** "Plan" draws the shown statement's `PROFILE` tree. The Edit tab runs your edit of it, read-only: a plan with a write operator is refused.
-- **Rollback deletion in a worker.** Supporting records deletes each relationship on a store copy and recreates it when the list changes. Fixes for the two Relate gaps behind this are merged, not released ([issues](docs/relate.md#reported-upstream)).
+- **Rollback deletion in a worker.** Supporting records deletes each relationship on a store copy inside a transaction and rolls it back when the list changes: `rollback()`, released in relate-wasm 1.6.0 after report #1246 ([issues](docs/relate.md#reported-upstream)).
 
 Why a graph and not SQL: one statement walks the river and the sales chain together and returns each path, which a duty officer reads out on the phone. Without the graph, the eval's model needed 11 to 26 tool calls, not 2 or 3.
 

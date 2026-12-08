@@ -1,6 +1,6 @@
 // "Relate ran this" (wave 9 R1): each example's one statement gives the walk's list, row for row (and depth where
 // it returns one), on every start; each cutStatement gives removeOne's list for every removable relationship on the
-// list. Statements pass the engine's guard. NC reuses call_list_one; its cut form waits for relate-wasm 1.5.1.
+// list. Statements pass the engine's guard. NC reuses call_list_one; its cut form needs relate-wasm 1.6.0.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -70,15 +70,16 @@ for (const key of ["relate-cargo", "neo4j-npm", "fda-predicates", "nc-water"]) {
   });
 }
 
-test("nc-water: the cut form waits for relate-wasm 1.5.1, and on an older engine the note says why", () => {
+test("nc-water: the cut form needs relate-wasm 1.6.0, and on an older engine the note says why", () => {
   const about = json("web/data/examples/nc-water/about.json");
   assert.equal(about.statement.query, "call_list_one");
-  assert.equal(about.cutNeeds, "1.5.1");
+  assert.equal(about.cutNeeds, "1.6.0");
   assert.deepEqual(about.cutKeys, ["FLOWS_TO"]);
   assert.match(about.cutStatement, /\[f:FLOWS_TO WHERE NOT f\.k IN \$cut\]/);
-  assert.match(about.cutNote, /Fixed upstream in PR #1270, from our report #1253, not yet released\.$/);
+  assert.match(about.cutNote, /Fixed in PR #1270, from our report #1253, released in relate-wasm 1.6\.0\.$/);
   assert.equal(atLeast("1.5.0", about.cutNeeds), false);
-  assert.equal(atLeast("1.5.1", about.cutNeeds) && atLeast("1.6.0", about.cutNeeds), true);
+  assert.equal(atLeast("1.5.1", about.cutNeeds), false);
+  assert.equal(atLeast("1.6.0", about.cutNeeds), true);
 });
 
 test("withRelKeys keys only the named types, in the tab's copy, as the engine's relKey", () => {

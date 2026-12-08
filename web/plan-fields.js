@@ -38,11 +38,11 @@ export function phaseSplit(t) {
   return `parse ${t.parse_ms.toFixed(1)} ms · plan ${t.plan_ms.toFixed(1)} ms · execute ${t.execute_ms.toFixed(1)} ms`;
 }
 
-// Quoted from Relate's CLI spec, docs/api/cli/spec.md (PROFILE), at tag v1.5.0, the engine in this tab (checked 2026-12-07).
-export const SPEC_AT = "v1.5.0";
+// Quoted from Relate's CLI spec, docs/api/cli/spec.md (PROFILE), at tag v1.6.0, the engine in this tab (checked 2026-12-08).
+export const SPEC_AT = "v1.6.0";
 export const LEGEND = `<details class="olegend"><summary>Grey lines are PROFILE's own fields, as relate-wasm returns them. What they mean</summary>`
   + `<p>From Relate's CLI spec (docs/api/cli/spec.md, PROFILE, at ${SPEC_AT}, the version in this tab):</p><ul>`
-  + `<li>Kernel names "the traversal rung that actually served a MATCH clause": ${w("chain")} "the unrolled fixed-k kernel", ${w("hub-star")} "the hub candidate intersection", ${w("frontier-nfa")} "the frontier-NFA rung", or ${w("walker")} "the per-row walker, every gate's decline".</li>`
+  + `<li>Kernel names "the traversal rung that actually served a MATCH clause": ${w("chain")} "the unrolled fixed-k kernel", ${w("hub-star")} "the hub candidate intersection", ${w("frontier-nfa")} "the frontier-NFA rung", ${w("shortest-route")} "the layered shortest-path search answered at least one of the clause's SHORTEST evaluations", or ${w("walker")} "the per-row walker, every gate's decline".</li>`
   + `<li>Frontier declined: a plan-time reason such as ${w("full-enumeration")} or ${w("path-consumer")} "names the first gate that kept a single-quantified-pattern clause off the rung".</li>`
   + `<li>${w("strategy:")} in an operator's own line is the planner's choice for that MATCH clause (${w("FrontierNfa")}, ${w("MorselPipeline")}); Kernel is the rung that ran it. When they differ, Frontier declined says which gate turned the clause away.</li>`
   + `<li>Start: "the chosen start" of the walk, as #element of the pattern, forward or backward, and one of ${w("bound-pivot")}, ${w("cheapest")}, ${w("seek-anchored")} or ${w("index-0")}.</li>`

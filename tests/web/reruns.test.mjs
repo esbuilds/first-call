@@ -1,9 +1,10 @@
 // eval.html's "Rerun all" line (A2): every statement the board's graph agent wrote on Nov 30 that returned rows, rerun
 // in relate-wasm through db.editRun in a worker of its own, stopped at 5 s as the Edit tab stops it. Pins the line:
-// 207 of 209 same rows in the same order, run 2 q24 statement 3 other rows (LIMIT with no ORDER BY), run 3 q23
-// statement 1 stopped (an unanchored walk), and those two are the only ones the file carries a note for.
+// on relate-wasm 1.6.0, 205 of 209 same rows in the same order; run 1 q17/4 and run 3 q16/6 same rows in another order
+// (no ORDER BY), run 2 q24/3 other rows (LIMIT with no ORDER BY), run 3 q23/1 refused at the engine's 256 MB value
+// limit (an unanchored walk), and those four are the only ones the file carries a note for.
 // ponytail: the stop here is 15 s, not the page's 5 s: npm test runs files side by side, and the slowest statement that
-// finishes (2.9 s alone) could cross 5 s under that load. The unanchored walk runs past 20 s either way.
+// finishes (2.9 s alone) could cross 5 s under that load. The unanchored walk is refused by the engine either way.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -39,17 +40,23 @@ test("reruns.json: 209 statements, each recorded hash is the hash of its recorde
   assert.equal(await rowsHash([{ a: 1, b: 0.1 + 0.2 }]), await rowsHash([{ b: 0.3, a: 1 }]));
 });
 
-test("Rerun all: 207 of 209 same rows in the same order; the other two are named, with their notes", async () => {
+test("Rerun all: 205 of 209 same rows in the same order; the other four are named, with their notes", async () => {
   const out = await rerunAll(file, run);
   (await w)?.terminate();
   assert.deepEqual({ same: out.same, other: out.other.map((s) => s.id), stopped: out.stopped.map((s) => s.id), failed: out.failed.map((s) => s.id) },
-    { same: 207, other: ["run2/q24/3"], stopped: ["run3/q23/1"], failed: [] });
-  assert.deepEqual(Object.keys(file.notes).sort(), ["run2/q24/3", "run3/q23/1"]);
+    { same: 205, other: ["run1/q17/4", "run2/q24/3", "run3/q16/6"], stopped: [], failed: ["run3/q23/1"] });
+  assert.deepEqual(Object.keys(file.notes).sort(), ["run1/q17/4", "run2/q24/3", "run3/q16/6", "run3/q23/1"]);
+  assert.match(out.failed[0].error, /256 MB/);
+  const q23 = "It walks FLOWS_TO up to 60 deep from every reach, with no start or end bound; relate-wasm 1.6.0 refuses it at about 5 s at its 256 MB limit on one value, and the native CLI finished it inside 10 s.";
   assert.deepEqual(rerunLines(file, out), [
-    "207 of 209 give the same rows, in the same order, in this tab.",
+    "205 of 209 give the same rows, in the same order, in this tab.",
+    "Run 1, question 17, statement 4 gives other rows. Same rows, other order: it has no ORDER BY.",
     "Run 2, question 24, statement 3 gives other rows. It ends in LIMIT 3 with no ORDER BY, so which 3 rows come back isn't fixed.",
-    "Run 3, question 23, statement 1 was stopped at 5 s. It walks FLOWS_TO up to 60 deep from every reach, with no start or end bound; the native CLI finished it inside 10 s.",
+    "Run 3, question 16, statement 6 gives other rows. Same rows, other order: it has no ORDER BY.",
+    `Run 3, question 23, statement 1 didn't run here. ${q23}`,
   ]);
+  // In the tab the 5 s stop and the engine's refusal (about 5.2 s in Node) are close: either way the line carries the note.
+  assert.equal(rerunLines(file, { same: 205, other: [], stopped: [{ ...out.failed[0] }], failed: [] })[1], `Run 3, question 23, statement 1 was stopped at 5 s. ${q23}`);
 });
 
 test("recorded statements still can't write: a write, a write inside CALL { }, and any other procedure are refused", async () => {

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four reports to Relate, run in this tab</title>
+<!-- Both lanes from npm: vendor/relate-wasm-1.5.0 (the release before the fixes) and vendor/relate-wasm (the page's engine). Made by tools/race/to_web.py. -->
+<style>
+  @font-face { font-family: "Archivo"; src: url("vendor/fonts/archivo-latin-wdth-wght.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
+  @font-face { font-family: "JetBrains Mono"; src: url("vendor/fonts/jetbrains-mono-latin-wght.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+  @font-face { font-family: "Newsreader"; src: url("vendor/fonts/newsreader-latin-wght.woff2") format("woff2"); font-weight: 400 650; font-display: block; }
+  :root { --sea: #131c24; --ink: #e9f1f7; --muted: #9fb0bd; --water: #4da3e8; --stop: #f0a35a; --hair: color-mix(in srgb, var(--ink) 18%, transparent);
+    --serif: "Newsreader", Georgia, serif; --body: "Archivo", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--sea); color: var(--ink); font: 16px/1.4 var(--body); }
+  main { max-width: 1200px; margin: 0 auto; padding: 28px 36px 24px; }
+  h1 { font: 600 34px/1.15 var(--serif); margin: 0 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 16px; max-width: 74ch; }
+  .go { display: flex; align-items: baseline; gap: 14px; margin: 0 0 8px; }
+  button { font: 600 15px/1 var(--body); padding: 10px 16px; border: 0; border-radius: 4px; background: var(--ink); color: var(--sea); cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  #state { color: var(--muted); font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th { text-align: left; font: 500 14px/1.3 var(--body); color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--hair); vertical-align: bottom; }
+  th.lane-h b { display: block; color: var(--ink); font: 600 26px/1.15 var(--body); font-stretch: 88%; } /* 13 px when a 1200 px frame shows at 600 */
+  td { padding: 14px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+  .what { width: 26%; } .what b { display: block; font-weight: 600; font-size: 18px; } .what span { color: var(--muted); font-size: 14px; }
+  .t { font: 600 32px/1.05 var(--mono); font-variant-numeric: tabular-nums; min-height: 34px; white-space: nowrap; }
+  .bar { height: 6px; background: color-mix(in srgb, var(--ink) 10%, transparent); margin: 8px 0 6px; } .bar i { display: block; height: 100%; width: 0; background: var(--stop); }
+  .o { color: var(--muted); font-size: 14px; min-height: 20px; }
+  .ok .t { color: var(--water); } .ok .bar i { background: var(--water); } .stop .t { color: var(--stop); }
+  .note { color: var(--muted); font-size: 13px; margin: 14px 0 0; max-width: 90ch; }
+  @media (max-width: 720px) {
+    main { padding: 20px 16px; } h1 { font-size: 26px; }
+    table, tbody, tr, td { display: block; } thead { display: none; }
+    tr { border-bottom: 1px solid var(--hair); padding: 10px 0; } td { border: 0; padding: 6px 0; } .what { width: auto; }
+    td[data-h]::before { content: attr(data-h); display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .t { font-size: 26px; }
+  }
+</style>
+</head>
+<body data-state="loading">
+<main>
+  <h1>Four reports to Relate, run in this tab</h1>
+  <p class="lede">Building First Call turned up four things Relate couldn't do in the browser. Each went upstream as a repro. Run tries each one on the river data, on two builds side by side. A statement that hasn't answered in 5 s is stopped.</p>
+  <div class="go"><button id="run" disabled>Run all four on both builds</button><span id="state">Loading both builds and the river</span></div>
+  <table>
+    <thead><tr><th>Report</th><th class="lane-h" id="h-a"></th><th class="lane-h" id="h-b"></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="note">Each lane loads the river and runs the page's own list once before timing. A case that answers runs twice, and the time shown is the second run, in this tab. Merged: #1107 on Dec 2, #1251 on Dec 3, #1270 and #1308 on Dec 4. All four are in relate-wasm 1.6.0, released on npm Dec 8.</p>
+</main>
+<script type="module">
+import { CASES, STOP_MS, refusal } from "./upstream-cases.js";
+
+// The two lanes: relate-wasm 1.5.0 and the page's own engine, both from npm.
+const DATA = new URL("data/", location.href);
+const LANES = [{ key: "a", dir: new URL("vendor/relate-wasm-1.5.0/", location.href) }, { key: "b", dir: new URL("vendor/relate-wasm/", location.href) }];
+
+const $ = (id) => document.getElementById(id);
+const fmt = (ms) => ms < 10 ? `${ms.toFixed(1)} ms` : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+const race = window.__race = { lanes: {}, cells: {} };
+
+for (const l of LANES) {
+  const v = (await fetch(new URL("package.json", l.dir)).then((r) => r.json())).version;
+  const own = await fetch(new URL("label.txt", l.dir)).then((r) => r.ok ? r.text() : null).catch(() => null);
+  l.label = own ?? `relate-wasm ${v}, the npm release`;
+  race.lanes[l.key] = { version: v, label: l.label };
+  const [name, ...rest] = l.label.split(", "); // two lines: the build, then what it is
+  $(`h-${l.key}`).innerHTML = "<b></b><b></b>";
+  $(`h-${l.key}`).children[0].textContent = `${name},`;
+  $(`h-${l.key}`).children[1].textContent = rest.join(", ");
+}
+$("rows").innerHTML = CASES.map((c) => `<tr><td class="what"><b>${c.ask}</b><span>${c.issue}, ${c.fix}</span></td>`
+  + LANES.map((l) => `<td class="lane" id="${c.id}-${l.key}" data-h="${l.label}"><div class="t"></div><div class="bar"><i></i></div><div class="o">Loading</div></td>`).join("") + "</tr>").join("");
+
+const cell = (id) => { const el = $(id); return { el, t: el.querySelector(".t"), bar: el.querySelector(".bar i"), o: el.querySelector(".o") }; };
+const workers = {};
+await Promise.all(CASES.flatMap((c) => LANES.map((l) => new Promise((ready) => {
+  const id = `${c.id}-${l.key}`, w = new Worker("./upstream-worker.js", { type: "module" });
+  workers[id] = w;
+  w.onmessage = ({ data: m }) => {
+    const { o } = cell(id);
+    o.textContent = m.ready ? "Ready" : `Didn't load: ${m.failed}`;
+    race.cells[id] = { loadMs: m.loadMs, failed: m.failed };
+    ready();
+  };
+  w.postMessage({ engine: l.dir.href, data: DATA.href, id: c.id });
+}))));
+$("state").textContent = "";
+$("run").disabled = false;
+document.body.dataset.state = "ready";
+
+function run(c, l) {
+  const id = `${c.id}-${l.key}`, { el, t, bar, o } = cell(id), w = workers[id];
+  return new Promise((res) => {
+    let t0 = performance.now(), over = false, stop, raf;
+    const end = (r) => { over = true; cancelAnimationFrame(raf); clearTimeout(stop); w.terminate(); race.cells[id] = { ...race.cells[id], ...r }; res(); };
+    const tick = () => { if (over) return; const d = performance.now() - t0; t.textContent = fmt(d); bar.style.width = `${Math.min(100, d / STOP_MS * 100)}%`; raf = requestAnimationFrame(tick); };
+    stop = setTimeout(() => { el.className = "lane stop"; t.textContent = "Stopped at 5 s"; bar.style.width = "100%"; o.textContent = "No answer"; end({ shown: "stopped" }); }, STOP_MS);
+    w.onmessage = ({ data: m }) => {
+      if (m.first) { clearTimeout(stop); return; }
+      if (over) return;
+      if (m.no) {
+        const [big, small] = refusal(m.no);
+        el.className = "lane stop"; t.textContent = big; bar.style.width = "100%"; o.textContent = small;
+        end({ shown: "refused", no: m.no });
+      } else {
+        el.className = "lane ok"; t.textContent = fmt(m.ms); bar.style.width = `${Math.max(1, m.ms / STOP_MS * 100)}%`; o.textContent = m.text;
+        end({ shown: "answered", text: m.text, ms: +m.ms.toFixed(2), firstMs: +m.firstMs.toFixed(2), same: m.same });
+      }
+    };
+    o.textContent = "Running";
+    tick();
+    w.postMessage({ run: true });
+  });
+}
+
+$("run").addEventListener("click", async () => {
+  $("run").disabled = true;
+  document.body.dataset.state = "running";
+  const t0 = performance.now();
+  await Promise.all(CASES.flatMap((c) => LANES.map((l) => run(c, l))));
+  race.totalMs = Math.round(performance.now() - t0);
+  $("state").textContent = `Done in ${(race.totalMs / 1000).toFixed(1)} s`;
+  document.body.dataset.state = "done";
+});
+</script>
+</body>
+</html>

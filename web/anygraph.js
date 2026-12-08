@@ -53,6 +53,9 @@ let wasmModule; // compiled once, reused when a second graph opens in this tab
 
 // A fetch that never reached a server (the network is off and the file isn't cached) is marked offline, so the page
 // can say the file needs the network once instead of printing the browser's "Failed to fetch".
+// The vendored engine's version, for the foot line; fetched once.
+const ENGINE = getJson("vendor/relate-wasm/package.json").then((v) => v.version, () => "");
+
 async function getJson(path) {
   let r;
   try {
@@ -314,7 +317,7 @@ async function show(db, p, about, startKey, graph, graphKey = null) {
   list(p, about, rows, names, words);
   profileTable(p, startName);
   $("json").textContent = JSON.stringify(p, null, 2);
-  $("foot").innerHTML = `${span("statements", r.statements)} read-only statements in relate-wasm 1.5.0, in this tab, ${Math.round(r.ms)} ms.`
+  $("foot").innerHTML = `${span("statements", r.statements)} read-only statements in relate-wasm ${esc(await ENGINE)}, in this tab, ${Math.round(r.ms)} ms.`
     + (about.credits?.length ? ` Sources: ${about.credits.map((c) => esc(c)).join("; ")}.` : "");
   await ranThis(db, about, startKey, rows, r.statements);
   document.body.dataset.ready = "true";

@@ -95,10 +95,10 @@ test("judges page: every command appears verbatim in the README or in docs/", ()
   for (const c of commands) assert.ok(docs.includes(c), `not in README or docs/: ${c}`);
 });
 
-test("judges page: every link is the page itself, a deep link into it or the eval page, the README, docs/relate.md's Reported upstream or Ask it from Claude, a repo file, or the mark's icons", () => {
+test("judges page: every link is the page itself, a deep link into it, the eval page or the race page (upstream.html), the README, docs/relate.md's Reported upstream or Ask it from Claude, a repo file, or the mark's icons", () => {
   for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
     if (href.startsWith("data:image/svg+xml,")) continue; // the inline favicon (tests/web/logo.test.mjs holds it to web/favicon.svg)
-    assert.match(decode(href), /^(#[a-z]+|favicon-32\.png|apple-touch-icon\.png|\.\/((anygraph|eval)\.html)?(\?.*)?|https:\/\/github\.com\/esbuilds\/first-call(#readme|\/blob\/main\/(docs\/relate\.md#(reported-upstream|ask-it-from-claude-over-mcp)|(docs|pipeline|tests|tools|web)\/[\w\/.-]+)))$/, href);
+    assert.match(decode(href), /^(#[a-z]+|favicon-32\.png|apple-touch-icon\.png|\.\/((anygraph|eval|upstream)\.html)?(\?.*)?|https:\/\/github\.com\/esbuilds\/first-call(#readme|\/blob\/main\/(docs\/relate\.md#(reported-upstream|ask-it-from-claude-over-mcp)|(docs|pipeline|tests|tools|web)\/[\w\/.-]+)))$/, href);
   }
 });
 

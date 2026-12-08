@@ -2,12 +2,13 @@ import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { openDb } from "../../web/db.js";
-import { candidates, holdsUp, eachTaken, putBack, listRows, answerOf } from "../../web/holds.js";
+import { candidates, holdsUp, eachTaken, take, listRows, answerOf } from "../../web/holds.js";
 
 const ASHEBORO = "NC0026123001";
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url));
 const graph = JSON.parse(read("web/data/graph.json"));
 const cands = candidates(graph);
+const open = () => openDb({ wasm: read("web/vendor/relate-wasm/relate_bg.wasm"), graph, queries: JSON.parse(read("agent/queries.json")) });
 let db;
 
 // 20 outfalls whose lists reach a river system, evenly spaced through sweep.json sorted by id, plus Asheboro.
@@ -15,7 +16,7 @@ const reaching = JSON.parse(read("web/data/sweep.json")).outfalls.filter((o) => 
 const SAMPLE = Array.from({ length: 20 }, (_, i) => reaching[Math.floor((i * reaching.length) / 20)]);
 
 before(async () => {
-  db = await openDb({ wasm: read("web/vendor/relate-wasm/relate_bg.wasm"), graph, queries: JSON.parse(read("agent/queries.json")) });
+  db = await open();
 });
 
 // The plain method with no Relate: a breadth-first walk of graph.json (as tests/pipeline/test_oracle.py walks
@@ -55,18 +56,36 @@ function oracle(start) {
 
 const byType = (kept) => Object.fromEntries(["FLOWS_TO", "DRAWS_FROM", "BUYS_FROM"].map((t) => [t, kept.filter((c) => c.type === t).length]));
 
-// Rollback on db's store, then every member taken in turn, then the store put back whole. Checks it is whole.
+// Rollback deletion on a fresh store (it is left holding only the set), then every member taken in turn. Each
+// member's take is rolled back, so the store holds the same list before and after those takes.
 async function run(id) {
+  const d = await open();
   const t = Date.now();
-  const { kept, runs, base } = await holdsUp(db, id, cands);
+  const { kept, runs, base } = await holdsUp(d, id, cands);
   const ms = Date.now() - t;
   const want = answerOf(base);
-  const changed = (await eachTaken(db, id, kept)).filter((x) => answerOf(x.rows) !== want).length;
-  const keptKeys = new Set(kept.map((c) => c.key));
-  await putBack(db, cands.filter((c) => !keptKeys.has(c.key)));
-  assert.deepEqual(await listRows(db, id), base, `${id}: the store is whole again`);
+  const before = await listRows(d, id);
+  const changed = (await eachTaken(d, id, kept)).filter((x) => answerOf(x.rows) !== want).length;
+  assert.deepEqual(await listRows(d, id), before, `${id}: the takes were rolled back`);
   return { kept, runs, ms, changed, want };
 }
+
+test("a failed statement inside a transaction: rollback() leaves the store as it was", async () => {
+  const d = await open();
+  const count = async () => (await d.query("MATCH ()-[r:FLOWS_TO]->() RETURN count(r) AS n")).rows[0].n;
+  const before = await count();
+  const c = cands.find((x) => x.type === "FLOWS_TO");
+  d.begin();
+  try {
+    await take(d, [c]);
+    assert.equal(await count(), before - 1, "the take is visible inside the transaction");
+    await assert.rejects(d.query("MATCH (n) RETURN n.x +"), "the forced statement fails");
+    assert.throws(() => d.commit(), /rollback required/, "commit refuses a failed transaction");
+  } finally {
+    d.rollback();
+  }
+  assert.equal(await count(), before, "the store has every relationship it had");
+});
 
 test("Asheboro: 19,046 relationships, 143 hold up the list (66 / 10 / 67), 143 of 143 change it, as the plain walk finds", async () => {
   const total = Object.values(graph.rels).reduce((n, rs) => n + rs.length, 0);

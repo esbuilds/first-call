@@ -184,6 +184,10 @@ export async function openDb(opts = {}) {
     graph,
     wasmModule,
     engineReadOnly,
+    // relate-wasm 1.6.0 transactions (#1246, fixed by #1251): holds.js undoes a take with rollback().
+    begin: () => raw.begin(),
+    commit: () => raw.commit(),
+    rollback: () => raw.rollback(),
     /** opts.profile: run it as PROFILE (the statement still executes) and return the engine's plan tree too. */
     async query(cypher, params, { profile = false } = {}) {
       if (!profile) {

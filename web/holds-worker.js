@@ -6,11 +6,11 @@
 // {open: {wasm, graph, queries}} -> {ready}
 // {start: list} -> {progress}..., {held}: the minimal set in the store's own order and, with only it left, the
 //   list without each one. The store is left holding only the set, so presses ask of it.
-// {take: key} -> {taken}: the list with that one taken away, then put back.
+// {take: key} -> {taken}: the list with that one taken away, inside a transaction that is rolled back.
 // {extra: {list, kept}} -> {progress}..., {whole}, {progress}..., {reverse}, on a whole store: how many of the set
 //   change the list alone, and the set in reverse order.
 import { openDb } from "./db.js";
-import { candidates, holdsUp, eachTaken, take, putBack, listRows, answerOf } from "./holds.js";
+import { candidates, holdsUp, eachTaken, listWithout, listRows, answerOf } from "./holds.js";
 
 let db, cands, start, held;
 const post = (m) => self.postMessage(m);
@@ -43,9 +43,7 @@ self.onmessage = async ({ data: m }) => {
       let whole = 0;
       const wholeBy = { FLOWS_TO: 0, DRAWS_FROM: 0, BUYS_FROM: 0 };
       for (const [i, c] of kept.entries()) {
-        await take(db, [c]);
-        if (answerOf(await listRows(db, m.extra.list)) !== want) { whole++; wholeBy[c.type]++; }
-        await putBack(db, [c]);
+        if (answerOf(await listWithout(db, m.extra.list, c)) !== want) { whole++; wholeBy[c.type]++; }
         post({ progress: "whole", i, n: kept.length });
       }
       post({ whole: { n: whole, by: wholeBy } });
@@ -55,9 +53,7 @@ self.onmessage = async ({ data: m }) => {
     }
     if (m.take) {
       const c = cands.find((x) => x.key === m.take);
-      await take(db, [c]);
-      const rows = await listRows(db, start);
-      await putBack(db, [c]);
+      const rows = await listWithout(db, start, c);
       return post({ taken: { key: c.key, changed: answerOf(rows) !== held.want, ...diff(held.base, rows) } });
     }
   } catch (err) {
