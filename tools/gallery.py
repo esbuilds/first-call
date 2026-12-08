@@ -1,4 +1,4 @@
-"""Recapture the Devpost gallery (docs/img/devpost/NN.png) from the page served locally.
+"""Recapture the Devpost gallery stills (docs/img/devpost/*.png) from the page served locally; the printed sheet from the live site.
 
     /usr/bin/python3 tools/gallery.py [--port 8997] [--only 01,04] [--out docs/img/devpost]
 
@@ -119,24 +119,101 @@ def f_diesel(pg):
     top(pg, ".flowpick")
 
 
-# file: (query, steps, extra init script, stage to wait for, text that must be on screen before the shot).
-# Upload order is file order. Offline frames set navigator.onLine false so the page takes its recorded
-# responses and says so, instead of retrying aborted live calls. 09 is the schema figure, not a page.
+def f_shift2(pg):
+    """Gallery 5: play the sample handoff, then open its link in a fresh context, as the next shift would (check_drill.py does
+    the same). Returns the new page, which is the one photographed."""
+    pg.evaluate("document.querySelector('[data-sample-start]').click()")  # the list tools' start button (presses the panel's Play)
+    pg.wait_for_function("window.__firstCall.sample?.step === 'shift1' && window.__firstCall.sample.link", timeout=60000)
+    link = pg.evaluate("window.__firstCall.sample.link")
+    page2 = pg.context.browser.new_context(viewport={"width": W, "height": H}, service_workers="block").new_page()
+    page2.goto(link)
+    page2.wait_for_function("window.__firstCall?.sample?.step === 'handoff'", timeout=90000)
+    return page2
+
+
+def qscroll(pg, text, where="center", within="#cypher .qbody"):
+    """Scroll the Cypher drawer's own body (.qbody, overflow auto) so the line holding `text` sits at its top or centre;
+    the page itself doesn't scroll, so scrollIntoView alone left these lines below the frame."""
+    pg.evaluate("""([text, where, within]) => { const box = document.querySelector(within);
+      const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let e;
+      for (let n; (n = w.nextNode());) if (n.textContent.includes(text)) { e = n.parentElement; break; }
+      const off = e.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      box.scrollTop += where === "top" ? off - 12 : off - box.clientHeight / 2; }""", [text, where, within])
+
+
+def f_plan_fields(pg):
+    """Gallery 10: the Plan view, scrolled to the river walk's engine fields."""
+    f_plan(pg)
+    pg.wait_for_function("/Frontier declined/.test(document.getElementById('qplan').innerText)", timeout=30000)
+    qscroll(pg, "Frontier declined")
+
+
+def f_remedy(pg):
+    """Gallery 11: the Cypher card, then the plan's own remedy, run until both profiles agree."""
+    pg.click('.prooflines [data-try="cypher"]')
+    pg.wait_for_selector("#qedit-remedy", state="visible")
+    pg.wait_for_timeout(1500)  # the Edit view loads the statement first, and its layout shifts while it does
+    pg.evaluate("document.getElementById('qedit-remedy').click()")  # by id, not by position: a pointer click landed on another button
+    pg.wait_for_function("/Same 77 rows, row for row/.test(document.getElementById('qedit-out')?.innerText || '')", timeout=120000)
+    qscroll(pg, "The plan's own remedy, both profiled", "top")  # both profile lines, the remedy text and "Same 77 rows" in the drawer's window
+
+
+def f_board(pg):
+    pg.evaluate("document.querySelector('#two-agents').scrollIntoView({block: 'start'})")
+
+
+def f_none(pg):
+    pass
+
+
+# The 15-frame set (build-2026-12-07/fable2/gallery.md). Slots 3, 6 and 12 are GIFs from tools/gifs.py (g5-handoff, g1-river,
+# g4-fixes); the stills below are the other twelve, by file name. Each frame:
+#   q       the page and query ("" is the main page); wait: a stage name for the main page, else a JS condition
+#   step    what is pressed; it may return another page (a fresh context) to photograph instead
+#   want    the key line: on screen and inside the 1440 x 960 frame, or nothing is saved
+#   inframe more selectors that must sit inside the frame (gallery 1: the Print button and row 1's phone)
+#   init    an init script (offline frames set navigator.onLine false so the page takes its recorded responses and says so)
+#   pdf     the sheet: printed with page.pdf() from the LIVE site (its header prints the URL it came from), page 1 rasterized
+#           at 1440 px wide and its top 960 px kept; want and also are checked in the PDF's own text
+# Upload order is the slot order in gallery.md; the files keep their old names where a frame is recaptured.
 OFFLINE = "Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false });"
+LIVE = "https://esbuilds.github.io/first-call/"
+JS_EVAL = "document.body.dataset.painted"
+JS_LOADED = "document.readyState === 'complete'"
 FRAMES = {
-    "01": (ASH, f_list, None, "done", "The other 67 are reached through water sales."),
-    "02": (ASH, f_second, OFFLINE, "done", "139 of 139 hops match EPA and USGS records"),
-    "03": (ASH, f_holds, None, "done", "143 of them are enough to give the same 77 systems"),
-    "04": (ASH, f_time, None, "done", "6 joined and 6 left"),
-    "05": (ASH, f_tree, None, "done", "read 72 sale records"),
-    "06": (ASH + "&pace=slow", f_radius, None, "radius", "The circle holds 2 of the 10 systems the notice named."),
-    "07": (ASH, f_holly, None, "done", "174.4 river km to the intake"),
-    "08": (ASH, f_upstream, None, "done", "609 permitted outfalls upstream"),
-    "10": (ASH, f_plan, None, "done", "16 operators"),
-    "11": (ASH, f_zones, None, "done", "21 call lists cover the basin"),
-    "12": ("?start=box:35.5,-80.3,36.4,-78.8", f_storm, None, "done", "2,129,292"),
-    "13": ("?start=pin:36.08587,-79.79704", f_diesel, None, "done", "7.4 days downstream, not 3.4"),
+    "01": dict(q=ASH, step=f_list, want="For the duty officer after a discharge into a river",
+               inframe=["#print-sheet", "#sheet [data-pwsid] a[href^='tel:']"]),
+    "02-sheet": dict(q=ASH, pdf=True, want="Call sheet: Asheboro WWTP, Hasketts Creek",
+                     also=["Phone numbers are SDWIS administrative contacts, not duty lines.", "Called"]),
+    "04-order": dict(q="?start=NC0003573002", step=f_none, want="downstream public water utilities"),
+    "05-shift2": dict(q=ASH, step=f_shift2, want="7 replies still apply"),
+    "07": dict(q=ASH, step=f_holly, want="174.4 river km to the intake"),  # the flagship (main ad8f878): Holly Springs' path and receipt
+    "13": dict(q="?start=pin:36.08587,-79.79704", step=f_none, want="Diesel in North Buffalo Creek, Greensboro"),
+    "02": dict(q=ASH, step=f_second, init=OFFLINE, want="139 of 139 hops match EPA and USGS records"),
+    "10": dict(q=ASH, step=f_plan_fields, want="Frontier declined: full-enumeration"),
+    "11-remedy": dict(q=ASH, step=f_remedy, want="Same 77 rows, row for row"),
+    "13-board": dict(q="eval.html", wait="js:" + JS_EVAL, step=f_board, want="57 of 57"),
+    "03": dict(q=ASH, step=f_holds, want="143 of them are enough to give the same 77 systems"),
+    "15-judges": dict(q="judges.html#quick", wait="js:" + JS_LOADED, step=f_none, want="1322885"),
 }
+
+
+def sheet(pg, path, n, texts):
+    """Gallery 2: print the page (page.pdf fires beforeprint, which fills the sheet's header), check the PDF's own text, then
+    rasterize page 1 at 1440 px wide and keep its top 960 px. No other edit."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        pdf = os.path.join(d, "sheet.pdf")
+        pg.pdf(path=pdf, format="Letter", prefer_css_page_size=True)
+        text = " ".join(subprocess.run(["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True, check=True).stdout.split())
+        miss = [t for t in texts if " ".join(t.split()).lower() not in text.lower()]  # the sheet's column heads print in capitals
+        if miss:
+            sys.exit(f"{n}: the printed sheet lacks {miss}; nothing saved")
+        if "127.0.0.1" in text:
+            sys.exit(f"{n}: the printed header carries 127.0.0.1; print it from the live site")
+        subprocess.run(["pdftoppm", "-png", "-f", "1", "-l", "1", "-scale-to-x", str(W), "-scale-to-y", "-1", pdf, os.path.join(d, "p")], check=True)
+        page1 = next(os.path.join(d, f) for f in os.listdir(d) if f.startswith("p") and f.endswith(".png"))
+        Image.open(page1).crop((0, 0, W, H)).save(path)
 
 
 def shrink(path):
@@ -160,7 +237,7 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{a.port}/"
     only = a.only.split(",") if a.only else None
-    if not only or "09" in only:  # the schema figure: tools/schema_figure.py renders docs/img/schema.svg
+    if only and "09" in only:  # the schema figure (dropped from the 15-frame set; first to come back): tools/schema_figure.py renders docs/img/schema.svg
         out = os.path.join(a.out, "09.png")
         subprocess.run([sys.executable, os.path.join(ROOT, "tools/schema_figure.py"), "--png", out], check=True)
         print(f"09.png {shrink(out) // 1000} KB")
@@ -168,23 +245,33 @@ def main():
     with sync_playwright() as p:
         br = p.chromium.launch(channel="chrome")
         for n in names:
-            q, step, init, stage, want = FRAMES[n]
+            fr = FRAMES[n]
+            here = LIVE if fr.get("pdf") else base  # the sheet prints its URL, so it comes from the live site
             ctx = br.new_context(viewport={"width": W, "height": H}, service_workers="block")
-            if init:
-                ctx.add_init_script(init)
-            ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+            if fr.get("init"):
+                ctx.add_init_script(fr["init"])
+            if here == base:
+                ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
             pg = ctx.new_page()
-            pg.goto(base + q)
-            pg.wait_for_function(f"document.body.dataset.stage === '{stage}'", timeout=90000)
-            step(pg)
-            time.sleep(2 if stage == "radius" else 1.5)  # the circle draws in; transitions settle
-            if want not in pg.evaluate("document.body.innerText"):
-                sys.exit(f"{n}: {want!r} is not on screen; nothing saved")
-            box = pg.get_by_text(want, exact=False).last.bounding_box()  # the key line, not only somewhere in the page
-            if not box or box["y"] < 0 or box["y"] + box["height"] > H or box["x"] < 0 or box["x"] + box["width"] > W:
-                sys.exit(f"{n}: {want!r} is outside the {W} x {H} frame ({box}); nothing saved")
+            pg.goto(here + fr["q"])
+            wait = fr.get("wait", "done")
+            pg.wait_for_function(wait[3:] if wait.startswith("js:") else f"document.body.dataset.stage === '{wait}'", timeout=90000)
             path = os.path.join(a.out, f"{n}.png")
-            pg.screenshot(path=path)
+            if fr.get("pdf"):
+                sheet(pg, path, n, [fr["want"], *fr.get("also", [])])
+            else:
+                pg = fr["step"](pg) or pg
+                time.sleep(1.5)  # transitions settle
+                if fr["want"] not in pg.evaluate("document.body.innerText"):
+                    sys.exit(f"{n}: {fr['want']!r} is not on screen; nothing saved")
+                hits = pg.get_by_text(fr["want"], exact=False)  # the first copy that is visible: a hidden duplicate has no box
+                key = next((h.bounding_box() for h in (hits.nth(i) for i in range(hits.count())) if h.is_visible()), None)
+                boxes = [("key line", key)]
+                boxes += [(sel, pg.locator(sel).first.bounding_box()) for sel in fr.get("inframe", [])]
+                for what, box in boxes:  # inside the frame, not only somewhere in the page
+                    if not box or box["y"] < 0 or box["y"] + box["height"] > H or box["x"] < 0 or box["x"] + box["width"] > W:
+                        sys.exit(f"{n}: {what} is outside the {W} x {H} frame ({box}); nothing saved")
+                pg.screenshot(path=path)
             print(f"{n}.png {shrink(path) // 1000} KB")
             ctx.close()
         br.close()

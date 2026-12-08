@@ -1,4 +1,4 @@
-"""The Devpost gallery GIFs: four short loops recorded from the page with tools/film.py's machinery.
+"""The Devpost gallery GIFs: five short loops recorded from the page with tools/film.py's machinery.
 
     /usr/bin/python3 tools/gifs.py [--out DIR] [--port N] [--only g1,g3]
     python3 tools/gifs.py --dry-run          # the GIFs and the text each one asserts; no browser, no ffmpeg
@@ -14,6 +14,8 @@ g2-strike: one sale record away (Harnett Regional to Johnston Co-West), 77 to 61
 g3-ranthis: the any-graph page's "Relate ran this" on NC: one statement, 77 rows, the walk's 157; the Cypher; the plan.
 g4-fixes: the race page (tools/race/), the four reported shapes on 1.5.0 and on the build at --race-engine (or
 RACE_ENGINE); film.py's race beat. Without a build it is skipped with a message. Film only: the build is not released.
+g5-handoff: the sample handoff (gallery 3): the panel's "exercise ... nothing is sent or dialed" line, then shift 1's
+replies, the sale record set aside, and the closing Harnett line; the first frame reads on its own.
 """
 import argparse
 import json
@@ -62,16 +64,17 @@ def setup_story(ctx):
     park(ctx)
     ctx.page.goto(ctx.base)  # a cold load lands on the finished 77; "Play it step by step" plays the story at its own pace
     ctx.page.wait_for_function("document.body.dataset.stage === 'done'", timeout=90000)
-    ctx.page.add_style_tag(content="#__cur, .__pulse { display: none !important; }")  # the press is before recording, so no pointer
-    ctx.page.click("#caption [data-play]")
-    ctx.page.wait_for_function("document.body.dataset.stage === 'radius'", timeout=90000)
+    ctx.page.add_style_tag(content="#__cur, .__pulse { display: none !important; }")  # no pointer: the press is not the subject
 
 
 def run_river(ctx, ok):
     """The whole page while the story plays (1200x800 is already 3:2), then in on the finished caption."""
     page = ctx.page
-    ok(0)
     film.cam(ctx, (15, 0, 1170, 780), 0)  # 3:2, ending above the proof cards' second row (the purpose line pushed it to the frame's edge)
+    film.hold(ctx, 0.8)  # the finished answer first (gallery 6): the loop reads answer, how, answer
+    page.click("#caption [data-play]")
+    page.wait_for_function("document.body.dataset.stage === 'radius'", timeout=90000)
+    ok(0)
     page.wait_for_function(film.DONE, timeout=90000)
     ok(1)
     ok(2)
@@ -84,6 +87,29 @@ def run_fixes(ctx, ok):
     """film.py's race, held 1 s longer: the loop's last frame must show the left lane's "Stopped at 5 s", not its count."""
     film.run_race(ctx, ok)
     film.hold(ctx, 1.0)
+
+
+def setup_handoff(ctx):
+    """The drill's box has no size until Play, grows to its shift-1 end state, and the strike mid-drill scrolls the list pane
+    back to the headline, which leaves the box at y 515 to 780 at 1200 x 800 (measured on main 7584e95). Press start off camera."""
+    film.setup_asheboro(ctx)
+    park(ctx)
+    ctx.page.evaluate("document.querySelector('[data-sample-start]').click()")  # the list tools' "Play a sample handoff"
+    ctx.page.wait_for_function("document.getElementById('sample-drill').getBoundingClientRect().height > 0", timeout=30000)
+
+
+def run_handoff(ctx, ok):
+    """Shift 1 at the page's own pace (0.8 s a reply) in one fixed 3:2 frame around where the box ends: top at y 430 (between
+    lines at 416 and 446), bottom at 790 (between the box's 780 and the list tools' 795). end_first puts the end state at frame 0."""
+    page = ctx.page
+    rect = (648, 430, 540, 360)
+    film.cam(ctx, rect, 0)
+    ctx.moves[-1] = (ctx.moves[-1][0], 0, rect)  # keep this frame: snap() fits the start state, and the box grows after
+    ok(0)
+    page.wait_for_function("window.__firstCall.sample?.step === 'shift1'", timeout=60000)
+    ok(1)
+    ok(2)
+    film.hold(ctx, 2.0)
 
 
 def setup_ranthis(ctx):
@@ -130,7 +156,13 @@ BEATS = [
         ("#ran-sum", "Relate ran this: one statement, 77 rows"),
         ("#ran-sum", "Same 77 rows, each at the same depth, as the walk's 157 statements."),
         ("#ran-plan", "ProduceResults (77 rows)")]},
-    {"name": "g4-fixes", "secs": 6, "setup": film.setup_race, "run": run_fixes, "want": film.RACE_WANT},
+    # frame 0 is the finished race (end_first): "Can't", "Stopped at 5 s", "Refused" against main's milliseconds
+    {"name": "g4-fixes", "secs": 6, "setup": film.setup_race, "run": run_fixes, "want": film.RACE_WANT, "end_first": 1.2},
+    # checked against main e0f7524 (the drill merged): the panel's text, the start button, sample.step
+    {"name": "g5-handoff", "secs": 8, "setup": setup_handoff, "run": run_handoff, "end_first": 1.2, "want": [
+        ("#sample-drill", "Sample handoff. An exercise with two shifts. The script picks who replies and when; nothing is sent or dialed."),
+        ("#sample-drill", "54 of 61 systems have not acknowledged."),
+        ("#sample-drill", "HARNETT REGIONAL WATER has acknowledged. 15 systems on this list that buy water from it have not.")]},
 ]
 
 
@@ -146,7 +178,17 @@ def probe(path):
 # No dither: the page is flat colour, and a dither's noise on the river map costs more bytes than it adds.
 # fps first, then width (the brief's order), with one rung of fewer colors before the last cut in width.
 # Widths with whole 3:2 heights (1110x740, 990x660, 900x600).
-LADDER = ((12, GW, 128), (10, GW, 128), (10, 1110, 128), (10, 990, 128), (10, 990, 96), (10, 900, 128))
+LADDER = ((12, GW, 128), (10, GW, 128), (10, 1110, 128), (10, 990, 128), (10, 990, 96), (10, 900, 128), (10, 900, 96), (8, 900, 96), (8, 840, 96))  # the last three: polish4's busier page
+
+
+def end_first(mp4, secs):
+    """A copy of the clip that opens on its own last frame, held `secs`: Devpost shows a GIF's frame 0 as a still and plays it only
+    on a click, so frame 0 has to be the finished state (checked logged out, Dec 7). Returns the new clip's path."""
+    last, led = mp4[:-4] + "-last.png", mp4[:-4] + "-endfirst.mp4"
+    film.ffmpeg(["-sseof", "-0.2", "-i", mp4, "-frames:v", "1", "-update", "1", last])
+    film.ffmpeg(["-loop", "1", "-t", str(secs), "-i", last, "-i", mp4, "-filter_complex",
+                 "[0:v]fps=30,format=yuv420p,setsar=1[a];[1:v]fps=30,format=yuv420p,setsar=1[b];[a][b]concat=n=2:v=1:a=0", "-an", led])
+    return led
 
 
 def to_gif(mp4, gif):
@@ -221,7 +263,7 @@ def main():
     for b in beats:
         mp4 = os.path.join(out, f"clip-{b['name']}.mp4")
         gif = os.path.join(out, f"gif-{b['name'][1]}-{b['name'].split('-')[1]}.gif")
-        fps, width, colors = to_gif(mp4, gif)
+        fps, width, colors = to_gif(end_first(mp4, b["end_first"]) if b.get("end_first") else mp4, gif)
         info = probe(gif)
         stills(gif, info)
         made.append(gif)

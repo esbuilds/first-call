@@ -6,7 +6,7 @@ For the duty officer after a discharge into a river: every water system downstre
 
 Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
-[Open the page](https://esbuilds.github.io/first-call/), [the judges page](https://esbuilds.github.io/first-call/judges.html), [five minutes](#setup-and-run)<!--video-link-->, [each criterion](#where-each-criterion-is-answered), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
+[Open the page](https://esbuilds.github.io/first-call/), [the judges page](https://esbuilds.github.io/first-call/judges.html), [five minutes](#setup-and-run), [the video](https://youtu.be/65ZBJbbVR98), [each criterion](#where-each-criterion-is-answered), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
 
 ![First Call with Holly Springs' row and its path open](docs/img/first-call.png)
 
