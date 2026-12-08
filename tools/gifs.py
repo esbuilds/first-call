@@ -12,8 +12,8 @@ stills pulled from it (start, middle, end) and a contact sheet of the middles an
 g1-river: Asheboro's story, within a radius, down the river, through water sales, to 77 systems and 1,322,885 people.
 g2-strike: one sale record away (Harnett Regional to Johnston Co-West), 77 to 61, and the 16 that leave.
 g3-ranthis: the any-graph page's "Relate ran this" on NC: one statement, 77 rows, the walk's 157; the Cypher; the plan.
-g4-fixes: the race page (tools/race/), the four reported shapes on 1.5.0 and on the build at --race-engine (or
-RACE_ENGINE); film.py's race beat. Without a build it is skipped with a message. Film only: the build is not released.
+g4-fixes: the race page (web/upstream.html), the four reported shapes on npm 1.5.0 and npm 1.6.0 (released Dec 8),
+with film.py's race beat.
 g5-handoff: the sample handoff (gallery 3): the panel's "exercise ... nothing is sent or dialed" line, then shift 1's
 replies, the sale record set aside, and the closing Harnett line; the first frame reads on its own.
 """
@@ -81,6 +81,18 @@ def run_river(ctx, ok):
     film.hold(ctx, 1.2)
     film.cam(ctx, [".purpose", "#caption"], 1.0, text="#caption .line", pad=28, within=".right")  # from the purpose line, so no half sentence tops the frame
     film.hold(ctx, 2.2)  # the push lands, then the answer holds (the GIF adds 2 s more on the last frame)
+
+
+def setup_upstream(ctx):
+    """The race page as the site serves it: both lanes from npm (web/vendor), no build of our own."""
+    ctx.page.goto(ctx.base + "upstream.html")
+    ctx.page.wait_for_function("document.body.dataset.state === 'ready'", timeout=120000)
+    ctx.page.evaluate("document.fonts.ready")
+    park(ctx)
+
+
+# film.py's race checks, with the right lane the npm release (1.6.0) instead of a build from source
+RACE_WANT = [("#h-b", "relate-wasm 1.6.0, the npm release") if sel == "#h-b" else (sel, text) for sel, text in film.RACE_WANT]
 
 
 def run_fixes(ctx, ok):
@@ -157,7 +169,7 @@ BEATS = [
         ("#ran-sum", "Same 77 rows, each at the same depth, as the walk's 157 statements."),
         ("#ran-plan", "ProduceResults (77 rows)")]},
     # frame 0 is the finished race (end_first): "Can't", "Stopped at 5 s", "Refused" against main's milliseconds
-    {"name": "g4-fixes", "secs": 6, "setup": film.setup_race, "run": run_fixes, "want": film.RACE_WANT, "end_first": 1.2},
+    {"name": "g4-fixes", "secs": 6, "setup": setup_upstream, "run": run_fixes, "want": RACE_WANT, "end_first": 1.2},
     # checked against main e0f7524 (the drill merged): the panel's text, the start button, sample.step
     {"name": "g5-handoff", "secs": 8, "setup": setup_handoff, "run": run_handoff, "end_first": 1.2, "want": [
         ("#sample-drill", "Sample handoff. An exercise with two shifts. The script picks who replies and when; nothing is sent or dialed."),
@@ -235,15 +247,9 @@ def main():
     ap.add_argument("--out", default=os.path.expanduser("~/Desktop/Projects/relate-hackathon/build-2026-12-05/gifs"))
     ap.add_argument("--port", type=int, default=9030)
     ap.add_argument("--only", help="comma-separated GIFs, e.g. g1,g3")
-    ap.add_argument("--race-engine", default=os.environ.get("RACE_ENGINE"), help="the second relate-wasm build for g4 (served on --port + 1)")
     ap.add_argument("--dry-run", action="store_true", help="list the GIFs and what each asserts; record nothing")
     args = ap.parse_args()
     beats = [b for b in BEATS if not args.only or b["name"].split("-")[0] in args.only.split(",")]
-    if not args.dry_run and not args.race_engine and any(b["name"] == "g4-fixes" for b in beats):
-        print("g4-fixes: skipped, no --race-engine (or RACE_ENGINE)")
-        beats = [b for b in beats if b["name"] != "g4-fixes"]
-        if not beats:
-            return 0
     if args.dry_run:
         print(json.dumps([{"gif": f"gif-{b['name'][1]}-{b['name'].split('-')[1]}.gif", "secs": b["secs"],
                            "asserts": [{"in": s, "text": t} for s, t in b["want"]]} for b in beats], indent=1, ensure_ascii=False))
@@ -256,7 +262,7 @@ def main():
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
     rc = film.record(argparse.Namespace(out=out, port=args.port, only=",".join(b["name"].split("-")[0] for b in beats), voice=None, notice=None,
-                                         race_engine=args.race_engine))
+                                         race_engine=None))
     if rc:
         return rc
     made = []

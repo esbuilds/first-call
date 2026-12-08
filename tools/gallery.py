@@ -8,7 +8,7 @@ Serves web/ itself, opens each frame at 1440 x 960 (3:2, Devpost's gallery shape
 aborted (no key, no network), waits on the page's own done signals, and saves the screenshot as taken.
 Files over 400 KB are reduced to a 256-color palette (no dithering); the pixels are otherwise untouched.
 """
-import argparse, functools, http.server, os, subprocess, sys, threading, time
+import argparse, atexit, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
 import ui_reveal  # noqa: F401,E402  (wave 11: opens More before pressing a secondary tab)
 from PIL import Image
@@ -76,6 +76,14 @@ def f_upstream(pg):
 
 def f_second(pg):
     press(pg, "second", "window.__firstCall.second?.matched != null")
+
+
+def f_second_live(pg):
+    """Gallery 9 (Dec 8): Source check run live; refuses to save if any answer came from the recorded file."""
+    f_second(pg)
+    fr = pg.evaluate("window.__firstCall.second.from")
+    if fr["epa"]["recorded"] or fr["epa"]["none"] or fr["nldi"] != "live" or fr["fellBack"]:
+        sys.exit(f"09: Source check did not run fully live ({fr}); nothing saved")
 
 
 def f_holds(pg):
@@ -148,16 +156,6 @@ def f_plan_fields(pg):
     qscroll(pg, "Frontier declined")
 
 
-def f_remedy(pg):
-    """Gallery 11: the Cypher card, then the plan's own remedy, run until both profiles agree."""
-    pg.click('.prooflines [data-try="cypher"]')
-    pg.wait_for_selector("#qedit-remedy", state="visible")
-    pg.wait_for_timeout(1500)  # the Edit view loads the statement first, and its layout shifts while it does
-    pg.evaluate("document.getElementById('qedit-remedy').click()")  # by id, not by position: a pointer click landed on another button
-    pg.wait_for_function("/Same 77 rows, row for row/.test(document.getElementById('qedit-out')?.innerText || '')", timeout=120000)
-    qscroll(pg, "The plan's own remedy, both profiled", "top")  # both profile lines, the remedy text and "Same 77 rows" in the drawer's window
-
-
 def f_board(pg):
     pg.evaluate("document.querySelector('#two-agents').scrollIntoView({block: 'start'})")
 
@@ -166,18 +164,19 @@ def f_none(pg):
     pass
 
 
-# The 15-frame set (build-2026-12-07/fable2/gallery.md). Slots 3, 6 and 12 are GIFs from tools/gifs.py (g5-handoff, g1-river,
-# g4-fixes); the stills below are the other twelve, by file name. Each frame:
+# The Devpost set. Its three GIFs are from tools/gifs.py (g5-handoff, g1-river, g4-fixes); the stills below are the
+# other eleven, by file name. Each frame:
 #   q       the page and query ("" is the main page); wait: a stage name for the main page, else a JS condition
 #   step    what is pressed; it may return another page (a fresh context) to photograph instead
 #   want    the key line: on screen and inside the 1440 x 960 frame, or nothing is saved
 #   inframe more selectors that must sit inside the frame (gallery 1: the Print button and row 1's phone)
-#   init    an init script (offline frames set navigator.onLine false so the page takes its recorded responses and says so)
+#   live    hosts let through besides the local server (Source check's agencies); every other request is aborted
+#   inframe_text  more text that must sit inside the frame
 #   pdf     the sheet: printed with page.pdf() from the LIVE site (its header prints the URL it came from), page 1 rasterized
 #           at 1440 px wide and its top 960 px kept; want and also are checked in the PDF's own text
-# Upload order is the slot order in gallery.md; the files keep their old names where a frame is recaptured.
-OFFLINE = "Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false });"
+# Upload order: docs/img/devpost/captions.md (the 14-file set of Dec 8); the files keep their old names where a frame is recaptured.
 LIVE = "https://esbuilds.github.io/first-call/"
+AGENCIES = ("https://data.epa.gov/", "https://api.water.usgs.gov/")  # Source check's only hosts (web/second.js)
 JS_EVAL = "document.body.dataset.painted"
 JS_LOADED = "document.readyState === 'complete'"
 FRAMES = {
@@ -189,11 +188,12 @@ FRAMES = {
     "05-shift2": dict(q=ASH, step=f_shift2, want="7 replies still apply"),
     "07": dict(q=ASH, step=f_holly, want="174.4 river km to the intake"),  # the flagship (main ad8f878): Holly Springs' path and receipt
     "13": dict(q="?start=pin:36.08587,-79.79704", step=f_none, want="Diesel in North Buffalo Creek, Greensboro"),
-    "02": dict(q=ASH, step=f_second, init=OFFLINE, want="139 of 139 hops match EPA and USGS records"),
+    # Dec 8: run live (only EPA and USGS let through), not the recorded fallback; the Dec 7 shot was offline
+    "02": dict(q=ASH, step=f_second_live, live=AGENCIES, want="139 of 139 hops match EPA and USGS records"),
     "10": dict(q=ASH, step=f_plan_fields, want="Frontier declined: full-enumeration"),
-    "11-remedy": dict(q=ASH, step=f_remedy, want="Same 77 rows, row for row"),
     "13-board": dict(q="eval.html", wait="js:" + JS_EVAL, step=f_board, want="57 of 57"),
-    "03": dict(q=ASH, step=f_holds, want="143 of them are enough to give the same 77 systems"),
+    "03": dict(q=ASH, step=f_holds, want="143 of them are enough to give the same 77 systems",
+               inframe_text=["Each deletion runs in a transaction"]),
     "15-judges": dict(q="judges.html#quick", wait="js:" + JS_LOADED, step=f_none, want="1322885"),
 }
 
@@ -228,13 +228,11 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs/img/devpost"))
     a = ap.parse_args()
-    class Quiet(http.server.SimpleHTTPRequestHandler):
-        def log_message(self, *x):
-            pass
-
-    handler = functools.partial(Quiet, directory=os.path.join(ROOT, "web"))
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    # a process, not a thread: on Dec 8 a thread in this process starved while sync Playwright waited (page loads timed out)
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", "-b", "127.0.0.1", "-d", os.path.join(ROOT, "web"), str(a.port)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    atexit.register(srv.terminate)  # also when a frame refuses to save (sys.exit)
+    time.sleep(1)
     base = f"http://127.0.0.1:{a.port}/"
     only = a.only.split(",") if a.only else None
     if only and "09" in only:  # the schema figure (dropped from the 15-frame set; first to come back): tools/schema_figure.py renders docs/img/schema.svg
@@ -248,10 +246,9 @@ def main():
             fr = FRAMES[n]
             here = LIVE if fr.get("pdf") else base  # the sheet prints its URL, so it comes from the live site
             ctx = br.new_context(viewport={"width": W, "height": H}, service_workers="block")
-            if fr.get("init"):
-                ctx.add_init_script(fr["init"])
             if here == base:
-                ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base) else r.abort())
+                ok = (base, *fr.get("live", ()))
+                ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(ok) else r.abort())  # one parameter: with two, Playwright passes the request as the second
             pg = ctx.new_page()
             pg.goto(here + fr["q"])
             wait = fr.get("wait", "done")
@@ -268,6 +265,8 @@ def main():
                 key = next((h.bounding_box() for h in (hits.nth(i) for i in range(hits.count())) if h.is_visible()), None)
                 boxes = [("key line", key)]
                 boxes += [(sel, pg.locator(sel).first.bounding_box()) for sel in fr.get("inframe", [])]
+                boxes += [(t, next((h.bounding_box() for h in pg.get_by_text(t, exact=False).all() if h.is_visible()), None))
+                          for t in fr.get("inframe_text", [])]
                 for what, box in boxes:  # inside the frame, not only somewhere in the page
                     if not box or box["y"] < 0 or box["y"] + box["height"] > H or box["x"] < 0 or box["x"] + box["width"] > W:
                         sys.exit(f"{n}: {what} is outside the {W} x {H} frame ({box}); nothing saved")
@@ -275,7 +274,6 @@ def main():
             print(f"{n}.png {shrink(path) // 1000} KB")
             ctx.close()
         br.close()
-    srv.shutdown()
 
 
 if __name__ == "__main__":

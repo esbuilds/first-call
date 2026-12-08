@@ -18,19 +18,12 @@ def test_gifs_dry_run_lists_the_five_gifs_and_their_numbers():
     assert "77 water systems · 1,322,885 people served" in said["gif-1-river.gif"]
     assert "77 to 61 systems" in said["gif-2-strike.gif"] and "16 systems leave the list" in said["gif-2-strike.gif"]
     assert "Same 77 rows, each at the same depth, as the walk's 157 statements." in said["gif-3-ranthis.gif"]
-    for text in ["Relate main 699e435, built from source, not released", "Stopped at 5 s", "Refused",
+    for text in ["relate-wasm 1.5.0, the npm release", "relate-wasm 1.6.0, the npm release", "Stopped at 5 s", "Refused",
                  "77 systems, 61 with the record deleted, 77 after rollback", "11 intakes downstream", "501 hops"]:
         assert text in said["gif-4-fixes.gif"], text
     for text in ["nothing is sent or dialed", "54 of 61 systems have not acknowledged.",
                  "15 systems on this list that buy water from it have not."]:
         assert text in said["gif-5-handoff.gif"], text  # gallery slot 03
-
-
-def test_gif_4_is_skipped_without_a_second_build():
-    env = {k: v for k, v in os.environ.items() if k != "RACE_ENGINE"}
-    out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gifs.py"), "--only", "g4"],
-                         capture_output=True, text=True, check=True, timeout=60, env=env)
-    assert out.stdout.strip() == "g4-fixes: skipped, no --race-engine (or RACE_ENGINE)"
 
 
 def test_gifs_frame_and_size_rules():

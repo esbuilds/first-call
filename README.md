@@ -36,7 +36,7 @@ After a discharge into a river, a duty officer has to work out which water syste
 
 Which relationships matter: one Cypher statement, `call_list_one`, walks the river from the outfall (`FLOWS_TO`), then the water sales up to three deep (`BUYS_FROM`), and returns the path behind every row.
 
-Beside the list, three more tabs:
+Three more tabs (two under More):
 
 - **Supporting records.** One minimal set: 143 river links, intake links and sale records give Asheboro's 77, with the outfall's own reach and each intake's owner kept; with only those left, taking any one away changes the list. Another order gives 142 ([how](docs/relate.md)).
 - **Notice chain.** The list as the path a notice takes: at the top, the 10 river systems DEQ's notice named; under each, the systems that buy water from it, by SDWIS sale record. That is the channel the federal public-notice rule (40 CFR 141.201(c)(1)) sets for violations. A buyer with two sellers could sit under either ([more](docs/numbers.md)).
