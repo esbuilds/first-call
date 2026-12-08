@@ -17,3 +17,4 @@ def test_web_files_point_at_web_and_the_two_releases_only():
     assert '{ key: "b", dir: new URL("vendor/relate-wasm/", location.href) }' in page and 'new URL("data/", location.href)' in page
     assert 'url("vendor/fonts/' in page and './upstream-cases.js' in page and './upstream-worker.js' in page
     assert 'from "./upstream-cases.js"' in worker
+    assert "label.txt" not in page.replace("with no label.txt", "") and "const own = null;" in page

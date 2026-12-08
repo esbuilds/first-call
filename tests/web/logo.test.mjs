@@ -14,7 +14,7 @@ const body = py.match(/MARK_BODY = \(("[^)]+")\)/s)[1].split(/"\s*"/).join("").r
 const cut = py.match(/MARK_CUT = "([^"]+)"/)[1];
 
 test("logo: every page links the favicon, its 32 px PNG and the touch icon", () => {
-  for (const page of ["index.html", "watch.html", "judges.html", "eval.html"]) {
+  for (const page of ["index.html", "watch.html", "judges.html", "eval.html", "upstream.html"]) {
     const html = read(`web/${page}`);
     // The SVG icon is inline, as a data: URI equal to web/favicon.svg, so the cold load makes no request for it.
     const inline = html.match(/<link rel="icon" href="data:image\/svg\+xml,([^"]+)" type="image\/svg\+xml">/)?.[1];

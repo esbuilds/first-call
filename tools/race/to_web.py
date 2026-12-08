@@ -37,11 +37,21 @@ def web_files(old):
     page = read("index.html").replace("../../web/", "").replace("./cases.js", "./upstream-cases.js").replace("./worker.js", "./upstream-worker.js")
     lanes = 'const LANES = [{ key: "a", dir: new URL("vendor/relate-wasm/", location.href) }, { key: "b", dir: new URL("/engine-b/", location.href) }];'
     assert lanes in page, "tools/race/index.html's LANES line changed: update to_web.py"
+    label = 'const own = await fetch(new URL("label.txt", l.dir)).then((r) => r.ok ? r.text() : null).catch(() => null);'
+    assert label in page, "tools/race/index.html's label.txt line changed: update to_web.py"
+    page = page.replace(label, "const own = null; // both lanes are npm folders, with no label.txt (a 404 is a console error)")
     page = page.replace(lanes, f'const LANES = [{{ key: "a", dir: new URL("vendor/relate-wasm-{old}/", location.href) }}, {{ key: "b", dir: new URL("vendor/relate-wasm/", location.href) }}];')
     page = page.replace("<!-- Film only (tools/race/serve.py). The left lane is the vendored release; the right lane is the build serve.py was given. -->",
                         f"<!-- Both lanes from npm: vendor/relate-wasm-{old} (the release before the fixes) and vendor/relate-wasm (the page's engine). Made by tools/race/to_web.py. -->")
     page = page.replace("// The two lanes. Film: the vendored release, and whatever build tools/race/serve.py serves at /engine-b/.",
                         f"// The two lanes: relate-wasm {old} and the page's own engine, both from npm.")
+    # The mark's three icon links, as eval.html has them: without one the browser asks for /favicon.ico, a 404 on Pages.
+    with open(os.path.join(WEB, "eval.html")) as f:
+        icons = "".join(line for line in f if line.startswith(('<link rel="icon"', '<link rel="apple-touch-icon"')))
+    assert icons.count("<link") == 3, "eval.html's icon links changed: update to_web.py"
+    title = "<title>Four reports to Relate, run in this tab</title>\n"
+    assert title in page, "tools/race/index.html's title changed: update to_web.py"
+    page = page.replace(title, title + icons)
     worker = read("worker.js").replace("./cases.js", "./upstream-cases.js")
     return {"upstream.html": page, "upstream-cases.js": read("cases.js"), "upstream-worker.js": worker}
 
