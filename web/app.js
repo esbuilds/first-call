@@ -207,9 +207,8 @@ document.addEventListener("click", (e) => {
     .catch((err) => { $("holds-out").hidden = false; $("holds-out").textContent = `Could not run: ${err.message}`; });
 });
 // A strike or its undo changes the list: Supporting records belonged to the old one (W7 step 5).
-// ponytail: forget?.() until wave13/watch (holds.js forget) merges; drop the ?. then.
 function hideHolds() {
-  if (!$("holds-out").hidden) import("./holds.js").then((m) => m.forget?.($("holds")));
+  if (!$("holds-out").hidden) import("./holds.js").then((m) => m.forget($("holds")));
 }
 // Wave 13 (U-C2): the 139 card's date is the last passing Source check run the page knows. In order: the run committed into
 // index.html's #checked block (C7's tool, filled right before a publish; empty until then), or a pass with every answer live
@@ -895,7 +894,7 @@ document.addEventListener("click", (e) => {
 function buyerItem(r, sellerName) {
   const li = document.createElement("li");
   li.dataset.pwsid = r.pwsid;
-  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname"><span class="brank"></span> ${esc(r.name)} <small>buys from ${esc(sellerName)}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
+  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname"><span class="brank"></span> ${esc(r.name)} <small>buys from ${esc(sellerName)}${typeof r.ownSource === "boolean" ? `<span class="own">; ${r.ownSource ? "also has its own source" : "buys all its water"}</span>` : ""}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
   return li;
 }
 
@@ -1007,6 +1006,9 @@ const splitBar = (river, added) => `<div class="split" role="img" aria-label="${
   + `<p class="splitkey" style="--seg1: ${(100 * river / (river + added)).toFixed(1)}%"><span>${int(river)} ${isAsheboro() ? "in the notice" : "on the river"}</span><span>${int(added)} more through sales</span></p>`;
 function captionDone() {
   renderProofbar();
+  renderBuyerLine();
+  renderPackets();
+  if (byNumber) renderByNumber();
   const { cl } = view;
   if (!cl.rows.length) {
     setCaption("done", `${playHead()}<p class="line">${esc(cl.emptyMessage)}.</p>`);
@@ -1038,7 +1040,7 @@ function captionCut() {
   const fromTo = (a, b, k) => `<span class="big"><span class="was">${num("river", int(a))} to</span> ${num(q, int(b))}</span><span class="unit">${k}</span>`;
   setCaption("done", `${head("pipe", false)}
     <div class="counter">${fromTo(cl.systems, now.systems, "systems")}${fromTo(cl.people, now.people, "people served")}</div>
-    <p class="line cutline">${saleLine(cut)}: ${plural(gone, "system leaves", "systems leave")} the list.${alsoLine(cut)} <button type="button" class="bt" data-show-struck>Show the grey rows</button> · <button type="button" class="bt" data-undo-cut>Undo</button></p>
+    <p class="line cutline">${saleLine(cut)}: ${plural(gone, "system leaves", "systems leave")} the list.${alsoLine(cut)}${movedLine()} <button type="button" class="bt" data-show-struck>Show the grey rows</button> · <button type="button" class="bt" data-undo-cut>Undo</button></p>
     <div class="split" role="img" aria-label="${int(view.river.length)} ${isAsheboro() ? "in the notice" : "on the river"}, ${int(added)} more through sales, ${int(gone)} without this sale record">`
     + `<span class="river" style="flex: ${view.river.length}"></span><span class="sales" style="flex: ${added}"></span><span class="gone" style="flex: ${gone}"></span></div>`
     + `<p class="splitkey"><span>${int(view.river.length)} ${isAsheboro() ? "in the notice" : "on the river"}</span><span>${int(added)} more through sales</span><span>${int(gone)} without this sale record</span></p>`);
@@ -1056,6 +1058,19 @@ const saleLine = (cut) => {
 };
 // What else the struck buyer has, off this list (its own intakes, other sellers), so a strike never reads
 // as the buyer's water going away. Johnston Co-West: its Neuse River intake and Raleigh (CONTRACT wording).
+// W7 step 8: a buyer that stays on the list through another seller once a sale is struck (Spring Lake without its
+// Harnett sale stays through Fayetteville PWC). Its row, the card and the strike line say so.
+const movedRows = (full, now) => now.rows.filter((r) => {
+  const o = full.rows.find((x) => x.pwsid === r.pwsid);
+  return o && o.kind !== "intake" && r.kind !== "intake" && o.via !== r.via;
+});
+function movedLine() {
+  const moved = movedRows(view.cl, view.cutCl), nm = (p) => esc(view.names.get(p) ?? p);
+  if (!moved.length) return "";
+  if (moved.length > 3) return ` ${plural(moved.length, "system stays", "systems stay")} on through another seller, marked below.`;
+  const was = (r) => view.cl.rows.find((x) => x.pwsid === r.pwsid).via;
+  return moved.map((r) => ` ${nm(r.pwsid)} stays on the list: seller ${nm(r.via)} (was ${nm(was(r))}).`).join("") + (view.cutWords ? ` ${view.cutWords}` : "");
+}
 function alsoLine(cut) {
   const b = cut.split(">")[0], r = view.rests?.byRow.get(b);
   const also = r ? [...r.intakes.map((i) => `holds its own intake: ${esc(i)}`),
@@ -1281,7 +1296,9 @@ function circleBounds(lat, lon, m) {
   return [[lat - dLat, lon - dLon], [lat + dLat, lon + dLon]];
 }
 
-async function show(start, { animate = true, at, reveal = false } = {}) {
+// Wave 13 (cold judge 7 B7): every pick (Find, a pin, the menu, a ?start= link) opens on the finished list; the walk-through
+// plays only from "Play it step by step" ({ animate: true }) or on ?pace=slow. ?tour=1 and the tour pass their own.
+async function show(start, { animate = SLOW, at, reveal = false } = {}) {
   const my = ++gen;
   const param = new URLSearchParams(location.search).get("start"); // popstate compares it to tell a strike from a new start
   const kind = typeof start === "string" ? "outfall" : start.ids ? "storm" : "pin";
@@ -1342,6 +1359,7 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   map.clear();
   drawStart();
   $("sheet").innerHTML = "";
+  if (byNumber) setByNumber(false); // By number belongs to the list it was opened on
   $("checkout").innerHTML = ""; // a Check a system answer belongs to the start and toggle it was run with
   renderHead();
   renderNotes();
@@ -1442,7 +1460,7 @@ async function show(start, { animate = true, at, reveal = false } = {}) {
   }
   captionDone();
   document.body.dataset.stage = "done";
-  if (skip && !reveal && !cut && !rowParam()) map.arrive?.(cl.rows); // the route, replayed from the rows this statement returned
+  if (skip && !reveal && !cut && !rowParam()) map.arrive(cl.rows); // the route, replayed from the rows this statement returned
   applyFlow();
   paintDrill();
   if (cut) await strike(cut);
@@ -1575,6 +1593,9 @@ function showTrail(host, steps, sys = null) {
   ol.innerHTML = steps.map((s) => (typeof s === "string" ? `<li>${esc(s)}</li>` : `<li>${esc(s.text)}${strikeBtn(s)}${s.source?.receipt ? receiptHtml(s.source.receipt)
     : s.source ? `<p class="small source">Source for this sale: <a href="${esc(s.source.url)}" target="_blank" rel="noopener">${esc(s.source.label)}</a>: "${esc(s.source.quote)}"</p>` : ""}</li>`)).join("");
   host.append(ol);
+  // W7 step 7: each sale in the utility's own published words (web/receipts.js reads data/receipts.json on the first open row).
+  const sales = steps.map((s, i) => [ol.children[i], s.cut]).filter(([, cut]) => cut);
+  if (sales.length) import("./receipts.js").then((m) => m.ownWords(sales)).catch(() => {});
   if (sys) host.append(upButton(sys));
 }
 async function explainRow(li) {
@@ -2183,7 +2204,8 @@ function unstrike() {
   hideSecond();
   hideHolds();
   timeStruck(false);
-  view.cut = view.cutCl = null;
+  view.cut = view.cutCl = view.cutWords = null;
+  document.querySelectorAll("#sheet .moved").forEach((li) => { li.classList.remove("moved"); li.querySelector(".moved-note")?.remove(); });
   paintDrill();
   document.querySelectorAll("#sheet .struck").forEach((li) => li.classList.remove("struck"));
   for (const btn of view.cutOpened ?? []) setGroup(btn, false);
@@ -2211,7 +2233,13 @@ async function strike(cut) {
   if (my !== gen) return;
   const stay = new Set(cl.rows.map((r) => r.pwsid));
   const gone = view.cl.rows.filter((r) => !stay.has(r.pwsid));
+  const moved = movedRows(view.cl, cl);
+  // One row on another seller: its own published words, when web/receipts.js has them for the new sale.
+  const words = moved.length === 1 ? await import("./receipts.js")
+    .then(async (m) => { const r = await m.receiptFor(moved[0].pwsid, moved[0].via); return r && m.htmlFor(r); }).catch(() => null) : null;
+  if (my !== gen) return;
   view.cut = cut;
+  view.cutWords = words;
   view.cutCl = cl;
   paintDrill();
   timeStruck(true);
@@ -2227,6 +2255,18 @@ async function strike(cut) {
       view.cutOpened.push(btn);
     }
   }
+  for (const r of moved) {
+    const li = $("sheet").querySelector(`[data-pwsid="${r.pwsid}"]`);
+    if (!li) continue;
+    li.classList.add("moved");
+    const was = view.cl.rows.find((x) => x.pwsid === r.pwsid).via, nm = (p) => view.names.get(p) ?? p;
+    li.querySelector(".bname")?.append(Object.assign(document.createElement("small"), { className: "moved-note", textContent: ` seller: ${nm(r.via)} (was ${nm(was)})` }));
+    const btn = li.closest(".sys")?.querySelector("[data-buyers]");
+    if (btn && btn.getAttribute("aria-expanded") !== "true") {
+      setGroup(btn, true);
+      view.cutOpened.push(btn);
+    }
+  }
   // The map: the systems that leave go grey, and the struck sale's own pipe (drawn from that seller).
   window.__firstCall.greyPipes = map.greyPipes(new Set(gone.map((r) => r.pwsid)), view.cl.rows.find((r) => r.pwsid === b)?.via === s ? b : null);
   $("answer-head").textContent = headline(cl.systems, cl.people);
@@ -2234,7 +2274,7 @@ async function strike(cut) {
   $("answer-status").textContent = ""; // another question: the saved answer's check does not speak for it
   $("sales-line").textContent = ""; // its counts are the unstruck list's; Undo's renderAnswer puts it back
   const left = gone.length ? `${plural(gone.length, "row leaves", "rows leave")} the list (${int(gone.reduce((n, r) => n + (r.people ?? 0), 0))} people), greyed below.` : "no row leaves the list.";
-  $("strike-line").innerHTML = `${saleLine(cut)}: ${left}<span class="wide">${alsoLine(cut)} Nothing in the graph changed.</span> <button type="button" class="bt" data-undo-cut>Undo</button>`;
+  $("strike-line").innerHTML = `${saleLine(cut)}: ${left}${movedLine()}<span class="wide">${alsoLine(cut)} Nothing in the graph changed.</span> <button type="button" class="bt" data-undo-cut>Undo</button>`;
   $("strike-line").hidden = false;
   renderZoneLine();
   refreshTree();
@@ -2262,7 +2302,7 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("click", (e) => {
-  if (e.target.closest("[data-play]") && view) show(view.start, { at: { lat: view.lat, lon: view.lon } }); // the same start, its story played
+  if (e.target.closest("[data-play]") && view) show(view.start, { animate: true, at: { lat: view.lat, lon: view.lon } }); // the same start, its story played
 });
 $("asheboro").addEventListener("click", () => {
   status("");
@@ -2505,9 +2545,11 @@ const TOUR = [
     } },
 ];
 // After the last stop: the story's own button, then its skip, so the finished Asheboro list is back at once.
+// Wave 13: a pick now opens finished, so this waits for that show() (gen moves) and presses Skip only if a story plays (?pace=slow).
 async function tourRestart() {
+  const was = gen;
   $("asheboro").click();
-  await until(() => isAsheboro() && document.body.dataset.stage !== "done");
+  await until(() => gen !== was);
   document.querySelector("[data-skip]")?.click();
   await until(() => isAsheboro() && document.body.dataset.stage === "done", 60000);
 }
@@ -2721,9 +2763,9 @@ function listText() {
     r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : ""].join("\t"));
   return [["No.", "Buyer no.", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\t"), ...lines].join("\n") + "\n";
 }
-$("copy-list").addEventListener("click", async () => {
-  if (!view) return;
-  const text = listText(), n = listCl().rows.length;
+// ---------------------------------------------------------------- buyers, seller packets, shared numbers (wave 13, J7 step 5)
+// Copy text to the clipboard, or through a hidden textarea where the clipboard API is refused.
+async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -2733,6 +2775,87 @@ $("copy-list").addEventListener("click", async () => {
     document.execCommand("copy");
     t.remove();
   }
+}
+const rowLi = (pwsid) => $("sheet").querySelector(`[data-pwsid="${pwsid}"]`);
+const listNo = (pwsid) => rowLi(pwsid)?.querySelector(":scope > .rowline .rank, :scope > .buyer .brank")?.textContent ?? "";
+const telText = (phone, ext) => (phone ? `${phone}${ext ? ` ext ${ext}` : ""}` : "no number on file");
+const sheetAt = () => new Map([...$("sheet").querySelectorAll("[data-pwsid]")].map((li, i) => [li.dataset.pwsid, i]));
+const sheetOrder = (pwsids, at = sheetAt()) => [...pwsids].sort((a, b) => (at.get(a) ?? 1e9) - (at.get(b) ?? 1e9));
+// The line under the list header: how many buy water, how many buy all of it (own_source, when the rows carry it), and what
+// the graph does and doesn't record. Its words are approved as written; counts come from this list's rows.
+function renderBuyerLine() {
+  const el = $("buyerline"), buyers = (listCl()?.rows ?? []).filter((r) => r.via);
+  el.hidden = !buyers.length;
+  if (!buyers.length) return;
+  const known = buyers.every((r) => typeof r.ownSource === "boolean");
+  el.textContent = `${int(buyers.length)} buy water from these systems${known ? `; ${int(buyers.filter((r) => r.ownSource === false).length)} of them buy all their water` : ""}.`
+    + " The graph records who buys water from whom, not who notifies whom; each buyer is listed with its own SDWIS contact.";
+}
+// A seller's packet: its direct buyers on this list, copied as one block the caller can hand to that seller.
+function renderPackets() {
+  $("sheet").querySelectorAll("[data-packet]").forEach((b) => b.remove());
+  const by = new Map();
+  for (const r of listCl()?.rows ?? []) if (r.via) by.set(r.via, (by.get(r.via) ?? 0) + 1);
+  for (const [seller, n] of by) {
+    rowLi(seller)?.querySelector(":scope > .rowline .who, :scope > .buyer .bname")
+      ?.insertAdjacentHTML("beforeend", ` <button type="button" class="bt packet" data-packet="${esc(seller)}">Copy its buyers (${int(n)})</button>`);
+  }
+}
+/** The packet's text: header, the numbers line, one line per direct buyer in list order, and any buyer on the seller's own number. */
+function packetText(seller) {
+  const rows = listCl().rows, s = rows.find((r) => r.pwsid === seller), byId = new Map(rows.map((r) => [r.pwsid, r]));
+  const buyers = sheetOrder(rows.filter((r) => r.via === seller).map((r) => r.pwsid)).map((p) => byId.get(p));
+  const same = buyers.filter((r) => s?.phone && r.phone === s.phone && (r.phoneExt ?? null) === (s.phoneExt ?? null));
+  const when = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  return [`Systems on this list that buy water from ${view.names.get(seller) ?? seller} (${int(buyers.length)}), First Call, ${when}`,
+    "Numbers are SDWIS administrative contacts, not duty lines.",
+    ...buyers.map((r) => `${listNo(r.pwsid)}  ${r.name}  ${telText(r.phone, r.phoneExt)}  ${r.people == null ? "people served not reported" : `${int(r.people)} people served`}`),
+    ...(same.length ? [`Same listed number as the seller: ${same.map((r) => r.name).join(", ")}.`] : [])].join("\n") + "\n";
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-packet]");
+  if (!b || !view) return;
+  const seller = b.dataset.packet;
+  await copyText(packetText(seller));
+  $("copy-status").textContent = `Copied the ${view.names.get(seller) ?? seller} packet.`;
+});
+// By number: one line per listed number, in the order its first system arrives, with the systems it reaches. The count comes
+// from listed_numbers (web/data/claims.json listed_numbers pins Asheboro's 45). "Same listed number" says nothing about who
+// operates the systems.
+let byNumber = false;
+async function renderByNumber() {
+  const rows = listCl()?.rows ?? [], name = new Map(rows.map((r) => [r.pwsid, r.name]));
+  const { rows: nums } = await traced.query(db.queries.listed_numbers, { pwsids: rows.map((r) => r.pwsid) });
+  const at = sheetAt(), groups = nums.filter((g) => g.phone).map((g) => ({ ...g, systems: sheetOrder(g.systems, at) }))
+    .sort((a, b) => (at.get(a.systems[0]) ?? 1e9) - (at.get(b.systems[0]) ?? 1e9));
+  const covered = groups.reduce((s, g) => s + g.n, 0), total = rows.length;
+  view.byNumber = groups;
+  $("bynumber").innerHTML = `<p class="bn-head">${int(groups.length)} numbers reach ${covered === total ? `all ${int(total)}` : `${int(covered)} of ${int(total)}`} systems.${covered < total ? ` ${int(total - covered)} have no number on file.` : ""}</p>`
+    + `<ol class="bn">${groups.map((g) => `<li><a class="phone" href="${telHref({ phone: g.phone, phoneExt: g.phone_ext })}">${esc(g.phone)}${g.phone_ext ? ` <small>ext ${esc(g.phone_ext)}</small>` : ""}</a>`
+      + `${g.n > 1 ? `<span class="bn-same">same listed number, ${int(g.n)} systems</span>` : ""}`
+      + `<span class="bn-sys">${g.systems.map((p) => `<span><b>${esc(listNo(p))}</b> ${esc(name.get(p) ?? p)}</span>`).join("")}</span></li>`).join("")}</ol>`;
+}
+async function setByNumber(on) {
+  byNumber = on;
+  $("by-number").setAttribute("aria-pressed", String(on));
+  document.querySelector(".right").toggleAttribute("data-bynumber", on);
+  $("bynumber").hidden = !on;
+  if (on) await renderByNumber();
+}
+$("by-number").addEventListener("click", () => view && setByNumber(!byNumber));
+// Copy list while By number is open: one line per number.
+function numbersText() {
+  return [["No.", "Phone", "Systems on this number", "Their list numbers"].join("\t"),
+    ...(view.byNumber ?? []).map((g, i) => [i + 1, telText(g.phone, g.phone_ext), g.n, g.systems.map(listNo).join(", ")].join("\t"))].join("\n") + "\n";
+}
+$("copy-list").addEventListener("click", async () => {
+  if (!view) return;
+  if (byNumber) {
+    await copyText(numbersText());
+    return void ($("copy-status").textContent = `Copied ${int(view.byNumber?.length ?? 0)} numbers, tab-separated.`);
+  }
+  const text = listText(), n = listCl().rows.length;
+  await copyText(text);
   $("copy-status").textContent = `Copied ${int(n)} ${n === 1 ? "system" : "systems"}, tab-separated.`;
 });
 

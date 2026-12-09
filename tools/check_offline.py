@@ -122,7 +122,7 @@ def main():
             page.click("#claims-run")
             page.wait_for_function("/ in all\\.$|Could not/.test(document.getElementById('claims-sum').textContent)", timeout=30000)
             secs, line = time.time() - t0, page.inner_text("#claims-sum")
-            check(line.startswith("10 of 10 match,") and secs < 2, f"offline: Check every number says {line!r} in {secs:.2f} s (under 2)")
+            check(line.startswith("11 of 11 match,") and secs < 2, f"offline: Check every number says {line!r} in {secs:.2f} s (under 2)")
             ctx.set_offline(False)
             page.wait_for_function(f"document.getElementById('answer-status').textContent !== {OFF!r}", timeout=5000)
             check(True, "network back: the network-off line goes")
@@ -144,7 +144,7 @@ def main():
             page.wait_for_function("/ in all\\.$|Could not/.test(document.getElementById('claims-sum').textContent)", timeout=30000)
             bad = page.eval_on_selector_all("#claims-lines li.bad", "(ls) => ls.map((l) => l.textContent)")
             line = page.inner_text("#claims-sum")
-            check(line.startswith("9 of 10 match, 1 differs") and len(bad) == 1 and bad[0].startswith("differs") and "11 systems from the river alone" in bad[0],
+            check(line.startswith("10 of 11 match, 1 differs") and len(bad) == 1 and bad[0].startswith("differs") and "11 systems from the river alone" in bad[0],
                   f"edited claims.json: {line!r}, the River only line differs {bad[:1]}")
             ctx.close()
 

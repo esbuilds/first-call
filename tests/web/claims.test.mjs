@@ -20,7 +20,7 @@ test("every claim rerun in relate-wasm matches claims.json, the plain walk inclu
   const db = await openDb({ wasm: read("web/vendor/relate-wasm/relate_bg.wasm"), graph, queries: JSON.parse(read("web/data/queries.json")) });
   const lines = await runClaims({ db, graph, sweep: JSON.parse(read("web/data/sweep.json")) }, file);
   const run = lines.filter((l) => !l.cli);
-  assert.equal(run.length, 10);
+  assert.equal(run.length, 11); // wave 13: listed_numbers (J7 step 5) is the 11th run in the tab
   for (const l of run) assert.ok(l.ok, `${l.key} differs: got ${JSON.stringify(l.got)}, want ${JSON.stringify(file.expect[l.key])}`);
   assert.deepEqual(lines.filter((l) => l.cli).map((l) => l.key), ["zones"]);
   // A hand-edited expected value shows "differs".

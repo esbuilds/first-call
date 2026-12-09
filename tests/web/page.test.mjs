@@ -340,7 +340,9 @@ test("the first screen says what the page is for, and the finished card keeps th
   assert.ok(html.includes('<p class="purpose">For the duty officer after a discharge into a river: each system downstream, in the order the river reaches its intake, and each system that buys from them.</p>\n      <p class="incline" id="incline" hidden></p>\n      <p class="answer-head"'), "no purpose line above the figures");
   assert.ok(html.includes('<p class="gloss">Relate is Neo4j\'s embedded graph database; here it runs inside this tab.</p>'), "no line on what Relate is");
   assert.ok(app.includes('<button type="button" class="bt" data-play>Play it step by step</button>') && /setCaption\("done", `\$\{playHead\(\)\}\n/.test(app), "the finished card has no Play it step by step");
-  assert.ok(app.includes('if (e.target.closest("[data-play]") && view) show(view.start, { at: { lat: view.lat, lon: view.lon } });'), "Play it step by step does not replay this start's story");
+  assert.ok(app.includes('if (e.target.closest("[data-play]") && view) show(view.start, { animate: true, at: { lat: view.lat, lon: view.lon } });'), "Play it step by step does not replay this start's story");
+  // Wave 13 (cold judge 7 B7): a pick, a pin or a ?start= link opens finished; only Play (and ?pace=slow) walks it.
+  assert.ok(app.includes("async function show(start, { animate = SLOW, at, reveal = false } = {}) {"), "a pick plays the walk-through by default");
 });
 
 test("the list prints and copies as a call sheet, its numbers dial, and its hours say their basis (wave 11)", () => {

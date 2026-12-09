@@ -91,6 +91,12 @@ export const CLAIMS = [
     run: async (c) => referee(c.graph, c.sweepRows ?? (await c.db.query(c.db.queries.sweep_all)).rows),
   },
   {
+    key: "listed_numbers",
+    say: (n) => `${n} listed numbers reach Asheboro's whole call list (By number)`,
+    ran: () => "listed_numbers over the pwsids call_list_one returns from Asheboro",
+    run: async (c, ids) => (await c.db.query(c.db.queries.listed_numbers, { pwsids: (await c.one(ids)).map((r) => r.pwsid) })).rows.length,
+  },
+  {
     key: "zones",
     cli: true,
     say: (n) => `${n} call zones: call_zones takes about 5 s in a tab, so it runs in the relate CLI instead`,

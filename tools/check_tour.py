@@ -392,9 +392,9 @@ def main():
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             page.click("#caption [data-tour-next]")
             page.wait_for_function("document.querySelector('#caption .tour-count')?.textContent.trim() === '1 of 7'", timeout=60000)
-            page.click("#asheboro")
-            page.wait_for_selector("[data-skip]", timeout=30000)
-            page.click("[data-skip]")
+            page.click("#asheboro")  # wave 13: a pick opens finished (no story to skip); skip_story handles either
+            page.wait_for_timeout(300)
+            skip_story(page, 30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
             page.wait_for_timeout(800)
             check(page.locator("#caption .tour-count").count() == 0 and page.evaluate("!document.getElementById('caption').hasAttribute('data-tour')"),

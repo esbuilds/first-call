@@ -29,6 +29,7 @@ What it checks, on the Asheboro call list (77 systems, every buyer list open):
 """
 import argparse
 import glob
+import json
 import os
 import re
 import socket
@@ -220,7 +221,7 @@ def main():
                 # Wave 13: 44 px tap targets for every number, "+N buyers", Print call sheet and Copy list; the number column is labeled.
                 page.evaluate("document.getElementById('expandall').getAttribute('aria-expanded') !== 'true' && document.getElementById('expandall').click()")
                 tap = page.evaluate("""() => { const hs = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().height);
-                  return { tel: hs('#sheet a.phone'), buyers: hs('#sheet .bt[data-buyers]'), tools: hs('#print-sheet, #copy-list'),
+                  return { tel: hs('#sheet a.phone'), buyers: hs('#sheet .bt[data-buyers], #sheet [data-packet], #by-number'), tools: hs('#print-sheet, #copy-list'),
                     label: document.querySelector('.cols').innerText } }""")
                 small = {k: min(v) for k, v in tap.items() if k != "label" and (not v or min(v) < 44)}
                 check(not small and len(tap["tel"]) >= 70 and len(tap["tools"]) == 2, f"{width} px: {len(tap['tel'])} numbers, {len(tap['buyers'])} buyer toggles, Print and Copy all at least 44 px tall {small}")
@@ -272,6 +273,64 @@ def main():
             check(re.fullmatch(r"Saved Asheboro list, built [A-Z][a-z]+ \d{1,2}, \d{4}\. Relate is computing it in this tab\.", sv.strip()) is not None and "ms" not in sv and "computed" not in sv,
                   f"saved first paint: the strip names the saved list, no time ({sv!r})")
             page.close()
+
+            # Wave 13 (J7 step 5): the buyer line, own_source tags, seller packets and By number on Asheboro's list at 1440.
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.add_init_script("navigator.clipboard.writeText = async (t) => { window.__copied = t; };")
+            page.goto(url)
+            skip_story(page, 20000)
+            page.wait_for_function("document.body.dataset.stage === 'done' && document.querySelectorAll('[data-packet]').length", timeout=30000)
+            check(page.inner_text("#buyerline") == "67 buy water from these systems; 61 of them buy all their water. The graph records who buys water from whom, "
+                  "not who notifies whom; each buyer is listed with its own SDWIS contact.", f"step 5: the buyer line ({page.inner_text('#buyerline')!r})")
+            tags = page.evaluate("[...document.querySelectorAll('#sheet .buyer small')].map((e) => e.textContent)")
+            order = page.evaluate("document.getElementById('buyerline').getBoundingClientRect().top > document.querySelector('#sheet > .sys:last-child').getBoundingClientRect().top")
+            check(order, "step 5: the buyer line follows the list")
+            n_all, n_own = sum("; buys all its water" in t for t in tags), sum("; also has its own source" in t for t in tags)
+            check((n_all, n_own) == (61, 6), f"step 5: buyer tags, 61 buy all their water and 6 also have their own source ({n_all}, {n_own})")
+            packets = page.evaluate("Object.fromEntries([...document.querySelectorAll('[data-packet]')].map((b) => [b.dataset.packet, b.textContent]))")
+            check(len(packets) == 18 and packets.get("NC0343045") == "Copy its buyers (16)", f"step 5: 18 packet buttons, Harnett's (16) ({len(packets)}, {packets.get('NC0343045')!r})")
+            page.click('[data-packet="NC0343045"]')
+            page.wait_for_function("window.__copied", timeout=5000)
+            pk = page.evaluate("window.__copied").split("\n")
+            check(pk[0].startswith("Systems on this list that buy water from HARNETT REGIONAL WATER (16), First Call, ") and pk[1] == "Numbers are SDWIS administrative contacts, not duty lines."
+                  and pk[2] == "3.1  SPRING LAKE, TOWN OF  (910) 985-1819  11,725 people served" and len([x for x in pk if x[:1].isdigit()]) == 16,
+                  f"step 5: Harnett's packet, a header, the numbers line and 16 direct buyers ({pk[:3]})")
+            page.click("#by-number")
+            page.wait_for_function("document.querySelector('#bynumber .bn-head')", timeout=10000)
+            bn = page.evaluate("[document.querySelector('.bn-head').textContent, document.querySelectorAll('.bn > li').length, getComputedStyle(document.getElementById('sheet')).display]")
+            check(bn[0] == "45 numbers reach all 77 systems." and bn[1] == 45 and bn[2] == "none", f"step 5: By number, 45 lines in place of the list ({bn})")
+            page.evaluate("window.__copied = null")
+            page.click("#copy-list")
+            page.wait_for_function("window.__copied", timeout=5000)
+            lines = page.evaluate("window.__copied").strip().split("\n")
+            check(len(lines) == 46 and lines[0] == "No.\tPhone\tSystems on this number\tTheir list numbers", f"step 5: Copy list in By number, a header and 45 numbers ({len(lines)}, {lines[0]!r})")
+            page.click("#by-number")
+            check(page.is_visible("#sheet > .sys") and page.is_hidden("#bynumber"), "step 5: a second press brings the list back")
+            page.close()
+
+            # Wave 13 (publish 762370c, 1440x756, a common laptop height): the map keeps the coast in view, above the key and the
+            # proof strip: the Wilmington label and the last river intake (row 10's) sit inside the visible map. Loaded at 756,
+            # and loaded at 900 then made 756 (the window a judge shrinks, or a browser bar that appears; V7's refit, 0b194b0).
+            for start_h, route in ((756, ""), (900, ""), (756, "?arrive=1"), (900, "?arrive=1")):
+                page = browser.new_page(viewport={"width": 1440, "height": start_h})
+                page.goto(url + route)
+                skip_story(page, 20000)
+                page.wait_for_function("document.body.dataset.stage === 'done' && document.querySelectorAll('#sheet > .sys').length === 10", timeout=30000)
+                page.wait_for_timeout(2500)  # the fit flies 0.8 s
+                if start_h != 756:
+                    page.set_viewport_size({"width": 1440, "height": 756})
+                    page.wait_for_timeout(2500)  # a resize refit (V7) flies too
+                last = page.evaluate("(() => { const li = document.querySelector('#sheet > .sys:last-child'); return [li.dataset.pwsid, li.querySelector('.who b').title.replace(/^intake: /, '')]; })()")
+                feats = json.load(open(os.path.join(ROOT, "web", "data", "intakes.geojson")))["features"]
+                lon, lat = next(f["geometry"]["coordinates"] for f in feats if f["properties"]["pwsid"] == last[0] and f["properties"]["name"] == last[1])
+                g = page.evaluate("""([lat, lon]) => { const m = document.getElementById('map').getBoundingClientRect(), k = document.querySelector('.mapwrap > .legend').getBoundingClientRect();
+                  const wil = [...document.querySelectorAll('#map .place')].find((e) => /^\\s*WILMINGTON\\s*$/i.test(e.textContent))?.getBoundingClientRect();
+                  const p = window.__firstCall.pointOf(lat, lon);
+                  const visible = (x, y) => x >= 0 && x <= m.width && y >= 0 && m.top + y <= Math.min(m.bottom, k.top);
+                  return { intake: [Math.round(p.x), Math.round(p.y), visible(p.x, p.y)], wil: wil ? [Math.round(wil.left), Math.round(wil.bottom), wil.left >= m.left && wil.right <= m.right && wil.top >= m.top && wil.bottom <= Math.min(m.bottom, k.top)] : null,
+                    mapBottom: Math.round(m.bottom), keyTop: Math.round(k.top) }; }""", [lat, lon])
+                check(g["intake"][2] and g["wil"] and g["wil"][2], f"1440x756 (from {start_h}{route}): the last intake ({last[1]}) and the Wilmington label are inside the visible map, above the key ({g})")
+                page.close()
 
             # Wave 13: on Outfall 002 at 1440x900 the order's one-hour duty to "downstream public water utilities" is on the
             # first screen, above the list, and row 1 still ends on it.

@@ -13,6 +13,8 @@ on by default the route needs ?arrive=1 (or hold, or still); every URL here carr
 - 1440, Asheboro played: run to done under 4.2 s, no long task over 50 ms, 28 requests; the headline said 77 when the
   run began; every 200 ms the list keeps its 77 rows, #caption, #map and #sheet keep their boxes and the map its
   layer count; Replay runs it again; a wheel zoom during the run ends it and leaves no tag.
+- A resize that puts the route's ends off the plate, after the run and mid-run: refitted, shown finished, every row
+  tagged, readout and Replay kept, the outfall in view.
 - Reduced motion: done at once, tags and readout, no Replay, nothing on the run canvas.
 - 390 (a map strip under 300 px tall): the arrival line's 10 discs and 67 strokes, no tags, no hour labels overlapping, nothing past the window, no box
   moving while it plays; with the CPU 6x slower it is done within 4.5 s; ?arrive=still ends on the still path whole.
@@ -26,7 +28,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from check_layout import launch  # noqa: E402
+from check_layout import START_IN_VIEW, launch  # noqa: E402
 from check_overflow import SCAN  # noqa: E402
 from showpiece_capture import GRAB_MAP, serve  # noqa: E402
 
@@ -209,6 +211,24 @@ def main():
             page.wait_for_timeout(500)
             check(page.evaluate("document.body.dataset.arrive") == "" and not page.query_selector(".arrive-tag"), "1440 Asheboro: a wheel zoom ends the run and leaves no tag")
             page.context.close()
+
+            # A resize that leaves the route's ends off the plate (a window made shorter, 900 to 756 px, as the
+            # Playwright MCP window did on Dec 8): after the run and in the middle of it, the map is fitted again and the
+            # route shown finished, every row tagged, the readout kept, the outfall in view.
+            for when in ("after the run", "mid-run"):
+                page = page_at(1440, 900)
+                page.goto(f"{base}?start={ASH}&arrive=1")
+                page.wait_for_function("document.body.dataset.arrive === " + ("'done'" if when == "after the run" else "'run'"), timeout=90000)
+                page.wait_for_timeout(300 if when == "after the run" else 1200)
+                page.set_viewport_size({"width": 1440, "height": 756})
+                page.wait_for_function("document.body.dataset.arrivePath === 'still' && document.body.dataset.arrive === 'done'", timeout=10000)
+                page.wait_for_timeout(400)
+                tags = page.evaluate(TAGS)
+                ns = sorted(int(n) for t in tags for n in t["ns"].split())
+                ok = ns == list(range(1, 11)) and all(t["shown"] for t in tags) and not overlaps([(t["ns"], t["r"]) for t in tags])
+                check(ok and page.query_selector(".arrive-read [data-arrive-replay]") is not None and page.evaluate(START_IN_VIEW),
+                      f"resize {when} (1440x900 to 1440x756): refitted, the route still, {len(tags)} tags for rows 1 to 10, readout and Replay, the outfall in view")
+                page.context.close()
 
             # Reduced motion.
             page = page_at(1440, 900, reduced_motion="reduce")

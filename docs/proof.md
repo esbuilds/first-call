@@ -4,7 +4,7 @@
 
 A call list is a deterministic function of the graph, the Cypher statement and the start. So a hash of the graph and the statements fixes every list the page can draw, and a list computed later from the same inputs is the list that existed when they were hashed.
 
-The seal is made on Dec 10, 2026; until then `web/data/seal.json` and `eval/lists/SEAL.md` are not in the repo.
+The seal was made on Dec 8, 2026 (Eastern time), the date in `seal.json`.
 
 `tools/seal.mjs` writes two files:
 

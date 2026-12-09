@@ -99,4 +99,4 @@ ${sweep.outfalls.map((o) => `| ${o.id} | ${o.river} | ${o.river_people} | ${o.bu
     `(${((t2 - t1) / 1000).toFixed(0)} s); seal.json ${json.length.toLocaleString("en-US")} bytes, sha256 ${keys.seal_json_sha256}`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -109,19 +109,74 @@ Run to run, the 1440 full redraw moved between 5.2 and 7.3 ms. What it means for
 - No zoom or fly during the moment: a reprojection is 56 ms on the slow phone, and the lettering pass (moveend)
   another 38. Fit once, then animate.
 
+The route as built follows all four. `--measure` times its frames too (Replay on the finished Asheboro list):
+
+| | Route frames, median / max ms | Over 20 ms | Base canvas redraws during the run |
+|---|---|---|---|
+| 1440x900 | 16.7 / 16.8 | 0 | 0 |
+
+At 390 the route is the arrival line, one SVG revealed by a clip rectangle, with no canvas work; `check_arrive.py`
+times it with the CPU 6x slower: done 2.4 s after it began, on the animated path, not the still one.
+
 ## 3. The capture harness
 
 ```
-/usr/bin/python3 tools/showpiece_capture.py                       # Asheboro, 1440x900, every 100 ms for 5 s
-/usr/bin/python3 tools/showpiece_capture.py --phone --scale 2     # 390x844 at 2x
-/usr/bin/python3 tools/showpiece_capture.py --start NC0003573002 --secs 3 --every 300
-/usr/bin/python3 tools/showpiece_capture.py --reduce              # prefers-reduced-motion: the still final frame
+/usr/bin/python3 tools/showpiece_capture.py --trigger "[data-arrive-replay]"                       # Asheboro, 1440x900
+/usr/bin/python3 tools/showpiece_capture.py --phone --scale 2                                      # the arrival line, 390x844
+/usr/bin/python3 tools/showpiece_capture.py --trigger "[data-arrive-replay]" --start NC0003573002  # Outfall 002
+/usr/bin/python3 tools/showpiece_capture.py --reduce                                               # reduced motion: the still
+/usr/bin/python3 tools/showpiece_capture.py --measure                                              # section 2's tables
 ```
 
-It serves `web/` on `--port` (default 9460), opens `?start=<id>`, waits for the finished list, freezes the page's
-clock with Playwright's clock (Date, timers, requestAnimationFrame, performance.now), clicks `--trigger` (default
-`[data-play]`, today's "Play it step by step"; the replay control's selector once it exists) and steps the clock
-`--every` ms per screenshot, so frame k is the page at exactly k x every ms. Out: `f000.png...`, `moment.mp4`
+It serves `web/` on `--port` (default 9460), opens `?start=<id>&arrive=1`, waits for the finished list and the
+route's first run, freezes the page's clock with Playwright's clock (Date, timers, requestAnimationFrame,
+performance.now), clicks `--trigger` (Replay) and steps the clock `--every` ms per screenshot, so frame k is the page
+at exactly k x every ms. The phone has no Replay: there the clock is frozen before the load and stepped to the
+page's own first run. Out: `f000.png...`, `moment.mp4`
 (H.264), `moment.gif` (ffmpeg palettegen/paletteuse as `tools/gifs.py`, last frame held 2 s, at most 1200 px wide)
 and `sheet.png` (every fifth frame) in `~/Desktop/Projects/relate-hackathon/build-2026-12-08/glow-captures/<start>-<width>`,
 outside git.
+
+## 4. The route
+
+`web/map.js`, no new file and no new request (`check_layout` pins the page at 28). The call list's rows are the only
+input: `app.js` calls `map.arrive(cl.rows)` when a list lands finished without its story playing (a cold load, a
+start that opens finished such as Outfall 002, "Skip to the full list"; not after "Play it step by step", the River
+only toggle, a struck sale or a URL that opens a row).
+
+- **Pure, exported, tested in Node.** `arrivalPlan(rows)` is the schedule: each river row's time
+  (300 + 2,500 ms x riverKm / the last river row's riverKm), its tag (the list's row number, "First call" for row 1,
+  and `hourText`: "85 h", "at least 188 h", or "tidal, no estimate", the list's own words), rows at one river km on
+  one tag ("7 to 9"), each buyer's sale line from its seller's time, and the running count. `arrivalSentence` is
+  the readout's line, `arrivalLine` the 390 SVG.
+- **At 600 px and wider** (any map 300 px tall or more): a canvas in its own pane over the finished map, projected
+  once after the page's fit has flown (its zoomend, not a moveend: a layout settling mid-fly fires one), then a
+  requestAnimationFrame loop for about 3.6 s. The plate dims, the white route runs the lit reaches at constant river
+  km, each intake lights at its time with its tag, its buyers' sale lines leave it then, and the readout counts to
+  the list's totals. Then the canvas fades and the base map underneath is today's finished drawing; tags, readout
+  and "Replay the route" stay. Buyers never get an hour: the graph has no delivery time past an intake.
+- **A map strip under 300 px tall** (a phone): the arrival line over the strip, revealed left to right in 2.4 s; a
+  tap lifts it.
+- **It never moves the map.** A move or a zoom ends it and drops the tags. A resize that puts a fitted point out of
+  view refits the map and shows the route finished; one that leaves every point in view changes nothing.
+- **Slow devices and reduced motion** get the finished frame at once: two frames over 20 ms in a row, or one over
+  50, end the animation on it.
+- `?arrive=1` turns it on where it is off by default, `hold` freezes on the lit frame (gallery 1, the GIF),
+  `still` shows the finished frame, `0` draws nothing (every other still the capture tools take).
+- `body[data-arrive]` is `run`, `hold`, `done` or empty; `data-arrive-path` says `run` or `still`;
+  `data-arrive-rows` is the number of rows it drew.
+
+## 5. Proof that it draws the rows
+
+- `tests/web/arrive.test.mjs` (`npm test`) runs `callListOne` on the store for Asheboro, Outfall 002 and the
+  Greensboro pin and holds the plan to the rows: the totals are the list's (77, 1,322,885; 14, 452,109), the river
+  rows come in row order and never earlier than the row before, every tag reads its row's hour by the list's rule,
+  every buyer starts after its seller, a null people count adds 0, and a swapped hour or a dropped buyer changes
+  the drawing with it.
+- `tools/check_arrive.py` (Playwright, every host but the local server aborted) reads the page: every tag's hour
+  equals its row's Hours cell, the readout equals the headline and the Cypher bar's row count, the canvas is
+  --map-water at each intake and at five buyers' points, the veil elsewhere, the tags sit on the discs the run drew,
+  28 requests, no long task in the run, nothing on the page moving or resizing while it plays, Replay, a wheel zoom,
+  a resize after and during the run, reduced motion, the 390 strip, a 6x slower CPU, and Outfall 002.
+- Captures for the gallery, the README and the video come from `tools/gallery.py` (gallery 1 is `?arrive=hold`),
+  `tools/gifs.py` (`g0-route`, opening on the lit frame) and `tools/showpiece_capture.py`.

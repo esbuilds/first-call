@@ -48,6 +48,8 @@ def expected(con):
         "sweep": outfalls,
         "referee": outfalls,
         "zones": len(run("call_zones")),
+        # Wave 13 (J7 step 5): the listed numbers (phone and extension) that reach Asheboro's list, By number's header.
+        "listed_numbers": len(run("listed_numbers", pwsids=[r["pwsid"] for r in one()])),
     }
 
 

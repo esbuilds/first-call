@@ -513,6 +513,13 @@ ORDER BY pwsid""",
     "utility_sources": """MATCH (u:Utility) WHERE u.pwsid IN $pwsids
 RETURN u.pwsid AS pwsid, u.own_source AS own_source
 ORDER BY pwsid""",
+    # Wave 13 (J7 step 5, By number): the listed SDWIS numbers that reach a list's systems, one row per number and extension,
+    # with the systems that share it. Asheboro's 77 have 45 (web/data/claims.json listed_numbers). The same number says
+    # nothing about who operates the systems.
+    "listed_numbers": """MATCH (u:Utility) WHERE u.pwsid IN $pwsids
+WITH u.phone AS phone, u.phone_ext AS phone_ext, collect(u.pwsid) AS systems
+RETURN phone, phone_ext, size(systems) AS n, systems
+ORDER BY n DESC, phone, phone_ext""",
     # The page's outfall picker: every outfall that is not stormwater-only, by name. major picks storm mode's sources.
     "outfall_picker": """MATCH (o:Outfall) WHERE NOT o.stormwater
 RETURN o.id AS id, o.name AS name, o.npdes_id AS npdes_id, o.comid AS comid, o.lat AS lat, o.lon AS lon, o.major AS major

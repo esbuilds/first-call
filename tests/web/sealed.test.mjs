@@ -46,3 +46,10 @@ test("README's Rechecked date is checked.json's date", () => {
   assert.ok(m, "README.md has a Rechecked line");
   assert.equal(m[1], day);
 });
+
+test("the sealed inputs are still the inputs: store, graph.json, call_list_one(_seg) and relate-wasm match seal.json", () => {
+  const seal = JSON.parse(read("web/data/seal.json"));
+  const values = JSON.parse(execFileSync("node", ["--input-type=module", "-e",
+    "import { sealValues } from './tools/seal.mjs'; console.log(JSON.stringify(sealValues()))"], { cwd: ROOT, encoding: "utf8" }));
+  for (const [k, v] of Object.entries(values)) assert.equal(seal[k], v, `${k} changed since the seal (${seal.date}): re-seal and re-stamp, or revert`);
+});

@@ -143,8 +143,12 @@ def test_every_source_ends_on_its_own_reach(con, world):
 
 def test_new_keys_only():
     """queries.json gains the trace keys and nothing else changes (wave 5 contract)."""
-    base = json.loads(subprocess.run(["git", "show", "4a01849:agent/queries.json"], cwd=ROOT, capture_output=True,
-                                     text=True, check=True).stdout)
+    try:
+        base = json.loads(subprocess.run(["git", "show", "4a01849:agent/queries.json"], cwd=ROOT, capture_output=True,
+                                         text=True, check=True).stdout)
+    except (OSError, subprocess.CalledProcessError):
+        # the public repo has no private history; test_watch_queries pins those keys by sha256 instead
+        pytest.skip("commit 4a01849 is not in this clone")
     now = json.loads((ROOT / "agent" / "queries.json").read_text())
     # call_list_one(_seg) changed on 2026-12-08 by two edits; undone (shipped_before), every byte is 4a01849's
     assert {k: shipped_before(now[k]) for k in base} == base

@@ -9,6 +9,7 @@ const FILES = [
   "favicon.svg", "favicon-32.png", "apple-touch-icon.png", // the mark (tools/logo.py)
   "./", "app.js", "calllist.js", "claims.js", "db.js", "drill.js", "drill-play.js", "edit-worker.js", "edit-store.js", "esc.js", "map.js", "nwps.js", "plan-fields.js", "remedy.js", "snap.js",
   "find.js", "data/towns.json", // Find by town name (wave 13): loaded on the Find box's first focus
+  "receipts.js", "data/receipts.json", "sinceseal.js", // W7: a sale in the utility's own words (first open row), Since the seal
   "judges.html", // the judges page (wave 5 D), a page of its own
   "watch.html", "watch.js", "data/reports.json", // the overflow watch (wave 5 D), a page of its own
   "eval.html", "eval.js", "data/eval.json", "data/eval-open.json", "data/hops.json", "data/aliases.json", "data/reruns.json", // the eval board (wave 4 V, open-weights wave 5 W, Hop Decay wave 7 D), a page of its own

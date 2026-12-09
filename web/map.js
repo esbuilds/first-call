@@ -10,7 +10,7 @@ const mapVar = (name) => css(`--map-${name}`) || css(`--${name}`);
 const ll = ([lon, lat]) => [lat, lon];
 // The route (wave 13 V7): ?arrive=hold freezes on the lit frame, still skips to the finished frame, 0 draws nothing.
 const ARRIVE = new URLSearchParams(globalThis.location?.search ?? "").get("arrive");
-const ARRIVE_DEFAULT = false; // off for the Dec 8 publish: a cold load in a headed Chrome lost its tags and readout; ?arrive=1 turns it on
+const ARRIVE_DEFAULT = true; // on: app.js calls map.arrive after every finished list; ?arrive=0 draws nothing
 const ARRIVE_ON = ARRIVE == null ? ARRIVE_DEFAULT : ARRIVE !== "0";
 
 export function createMap(el, { nc, rivers, intakes }) {
@@ -262,6 +262,27 @@ export function createMap(el, { nc, rivers, intakes }) {
   let reachKm = null; // a reach's first two points -> its NHDPlus km, built on the first run
   let A = null; // the run on the map
   const stripMap = () => el.clientHeight < 300;
+  // A resize (a window made smaller, the page's layout settling) keeps the map's centre, not its frame, so the
+  // route's ends can leave the plate and its tags sit where they were placed. When the route is on the map and a
+  // point the page fitted is now out of view, fit them again and show the route finished: tags placed afresh,
+  // readout and Replay kept. A resize that leaves every point in view (the few pixels a cold load settles by)
+  // changes nothing, so the run plays on.
+  let lastPoints = null, refitTimer = 0;
+  const inView = () => {
+    const { x: w, y: h } = map.getSize(), M = 24;
+    return !lastPoints || lastPoints.every((p) => { const q = map.latLngToContainerPoint(p); return q.x >= M && q.y >= M && q.x <= w - M && q.y <= h - M; });
+  };
+  map.on("resize", () => {
+    if (!A?.begun) return; // before the run starts, go() checks the frame itself
+    clearTimeout(refitTimer);
+    refitTimer = setTimeout(() => {
+      if (!A?.begun || flying || (inView() && stripMap() === !!A.cover)) return;
+      const rows = A.rows;
+      arriveStop();
+      api.fit(lastPoints, false);
+      arrive(rows, { still: true });
+    }, 250);
+  });
 
   /** End the route now: the canvas, tags and readout go, and the map is today's again. */
   function arriveStop() {
@@ -281,7 +302,7 @@ export function createMap(el, { nc, rivers, intakes }) {
   }
 
   /** Play the route for these rows (the call list's, as returned), or show it still under reduced motion. */
-  function arrive(rows, { hold = ARRIVE === "hold" } = {}) {
+  function arrive(rows, { hold = ARRIVE === "hold", still = false } = {}) {
     if (!ARRIVE_ON && ARRIVE !== "0") return; // off: the page is exactly today's
     arriveStop();
     const plan = arrivalPlan(rows, { placed: new Set(pipeOf.keys()) });
@@ -292,7 +313,12 @@ export function createMap(el, { nc, rivers, intakes }) {
     const me = A = { rows, plan, marks: [], raf: 0, read: null, cover: null };
     // A phone's map is a strip under 300 px tall, too small for tags: the arrival line goes over it instead. (A narrow
     // map column that is tall, 504 x 690 at 1024 px, keeps the route and its tags.)
-    const go = () => { if (A === me) (stripMap() ? beginLine : begin)(me, hold, matchMedia("(prefers-reduced-motion: reduce)").matches); };
+    const go = () => {
+      if (A !== me) return;
+      if (!inView()) api.fit(lastPoints, false); // the page resized under its own fly: frame it again, at once
+      me.begun = true;
+      (stripMap() ? beginLine : begin)(me, hold, matchMedia("(prefers-reduced-motion: reduce)").matches, still);
+    };
     // Fit once, then start: the run never moves the map. ponytail: a fly another move cancelled never ends with
     // zoomend, so 1.5 s (the fly is 0.8) starts the run anyway.
     let started = false;
@@ -300,7 +326,7 @@ export function createMap(el, { nc, rivers, intakes }) {
     if (flying) { map.once("zoomend", once); setTimeout(once, 1500); } else once();
   }
 
-  function begin(me, hold, reduce) {
+  function begin(me, hold, reduce, still = false) {
     const { plan } = me;
     const px = (latlng) => map.latLngToContainerPoint(latlng);
     // Tags: river rows whose intakes land under 14 px apart share one disc and one tag ("7 to 9").
@@ -353,7 +379,7 @@ export function createMap(el, { nc, rivers, intakes }) {
       state.arrivePath = path;
       state.arrive = "done";
     };
-    if (reduce) return finish("still");
+    if (reduce || still) return finish("still");
 
     // Project once: the lit reaches in container px, each vertex with its river km (the reach's NHDPlus km spread
     // along it by length, from where the reach above it ended), the intakes and both ends of each sale line.
@@ -482,9 +508,9 @@ export function createMap(el, { nc, rivers, intakes }) {
 
   /** The arrival line over the phone's strip: the SVG built once, revealed by one clip rectangle at constant km,
    *  each stop switched on as the edge passes it. The text is final from the first frame. A tap lifts it. */
-  function beginLine(me, hold, reduce) {
+  function beginLine(me, hold, reduce, now = false) {
     const { plan } = me, W = el.clientWidth, H = el.clientHeight, RUN = 2400;
-    const still = reduce || ARRIVE === "still";
+    const still = reduce || now || ARRIVE === "still";
     const cover = me.cover = L.DomUtil.create("div", "arrive-line", el);
     cover.innerHTML = arrivalLine(me.rows, { width: W, height: H, progress: still ? 1 : 0 });
     cover.addEventListener("pointerdown", arriveStop);
@@ -705,6 +731,7 @@ export function createMap(el, { nc, rivers, intakes }) {
      *  The card is cleared either by reserving a strip under it or a column beside it, whichever zooms in more. */
     fit(points, animate = true) {
       if (!points.length) return;
+      lastPoints = points;
       map.invalidateSize({ pan: false }); // the Cypher drawer may have just resized the map; the ResizeObserver fires later
       const bounds = L.latLngBounds(points);
       const box = el.getBoundingClientRect(), card = caption?.getBoundingClientRect();

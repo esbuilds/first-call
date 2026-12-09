@@ -17,11 +17,12 @@ Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 ## What was checked
 
 - **Notices.** Five DEQ notices named 11 systems (25 mentions), all on the lists. EPA's records matched all 879 sale records in the graph on Dec 2.
-- **Source check.** All 139 of Asheboro's hops matched live on Dec 2: 67 water sales active in EPA's SDWIS record and 72 river reaches downstream of the outfall on USGS's network. Rechecked Dec 8, then daily in [Actions](https://github.com/esbuilds/first-call/actions/workflows/daily-check.yml): sales live, reaches against the Dec 2 answer.
-- **Two agents.** Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got all 57 list and count answers right. With web search it got 3 of 57 ([board](docs/agent.md#two-agents-same-25-questions)). Both got all 18 yes/no answers, graded against the same store; the key was committed with the store hash and timestamped Nov 30, before either ran.
+- **Source check.** All 139 Asheboro hops matched live Dec 2: 67 water sales active in EPA's SDWIS record and 72 river reaches downstream of the outfall on USGS's network. Rechecked Dec 8, then daily in [Actions](https://github.com/esbuilds/first-call/actions/workflows/daily-check.yml): sales live, reaches against the Dec 2 answer.
+- **Two agents.** Asked the same 25 questions three times, Claude Sonnet 5.5 with this graph got all 57 list and count answers right. With web search it got 3 of 57 ([board](docs/agent.md#two-agents-same-25-questions)). Both got all 18 yes/no answers, graded against the same store; key committed with the store hash and timestamped Nov 30, before either ran.
+- **Seal.** 7,280 call lists hashed Dec 8 and timestamped ([how](docs/proof.md)).
 - **People.** 1,322,885 sums each system's reported people served; not a headcount.
 
-Four Relate issues found here went upstream with repros; fixes for three (#1251, #1270, #1308) are released in relate-wasm 1.6.0, which the page runs ([the list](docs/relate.md#reported-upstream)).
+Four Relate issues found here went upstream with repros; fixes for three (#1251, #1270, #1308) are released in relate-wasm 1.6.0 ([the list](docs/relate.md#reported-upstream)).
 
 To check the Cypher without Relate, 35 lines of plain Python walk `web/data/graph.json` and agree with `call_list_one` on all 759 non-stormwater outfalls, with only pytest:
 
