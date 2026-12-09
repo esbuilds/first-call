@@ -849,9 +849,38 @@ const telHref = (r) => {
   const d = String(r.phone).replace(/\D/g, "");
   return `tel:${d.length === 10 ? `+1${d}` : d}${r.phoneExt ? `,${String(r.phoneExt).replace(/\D/g, "")}` : ""}`;
 };
-const phoneCell = (r) => (r.phone
+const sdwisCell = (r) => (r.phone
   ? `<a class="phone" href="${telHref(r)}">${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</a>`
   : `<span class="na">no number on file</span>`);
+// Wave 13 (J7 step 8, U-C5): your numbers, from a contact sheet you loaded (web/contacts.js on a press). Read here from this
+// browser's storage with no import, so a stored number paints on the first list; never sent, never in the graph.
+const NUMBERS_KEY = "first-call.numbers";
+let mine = (() => {
+  try {
+    const x = JSON.parse(localStorage.getItem(NUMBERS_KEY) ?? "null");
+    return x?.format === "first-call.numbers/v1" && x.rows && typeof x.rows === "object" ? x : null;
+  } catch {
+    return null;
+  }
+})();
+const mineFor = (pwsid) => (mine && Object.hasOwn(mine.rows, pwsid) ? mine.rows[pwsid] : null);
+const mineText = (m) => `${m.phone}${m.ext ? ` ext ${m.ext}` : ""}`;
+const confirmedOn = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US",
+  { month: "short", day: "numeric", ...(iso.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" }) }).replace(/ /g, "\u00a0");
+const mineTag = (m) => `yours${m.name ? `, ${m.name}` : ""}${m.confirmed ? `, confirmed ${confirmedOn(m.confirmed)}` : ""}`;
+// One cell either way (the row's grid places it by position). A row with no number of yours is as it was; the column's
+// header says yours come first.
+const phoneCell = (r) => {
+  const m = mineFor(r.pwsid);
+  if (!m) return sdwisCell(r);
+  const sd = r.phone ? `<a class="sd" href="${telHref(r)}">SDWIS ${esc(r.phone)}${r.phoneExt ? ` ext ${esc(r.phoneExt)}` : ""}</a>` : `<span class="sd">SDWIS: no number on file</span>`;
+  return `<span class="phone mine"><a class="yn" href="${telHref({ phone: m.phone, phoneExt: m.ext })}">${esc(mineText(m))}</a><span class="yline"><small class="ytag">${esc(mineTag(m))}</small> ${sd}</span></span>`;
+};
+// Plain text for Copy list, packets and the handoff: yours first.
+const callText = (r) => {
+  const m = mineFor(r.pwsid), sd = r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : "";
+  return m ? `${mineText(m)} (${mineTag(m)})${sd ? `; SDWIS ${sd}` : ""}` : sd;
+};
 
 // A river row shows its name and numbers; the intake name moves to the name's tooltip, and the
 // buyers sit in a collapsed list behind a "+N buyers" toggle that counts as rows arrive.
@@ -2117,7 +2146,7 @@ async function logRows() {
   }
   const rows = listCl().rows, byId = new Map(rows.map((r) => [r.pwsid, r]));
   return { file: await exportDrill(db), rows: sheetOrder(rows.map((r) => r.pwsid)).map((p) => byId.get(p))
-    .map((r) => ({ no: listNo(r.pwsid), pwsid: r.pwsid, name: r.name, phone: r.phone ? telText(r.phone, r.phoneExt) : "" })) };
+    .map((r) => ({ no: listNo(r.pwsid), pwsid: r.pwsid, name: r.name, phone: callText(r) })) };
 }
 $("drill-csv").addEventListener("click", async () => {
   const x = await logRows();
@@ -2787,7 +2816,7 @@ function fillPrintHead() {
     <p>${esc($("answer-head").textContent)}. Hours at ${esc(hoursBasis(true))}. ${esc(data)}</p>
     ${salesMax() && listCl().systemsConservative < listCl().systems ? `<p>${esc(conservativeText(listCl()))}</p>` : ""}
     ${view.cut ? `<p>${saleLine(view.cut)}: ${int(view.cl.systems - listCl().systems)} systems left the list and are not on this sheet. Undo the strike to print all ${int(view.cl.systems)}.</p>` : ""}
-    <p>Phone numbers are SDWIS administrative contacts, not duty lines.</p>
+    <p>Phone numbers are SDWIS administrative contacts, not duty lines.${mine ? " Numbers marked yours are your own, from a contact sheet loaded in this browser." : ""}</p>
     <p>Printed ${esc(when)} from ${esc(location.href)}</p>`;
 }
 addEventListener("beforeprint", fillPrintHead);
@@ -2806,8 +2835,10 @@ function listText() {
   const no = new Map(lis.map((li) => [li.dataset.pwsid, (li.querySelector(":scope > .rowline .rank, :scope > .buyer .brank")?.textContent ?? "").split(".")]));
   const rows = [...cl.rows].sort((a, b) => (at.get(a.pwsid) ?? 1e9) - (at.get(b.pwsid) ?? 1e9));
   const lines = rows.map((r) => [no.get(r.pwsid)?.[0] ?? "", no.get(r.pwsid)?.[1] ?? "", r.name, r.pwsid, r.via ? view.names.get(r.via) ?? r.via : "", r.people ?? "", km1(r.riverKm), hours(r),
+    ...(mine ? [mineFor(r.pwsid) ? `${mineText(mineFor(r.pwsid))} (${mineTag(mineFor(r.pwsid))})` : ""] : []),
     r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : ""].join("\t"));
-  return [["No.", "Buyer no.", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\t"), ...lines].join("\n") + "\n";
+  const head = ["No.", "Buyer no.", "System", "PWSID", "Buys from", "People served", "River km", `Hours (${basis})`, "Phone (SDWIS contact)"].join("\t");
+  return [mine ? head.replace("\tPhone (SDWIS contact)", "\tYour number (confirmed)\tPhone (SDWIS contact)") : head, ...lines].join("\n") + "\n";
 }
 // ---------------------------------------------------------------- buyers, seller packets, shared numbers (wave 13, J7 step 5)
 // Copy text to the clipboard, or through a hidden textarea where the clipboard API is refused.
@@ -2854,8 +2885,8 @@ function packetText(seller) {
   const same = buyers.filter((r) => s?.phone && r.phone === s.phone && (r.phoneExt ?? null) === (s.phoneExt ?? null));
   const when = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   return [`Systems on this list that buy water from ${view.names.get(seller) ?? seller} (${int(buyers.length)}), First Call, ${when}`,
-    "Numbers are SDWIS administrative contacts, not duty lines.",
-    ...buyers.map((r) => `${listNo(r.pwsid)}  ${r.name}  ${telText(r.phone, r.phoneExt)}  ${r.people == null ? "people served not reported" : `${int(r.people)} people served`}`),
+    `Numbers are SDWIS administrative contacts, not duty lines.${mine ? " Numbers marked yours are your own, from a contact sheet loaded in this browser." : ""}`,
+    ...buyers.map((r) => `${listNo(r.pwsid)}  ${r.name}  ${callText(r) || "no number on file"}  ${r.people == null ? "people served not reported" : `${int(r.people)} people served`}`),
     ...(same.length ? [`Same listed number as the seller: ${same.map((r) => r.name).join(", ")}.`] : [])].join("\n") + "\n";
 }
 document.addEventListener("click", async (e) => {
@@ -2879,7 +2910,7 @@ async function renderByNumber() {
   $("bynumber").innerHTML = `<p class="bn-head">${int(groups.length)} numbers reach ${covered === total ? `all ${int(total)}` : `${int(covered)} of ${int(total)}`} systems.${covered < total ? ` ${int(total - covered)} have no number on file.` : ""}</p>`
     + `<ol class="bn">${groups.map((g) => `<li><a class="phone" href="${telHref({ phone: g.phone, phoneExt: g.phone_ext })}">${esc(g.phone)}${g.phone_ext ? ` <small>ext ${esc(g.phone_ext)}</small>` : ""}</a>`
       + `${g.n > 1 ? `<span class="bn-same">same listed number, ${int(g.n)} systems</span>` : ""}`
-      + `<span class="bn-sys">${g.systems.map((p) => `<span><b>${esc(listNo(p))}</b> ${esc(name.get(p) ?? p)}</span>`).join("")}</span></li>`).join("")}</ol>`;
+      + `<span class="bn-sys">${g.systems.map((p) => `<span><b>${esc(listNo(p))}</b> ${esc(name.get(p) ?? p)}${mineFor(p) ? ` <small class="ytag">yours: ${esc(mineText(mineFor(p)))}</small>` : ""}</span>`).join("")}</span></li>`).join("")}</ol>`;
 }
 async function setByNumber(on) {
   byNumber = on;
@@ -2904,6 +2935,65 @@ $("copy-list").addEventListener("click", async () => {
   await copyText(text);
   $("copy-status").textContent = `Copied ${int(n)} ${n === 1 ? "system" : "systems"}, tab-separated.`;
 });
+
+// ---------------------------------------------------------------- your numbers (wave 13, J7 step 8, U-C5)
+// Download the list on screen as a contact sheet, fill in numbers you have confirmed, load it back. This browser only.
+const contacts = () => import("./contacts.js");
+function ynState(msg = "") {
+  $("yn-forget").hidden = !mine;
+  document.querySelector(".cols > span:nth-child(6)").textContent = mine ? "Your number first, then the SDWIS contact" : "Public administrative contact (SDWIS)";
+  $("yn-status").textContent = msg || (mine ? `${plural(Object.keys(mine.rows).length, "number", "numbers")} of yours loaded from ${mine.file ?? "a contact sheet"}. They show first on every list, marked yours.` : "");
+}
+// Each row's number cell is its last; swap it in place, so nothing else on the row moves or reruns.
+function repaintPhones() {
+  const byId = new Map([...(view?.cl?.rows ?? []), ...(view?.cutCl?.rows ?? [])].map((r) => [r.pwsid, r]));
+  for (const li of $("sheet").querySelectorAll("[data-pwsid]")) {
+    const cell = li.querySelector(":scope > .rowline, :scope > .buyer")?.lastElementChild, r = byId.get(li.dataset.pwsid);
+    if (cell && r) cell.outerHTML = phoneCell(r);
+  }
+  if (byNumber) renderByNumber();
+}
+$("yn-download").addEventListener("click", async () => {
+  if (!view) return;
+  const { sheetCsv } = await contacts();
+  const rows = listCl().rows, byId = new Map(rows.map((r) => [r.pwsid, r]));
+  const sheet = sheetOrder(rows.map((r) => r.pwsid)).map((p) => byId.get(p)).map((r) => ({ pwsid: r.pwsid, name: r.name,
+    seller: r.via ? view.names.get(r.via) ?? r.via : "", people: r.people, phone: r.phone ? telText(r.phone, r.phoneExt) : "" }));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([sheetCsv(sheet, mine?.rows ?? {})], { type: "text/csv" }));
+  a.download = "first-call-contact-sheet.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  ynState(`Downloaded ${a.download}: ${int(sheet.length)} systems. Fill in the three columns of yours and load it back.`);
+});
+$("yn-load").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  const { MAX_BYTES, FORMAT, KEY, parseSheet } = await contacts();
+  const got = f.size > MAX_BYTES ? { error: "the file is over 1 MB" }
+    : parseSheet(await f.text(), new Set(db.graph.nodes.Utility.map((u) => u.pwsid)));
+  if (got.error) return ynState(`Not loaded: ${got.error}. Nothing changed.`);
+  const next = { format: FORMAT, loaded: new Date().toISOString(), file: f.name, n: got.n, rows: got.rows };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    return ynState("Not loaded: this browser refused to store it (a private window?). Nothing changed.");
+  }
+  mine = next;
+  repaintPhones();
+  ynState(`Loaded ${plural(got.n, "number", "numbers")} of yours from ${f.name}, ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}. They show first on every list, marked yours.`);
+});
+$("yn-forget").addEventListener("click", () => {
+  if (!confirm("Forget your numbers in this browser? Download the contact sheet first to keep a copy.")) return;
+  try {
+    localStorage.removeItem(NUMBERS_KEY);
+  } catch {}
+  mine = null;
+  repaintPhones();
+  ynState("Your numbers are gone from this browser.");
+});
+ynState();
 
 // ---------------------------------------------------------------- network off (wave 4 O)
 // web/sw.js keeps the page, the graph and relate-wasm, so with the network off the tab still answers, and

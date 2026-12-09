@@ -591,6 +591,45 @@ def main():
             check(not errors, f"drill checks: no errors {errors[:3]}")
             page.close()
 
+            # Your numbers (wave 13, J7 step 8): download the contact sheet, fill row 1, load it back; yours shows first,
+            # survives a reload, a bad sheet changes nothing, and Forget puts the page back as it was.
+            errors = []
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
+            page.on("dialog", lambda d: d.accept())
+            page.goto(base + "?start=NC0026123001")
+            skip_to_done()
+            page.click("#yournums summary")
+            with page.expect_download() as dl:
+                page.click("#yn-download")
+            sheet = open(dl.value.path(), newline="").read().split("\r\n")
+            check(sheet[0].startswith("PWSID,System,Buys from") and len(sheet) == 79, f"your numbers: the contact sheet has a header and 77 rows ({len(sheet)} lines)")
+            row1 = sheet[1].split(",")[0]
+            filled = "\r\n".join([sheet[0], sheet[1].rsplit(",", 3)[0] + ",(919) 555-0142,Night desk,2026-12-08"] + sheet[2:])
+            import tempfile as _tf
+            d = _tf.mkdtemp()
+            open(f"{d}/sheet.csv", "w").write(filled)
+            open(f"{d}/bad.csv", "w").write(filled.replace(row1, "NC9999999", 1))
+            page.set_input_files("#yn-load", f"{d}/bad.csv")
+            page.wait_for_function("/Not loaded: row 2, NC9999999/.test(document.getElementById('yn-status').textContent)", timeout=10000)
+            check(page.locator("#sheet .phone.mine").count() == 0, "your numbers: a sheet with a system not in the graph is refused and nothing changes")
+            page.set_input_files("#yn-load", f"{d}/sheet.csv")
+            page.wait_for_function("/Loaded 1 numbers? of yours/.test(document.getElementById('yn-status').textContent)", timeout=10000)
+            first = "#sheet > .sys:first-child > .rowline"
+            check(page.inner_text(f"{first} .yn") == "(919) 555-0142" and "yours, Night desk, confirmed Dec 8" in page.inner_text(f"{first} .ytag").replace("\xa0", " ")
+                  and page.inner_text(f"{first} .sd").startswith("SDWIS ("), "your numbers: row 1 shows yours first, marked yours, with SDWIS's under it")
+            check(page.locator("#sheet .phone.mine").count() == 1 and page.locator("#sheet a.phone").count() == 76,
+                  f"your numbers: the other 76 rows keep their SDWIS cell as before ({page.locator('#sheet a.phone').count()})")
+            page.reload()
+            skip_to_done()
+            check(page.inner_text(f"{first} .yn") == "(919) 555-0142", "your numbers: a reload keeps them (this browser's storage)")
+            page.click("#yournums summary")
+            page.click("#yn-forget")
+            page.wait_for_function("document.querySelectorAll('#sheet .phone.mine').length === 0", timeout=10000)
+            check(page.evaluate("localStorage.getItem('first-call.numbers')") is None, "your numbers: Forget clears them and the rows are as before")
+            check(not errors, f"your numbers: no errors {errors[:3]}")
+            page.close()
+
             # Rests on / strike this sale (wave 4 S), at phone width: Clayton's path names its two sale records;
             # "without this sale" on Johnston Co-West > Harnett greys 16 rows and reads 61 / 1,155,617 with the
             # status quiet; Back and Forward move the strike with no replay; Undo brings 77 back; ?cut= reproduces it.
