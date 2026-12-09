@@ -10,7 +10,7 @@ if Playwright's own browser is not installed.
 What it checks, on the Asheboro call list (77 systems, every buyer list open):
 - 390 px and 360 px wide: the page does not scroll sideways, no two cells of a row overlap,
   and every row still shows its SDWIS contact.
-- 1440 px wide: the six columns are 22, name, 138 (the phone with its Call label), 50, 88 and 64 px on one line, and
+- 1440 px wide: the six columns are 22, name, 172 (the phone with its ADMIN LINE or YOUR NUMBER label), 44, 76 and 60 px on one line (8 px gaps), and
   one load makes 29 requests (wave 14 adds data/first-rows.json), all to this server (the README's per-load count).
 - 390, 360, 1024, 1100 and 1440 px: the finished map keeps the outfall in view.
 - 390 and 360 px: the answer strip and the headline, then a short map strip (100 to 200 px), then the first call,
@@ -372,7 +372,7 @@ def main():
             boxes = page.evaluate("[...document.querySelector('.sys > .rowline').children].map((k) => { const b = k.getBoundingClientRect(); return [b.left, b.top]; })")
             lefts, tops = [b[0] for b in boxes], [b[1] for b in boxes]
             fixed = [tracks[0]] + tracks[2:]  # the name is the 1fr column (B5: name first, phone second)
-            check(len(tracks) == 6 and fixed == ["22px", "138px", "50px", "88px", "64px"], f"1440 px: columns {' '.join(tracks)}")
+            check(len(tracks) == 6 and fixed == ["22px", "172px", "44px", "76px", "60px"], f"1440 px: columns {' '.join(tracks)}")
             # Name first on screen: rank, name, phone, river km, hours, people (cells 1, 2, 6, 3, 4, 5 of the markup).
             seen = [lefts[i] for i in (0, 1, 5, 2, 3, 4)]
             check(seen == sorted(set(seen)) and max(tops) - min(tops) < 16, "1440 px: the six cells of a row sit on one line: rank, name, phone, km, hours, people")

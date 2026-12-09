@@ -25,7 +25,7 @@ test("on npm 1.5.0, the left lane: no begin(), two cases still running at 5 s, t
 
 test("the rows' wording: issue and PR numbers only, #1156 never credited", () => {
   assert.deepEqual(CASES.map((c) => `${c.issue}, ${c.fix}`), ["#1246, fixed in #1251", "#1253, fixed in #1270",
-    "#1102, fixed in #1308", "#1156, option added in #1107, before our report"]);
+    "#1102, fixed in #1308", "#1156, option added in #1107, merged about ten hours before our report"]);
   const page = readFileSync(fileURLToPath(new URL("../../tools/race/index.html", import.meta.url)), "utf8");
   assert.doesNotMatch(page, /4 of 4|four of four|—/i);
 });

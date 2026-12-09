@@ -60,7 +60,7 @@ export const CASES = [
       + "WHERE EXISTS { (s0)-[:FLOWS_TO]->{0,200}(s) } RETURN count(DISTINCT i) AS intakes") }),
   },
   {
-    id: "depth", issue: "#1156", fix: "option added in #1107, before our report", ask: "A walk of 501 hops",
+    id: "depth", issue: "#1156", fix: "option added in #1107, merged about ten hours before our report", ask: "A walk of 501 hops",
     want: "501 hops", before: "refused",
     // A 600-segment line, built when the lane loads; the engine is opened with the hop limit raised to 2000.
     prep(RelateDb) {

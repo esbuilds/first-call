@@ -18,7 +18,9 @@ export async function firstRows() {
     queries: JSON.parse(read("web/data/queries.json")),
   });
   const cl = await callListOne(db, ASHEBORO, { includeEmergency: false, maxSales: 3 });
-  return { start: ASHEBORO, includeEmergency: false, maxSales: 3, systems: cl.systems, people: cl.people, rows: cl.rows };
+  // The notice's named set (the same PWSIDs claims.json pins for "named"): the page tags those rows when its river set is that set.
+  const named = JSON.parse(read("web/data/claims.json")).expect.named;
+  return { start: ASHEBORO, includeEmergency: false, maxSales: 3, systems: cl.systems, people: cl.people, named, rows: cl.rows };
 }
 
 // One row per line, so a change to one system is a one-line diff.

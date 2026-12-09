@@ -96,11 +96,12 @@ test("on screen the name comes first, then the labelled number, then the figures
   const html = read("web/index.html");
   const screen = html.slice(html.indexOf("/* ===== The chart sheet"));
   // B5: the name is the 1fr column, the number second (its "Call" label is in the markup); narrower panes switch to the two-line rows by container query.
-  assert.ok(screen.includes(".cols, .sys > .rowline { grid-template-columns: 22px minmax(130px, 1fr) 138px 50px 88px 64px; }"), "the screen grid does not put the name first");
+  assert.ok(screen.includes(".cols, .sys > .rowline { grid-template-columns: 22px minmax(130px, 1fr) 172px 44px 76px 60px; column-gap: 8px;"), "the screen grid does not put the name first");
   for (const [k, area] of [[2, "1 / 2"], [6, "1 / 3"], [5, "1 / 6"]]) assert.ok(screen.includes(`.rowline > :nth-child(${k}) { grid-area: ${area}; }`), `cell ${k} is not at ${area}`);
   const phone = screen.match(/@media screen and \(max-width: 560px\) \{([\s\S]*?)\n\}/);
   assert.ok(phone && phone[1].includes(".rowline > :nth-child(2) { grid-area: 1 / 2 / 2 / -1; }") && phone[1].includes(".rowline > :nth-child(6) { grid-area: 3 / 2 / 4 / -1; }"), "on a phone the name is not on the first line, or the number is not on its own line");
-  assert.ok(read("web/app.js").includes('<span class="calllbl">Call</span>'), "the number has no visible Call label");
+  assert.ok(read("web/app.js").includes('<span class="calllbl">ADMIN LINE</span>'), "the SDWIS number has no visible ADMIN LINE label");
+  assert.ok(read("web/app.js").includes('<span class="calllbl">YOUR NUMBER</span>'), "your number has no visible YOUR NUMBER label");
 });
 
 test("the print sheet's People column holds a seven-character figure at print size, so it cannot run into the phone", () => {

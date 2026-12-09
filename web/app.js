@@ -443,8 +443,9 @@ const telHref = (r) => {
   const d = String(r.phone).replace(/\D/g, "");
   return `tel:${d.length === 10 ? `+1${d}` : d}${r.phoneExt ? `,${String(r.phoneExt).replace(/\D/g, "")}` : ""}`;
 };
-const sdwisCell = (r) => (r.phone
-  ? `<a class="phone" href="${telHref(r)}"><span class="calllbl">Call</span> ${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</a>`
+// Wave 14 FINAL: the notice tag sits inside the number's cell (a second line there), so a named row is no taller than its name.
+const sdwisCell = (r, tag = "") => (r.phone
+  ? `<a class="phone" href="${telHref(r)}"><span class="calllbl">ADMIN LINE</span> <span class="nw">${esc(r.phone)}</span>${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}${tag}</a>`
   : `<span class="na">no number on file</span>`);
 // Wave 13 (J7 step 8, U-C5): your numbers, from a contact sheet you loaded (web/contacts.js on a press). Read here from this
 // browser's storage with no import, so a stored number paints on the first list; never sent, never in the graph.
@@ -455,11 +456,11 @@ const confirmedOn = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-
 const mineTag = (m) => `yours${m.name ? `, ${m.name}` : ""}${m.confirmed ? `, confirmed ${confirmedOn(m.confirmed)}` : ""}`;
 // One cell either way (the row's grid places it by position). A row with no number of yours is as it was; the column's
 // header says yours come first.
-const phoneCell = (r) => {
+const phoneCell = (r, tag = "") => {
   const m = mineFor(r.pwsid);
-  if (!m) return sdwisCell(r);
+  if (!m) return sdwisCell(r, tag);
   const sd = r.phone ? `<a class="sd" href="${telHref(r)}">SDWIS ${esc(r.phone)}${r.phoneExt ? ` ext ${esc(r.phoneExt)}` : ""}</a>` : `<span class="sd">SDWIS: no number on file</span>`;
-  return `<span class="phone mine"><a class="yn" href="${telHref({ phone: m.phone, phoneExt: m.ext })}"><span class="calllbl">Call</span> ${esc(mineText(m))}</a><span class="yline"><small class="ytag">${esc(mineTag(m))}</small> ${sd}</span></span>`;
+  return `<span class="phone mine"><a class="yn" href="${telHref({ phone: m.phone, phoneExt: m.ext })}"><span class="calllbl">YOUR NUMBER</span> <span class="nw">${esc(mineText(m))}</span></a><span class="yline"><small class="ytag">${esc(mineTag(m))}</small> ${sd}</span>${tag}</span>`;
 };
 // Plain text for Copy list, packets and the handoff: yours first.
 const callText = (r) => {
@@ -467,6 +468,10 @@ const callText = (r) => {
   return m ? `${mineText(m)} (${mineTag(m)})${sd ? `; SDWIS ${sd}` : ""}` : sd;
 };
 
+// Wave 14 FINAL: the tag goes on a river row of Asheboro's start only, and only while the river set on the page is exactly
+// the notice's named set (the same ten PWSIDs). Any other river set, or any other start, gets no tag.
+const namedInNotice = (r) => isAsheboro() && !!noticeNamed && r.kind === "intake" && noticeNamed.has(r.pwsid)
+  && view.river.length === noticeNamed.size && view.river.every((p) => noticeNamed.has(p.pwsid));
 // A river row shows its name and numbers; the intake name moves to the name's tooltip, and the
 // buyers sit in a collapsed list behind a "+N buyers" toggle that counts as rows arrive.
 function riverItem(r, rank) {
@@ -474,6 +479,7 @@ function riverItem(r, rank) {
   // The space before each <small> keeps a printed row readable: print makes <small> inline ("NAME buys from ...").
   const note = r.pwsid === INTERNATIONAL_PAPER && isAsheboro() ? ` <small>named in the notice as International Paper Co.</small>`
     : view.kind === "storm" ? ` <small>nearest starting point: ${esc(outfallById.get(r.source)?.name ?? r.source)}; reached from ${r.sources} of the ${view.start.ids.length}</small>` : "";
+  const tag = namedInNotice(r) ? `${r.phoneExt ? "" : "<br>"} <span class="ntag">named in the notice</span>` : "";
   const why = showsWhy(r, rank) ? `<div class="why clock-${r.clock}">${num("river", esc(r.reason))}</div>` : "";
   const title = r.clock === "ok" ? "" : ` title="${esc(r.reason)}"`;
   const id = `buyers-${r.pwsid}`;
@@ -484,7 +490,7 @@ function riverItem(r, rank) {
     <div class="who"><b${intake ? ` title="intake: ${esc(intake.name)}"` : ""}>${esc(r.name)}</b>${note}
     <button class="bt" data-buyers aria-expanded="false" aria-controls="${id}" hidden></button>
     <button class="bt" data-whatif>What if this intake closed?</button></div>
-    ${num("river", km1(r.riverKm))}<span class="clock-${r.clock}"${title}>${clockCell(r)}</span>${peopleCell(r, "river")}${phoneCell(r)}</div>${why}
+    ${num("river", km1(r.riverKm))}<span class="clock-${r.clock}"${title}>${clockCell(r)}</span>${peopleCell(r, "river")}${phoneCell(r, tag)}</div>${why}
     <ul class="buyers" id="${id}" hidden></ul>`;
   return li;
 }
@@ -579,6 +585,8 @@ function endProvisional() {
 let view = null, flowAt = null;
 const PROVISIONAL_INERT = ["#sheet", "#listtools", "#bynumber", ".sheethead", "#check", "#drill", ".qview", "#holds", "#time", "#second", "#sample-drill"];
 let provisional = null; // { json } of the rows on screen, or null (see paintProvisional)
+// Wave 14 FINAL: the notice's named set (first-rows.json "named", the PWSIDs claims.json pins). See namedInNotice.
+let noticeNamed = null;
 const NUMBERS_KEY = "first-call.numbers";
 let mine = (() => {
   try {
@@ -601,7 +609,10 @@ try {
   ]);
   place = new Map(utilities.filter((u) => u.lat != null).map((u) => [u.pwsid, [u.lat, u.lon]]));
   intakeById = new Map(intakes.features.map((f) => [f.properties.id, f.properties]));
-  if (firstRows) paintProvisional(firstRows);
+  if (firstRows) {
+    noticeNamed = new Set(firstRows.named ?? []);
+    paintProvisional(firstRows);
+  }
   db = await dbP;
   outfalls = (await db.query(db.queries.outfall_picker)).rows;
 } catch (err) {
