@@ -141,7 +141,7 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
   async function shift1() {
     if (!page.ok()) return;
     if (await drillInfo(db)) {
-      $("line").textContent = "A drill is open in this tab. End it under Tools first; the sample does not replace it.";
+      $("line").textContent = "A call log is open in this tab. End it under Tools first; the sample does not replace it.";
       return;
     }
     const my = ++run;
@@ -154,7 +154,7 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
       if (!end) return;
       const url = await linkFor();
       $("link").href = url;
-      $("line").innerHTML = `<p>${esc(closingLine(end.top))}</p><p>Shift 1 ends here. The handoff link holds the drill itself (system IDs and replies); nothing is uploaded. The sale record stays set aside until Reset puts it back.</p>`;
+      $("line").innerHTML = `<p>${esc(closingLine(end.top))}</p><p>Shift 1 ends here. The handoff link holds the call log itself (system IDs and replies); nothing is uploaded. The sale record stays set aside until Reset puts it back.</p>`;
       show(["link", "reset"]);
       state({ playing: false, step: "shift1", line: $("line").innerText, top: end.top, link: url });
     } catch (err) {
@@ -192,7 +192,7 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
     let x;
     try {
       x = unpackDrill(packed);
-      if (await drillInfo(db) && !confirm("This link holds a drill. Replace the drill open in this tab?")) return;
+      if (await drillInfo(db) && !confirm("This link holds a call log. Replace the call log open in this tab?")) return;
       await importDrill(db, x);
     } catch (err) {
       slot.hidden = false;
@@ -206,7 +206,7 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
     const [b, s] = (page.cut() ?? "").split(">").map(nm);
     $("what").innerHTML = sample
       ? "<b>Sample handoff, shift 2.</b> An exercise: the script picks who replies, and nothing is sent or dialed. What follows is one statement over the graph in this tab."
-      : "<b>Drill handoff.</b> A drill opened from a link. What follows is one statement over the graph in this tab.";
+      : "<b>Call log handoff.</b> A call log opened from a link. What follows is one statement over the graph in this tab.";
     $("count").textContent = countLine({ revision: h.revision, open: h.pending.length, listed: h.listed });
     $("line").innerHTML = `<ul class="handoff">`
       + (h.removed.length ? `<li><b>${plural(h.removed.length, "system left", "systems left")} this list</b> with the sale record ${b} buys from ${s} set aside.<details><summary>Which</summary>${names(h.removed)}</details></li>` : "")
@@ -222,9 +222,9 @@ export function mountSample(page, { sleep = (ms) => new Promise((r) => setTimeou
     const url = await linkFor();
     try {
       await navigator.clipboard.writeText(url);
-      line.textContent = "Link copied. It holds the drill itself (system IDs, replies and times of each revision); nothing is uploaded.";
+      line.textContent = "Link copied. It holds the call log itself (system IDs, replies and times of each revision); nothing is uploaded.";
     } catch {
-      line.innerHTML = `Copy this link: <a href="${esc(url)}">drill link</a>. It holds the drill itself; nothing is uploaded.`;
+      line.innerHTML = `Copy this link: <a href="${esc(url)}">call log link</a>. It holds the call log itself; nothing is uploaded.`;
     }
   }
 

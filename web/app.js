@@ -2,9 +2,9 @@
 // Every number on the page comes from a query against the graph in this tab (the Cypher panel
 // shows which) or from the dated NC DEQ release.
 import { EDIT_EXAMPLES, EDIT_STOP, EDIT_STOP_MS, openDb } from "./db.js";
-import { callListMany, callListOne, clockAt, findUtility, nearNames, radiusContrast, reachCheck, restsOn, riverSegments, salesOnList, STORM_MAX, strikeAll, sweepAll, toFixedEven, upstreamCount, upstreamOf } from "./calllist.js";
+import { callListMany, callListOne, clockAt, findUtility, nearNames, radiusContrast, reachCheck, restsOn, riverSegments, rowPattern, salesOnList, STORM_MAX, strikeAll, sweepAll, toFixedEven, upstreamCount, upstreamOf } from "./calllist.js";
 import { esc } from "./esc.js";
-import { SAMPLE_LABEL, drillInfo, endDrill, exportDrill, importDrill, mark, newRevision, openNow, startDrill, statuses } from "./drill.js";
+import { SAMPLE_LABEL, drillInfo, endDrill, exportDrill, handoffText, importDrill, logCsv, mark, newRevision, openNow, startDrill, statuses } from "./drill.js";
 import { BAD_BOX, buildSegIndex, parseStart, pinParam, roundPin, snapPin } from "./snap.js";
 import { createMap } from "./map.js";
 
@@ -1556,7 +1556,20 @@ function trailSteps(r) {
 }
 // One path at a time: a new one replaces the last, in the sheet or in the check box. Given a system
 // {pwsid, name}, the path ends in that system's "What's upstream of this tap?" button.
-const clearTrail = () => document.querySelectorAll(".trail, .rests, [data-upstream], .upstream, .upcount").forEach((t) => t.remove());
+const clearTrail = () => document.querySelectorAll(".rowpat, .trail, .rests, [data-upstream], .upstream, .upcount").forEach((t) => t.remove());
+// ROWPATH: the same path as one graph pattern, above the steps. It wraps at each relationship, never sideways.
+const startNode = (r) => (view.kind === "pin" ? null
+  : view.kind === "storm" ? `Outfall ${outfallById.get(r.path[0]).name}`
+  : isChemours() ? "Outfall 002" : `Outfall ${outfallById.get(view.start).name}`);
+function patternEl(r) {
+  const p = document.createElement("p");
+  p.className = "rowpat";
+  p.setAttribute("aria-label", "Path as a graph pattern");
+  const line = rowPattern(r.path, r.salesDeep, startNode(r), (x) => view.names.get(x) ?? x);
+  // One span per relationship and the node it reaches: a line breaks between hops, never inside `<-[`.
+  p.innerHTML = `<code>${line.split(/(?=<-\[)|(?<!<)(?=-\[)/).map((c) => `<span>${esc(c)}</span>`).join("")}</code>`;
+  return p;
+}
 function upButton({ pwsid, name }) {
   const b = document.createElement("button");
   b.type = "button"; // inside Check a system's form, a plain button would submit it
@@ -1592,6 +1605,7 @@ function showTrail(host, steps, sys = null) {
   const strikeBtn = (s) => (s.cut && view.kind !== "storm" ? ` <button type="button" class="bt strike" data-cut="${esc(s.cut)}">without this sale</button>` : "");
   ol.innerHTML = steps.map((s) => (typeof s === "string" ? `<li>${esc(s)}</li>` : `<li>${esc(s.text)}${strikeBtn(s)}${s.source?.receipt ? receiptHtml(s.source.receipt)
     : s.source ? `<p class="small source">Source for this sale: <a href="${esc(s.source.url)}" target="_blank" rel="noopener">${esc(s.source.label)}</a>: "${esc(s.source.quote)}"</p>` : ""}</li>`)).join("");
+  if (sys) host.append(patternEl(sys));
   host.append(ol);
   // W7 step 7: each sale in the utility's own published words (web/receipts.js reads data/receipts.json on the first open row).
   const sales = steps.map((s, i) => [ol.children[i], s.cut]).filter(([, cut]) => cut);
@@ -1618,7 +1632,11 @@ async function explainRow(li) {
   if (rp) li.querySelector(":scope > .trail").after(rp);
   showQuery(query, true);
   // Wave 12 (polish 4): the drawer opens with the row and takes room; bring the row's path and receipt into view.
-  requestAnimationFrame(() => (li.querySelector(":scope > .trail .receipt") ?? li.querySelector(":scope > .trail"))?.scrollIntoView({ block: "nearest" }));
+  // ROWPATH: the pattern line adds height on a phone, so the row's own name line wins when both don't fit.
+  requestAnimationFrame(() => {
+    (li.querySelector(":scope > .trail .receipt") ?? li.querySelector(":scope > .trail"))?.scrollIntoView({ block: "nearest" });
+    li.querySelector(":scope > .rowline, :scope > .buyer")?.scrollIntoView({ block: "nearest" });
+  });
 }
 $("sheet").addEventListener("click", (e) => {
   if (e.target.closest("button, a, .upstream")) return; // numbers, toggles and the upstream panel keep their own jobs
@@ -2016,8 +2034,9 @@ function saveDrill(file) {
 const drillCtl = () => `<span class="drillctl"><button class="bt" type="button" data-mark="called" aria-pressed="false">Called</button><button class="bt" type="button" data-mark="acknowledged" aria-pressed="false">Acknowledged</button></span>`;
 async function paintDrill() {
   drill = await drillInfo(db);
+  $("drill-status").textContent = ""; // a copied handoff or a downloaded CSV is the log as it stood
   const on = drillOnView();
-  for (const id of ["drill-revise", "drill-export", "drill-link", "drill-end"]) $(id).hidden = !drill;
+  for (const id of ["drill-revise", "drill-export", "drill-csv", "drill-handoff", "drill-link", "drill-end"]) $(id).hidden = !drill;
   $("drill-start").hidden = !!drill;
   $("drill-start").disabled = !view?.cl?.rows.length;
   document.body.classList.toggle("drilling", on);
@@ -2026,8 +2045,8 @@ async function paintDrill() {
     window.__firstCall.drill = null;
     $("drill-sum").textContent = "";
     $("drill-line").textContent = restoreError
-      ? `The drill saved in this browser could not be restored (${restoreError}). Starting or importing a drill replaces it.`
-      : "No drill open. Starting one adds Called and Acknowledged to each row of this list.";
+      ? `The call log saved in this browser could not be restored (${restoreError}). Starting or importing a call log replaces it.`
+      : "No call log open. Starting one adds Called and Acknowledged to each row of this list.";
     return;
   }
   let s;
@@ -2076,7 +2095,7 @@ $("drill-start").addEventListener("click", () => {
 });
 $("drill-revise").addEventListener("click", () => drillWrite(() => newRevision(db)));
 $("drill-end").addEventListener("click", async () => {
-  if (!confirm("End the drill? Export it first to keep a copy.")) return;
+  if (!confirm("End the call log? Export it or download the CSV first to keep a copy.")) return;
   await endDrill(db);
   saveDrill(null);
   paintDrill();
@@ -2085,9 +2104,36 @@ $("drill-export").addEventListener("click", async () => {
   const file = await exportDrill(db);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
-  a.download = `first-call-drill-revision-${drill?.revision ?? 1}.json`;
+  a.download = `first-call-log-revision-${drill?.revision ?? 1}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+// Wave 13 (U-C4): the log as CSV and as a plain-words handoff to the next shift, over the list on screen in its order.
+// Only on the list the log was started on, as the row buttons; in this browser only.
+async function logRows() {
+  if (!drillOnView()) {
+    $("drill-status").textContent = "Open the list this call log was started on first; the CSV and the handoff follow its rows.";
+    return null;
+  }
+  const rows = listCl().rows, byId = new Map(rows.map((r) => [r.pwsid, r]));
+  return { file: await exportDrill(db), rows: sheetOrder(rows.map((r) => r.pwsid)).map((p) => byId.get(p))
+    .map((r) => ({ no: listNo(r.pwsid), pwsid: r.pwsid, name: r.name, phone: r.phone ? telText(r.phone, r.phoneExt) : "" })) };
+}
+$("drill-csv").addEventListener("click", async () => {
+  const x = await logRows();
+  if (!x) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([logCsv(x.file, x.rows)], { type: "text/csv" }));
+  a.download = `first-call-log-revision-${drill?.revision ?? 1}.csv`;
+  a.click();
+  $("drill-status").textContent = `Downloaded ${a.download}.`;
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("drill-handoff").addEventListener("click", async () => {
+  const x = await logRows();
+  if (!x) return;
+  await copyText(handoffText(x.file, x.rows));
+  $("drill-status").textContent = "Handoff copied: who was reached, who was called and not reached, and who is left, in list order.";
 });
 $("drill-import").addEventListener("change", async (e) => {
   const f = e.target.files[0];
@@ -2097,7 +2143,7 @@ $("drill-import").addEventListener("change", async (e) => {
   try {
     x = JSON.parse(await f.text());
   } catch {
-    $("drill-line").textContent = "Not a drill file: it is not JSON.";
+    $("drill-line").textContent = "Not a call log file: it is not JSON.";
     return;
   }
   drillWrite(() => importDrill(db, x));

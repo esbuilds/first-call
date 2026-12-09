@@ -247,6 +247,14 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(560px, 40vw, 7
 /* A row's path: the steps from the outfall to this system, and the statement that proves it. */
 .trail { margin: 8px 0 0; padding: 8px 10px 8px 28px; background: var(--water-wash); border-radius: 4px; font-size: 13px; line-height: 1.4; }
 .trail li + li { margin-top: 3px; }
+/* ROWPATH: the path as one graph pattern above the steps. Each hop is an inline-block, so lines break between hops and
+   never scroll sideways; no ligatures, so -> and <- stay Cypher. */
+.rowpat { margin: 8px 0 0; font: 12px/1.5 var(--mono); font-variant-ligatures: none; color: var(--muted); overflow-wrap: anywhere; }
+.rowpat code { font: inherit; }
+.rowpat span { display: inline-block; max-width: 100%; }
+#checkout .rowpat { font-size: 12px; } /* over the check box's 15px paragraphs */
+/* An opened row scrolls its name line to the top when the path and receipt don't fit; 1 px keeps a fractional top from landing at -0.4. */
+#sheet li > .rowline, #sheet li > .buyer { scroll-margin-top: 1px; }
 .rests { margin: 6px 0 0; font-size: 13px; line-height: 1.4; }
 .trail .strike { margin-left: 6px; font-size: 12px; }
 #sheet li.struck > .buyer { opacity: .38; }
@@ -502,7 +510,7 @@ button.chip:hover { background: var(--water-wash); }
   html, body { height: auto; }
   body { display: block; background: #fff; color: #000; font: 8pt/1.25 var(--body); }
   header.bar, .answer, .left, .status, .ask, .check, .notes, .caption, .bt, #expandall, .listtools, .incident, .purpose, .incline, .subrow p, .sheethead > .subrow p,
-  .incident details, .incident .lede, .incident .meta, .loading, .why, .trail, .rests, .whatif, .upstream, .sweep, .cypher, #sheetsub, .flowpick select, .flowpick label, .drill, .drillctl, .sampledrill { display: none !important; }
+  .incident details, .incident .lede, .incident .meta, .loading, .why, .rowpat, .trail, .rests, .whatif, .upstream, .sweep, .cypher, #sheetsub, .flowpick select, .flowpick label, .drill, .drillctl, .sampledrill { display: none !important; }
   main { display: block; }
   .right { display: block; overflow: visible; border: 0; }
   .incident { background: #fff; border: 0; padding: 0 0 4pt; }
@@ -1272,7 +1280,7 @@ body:not(:has(#sales-mode[disabled])) .boot-wait { display: none; }
 .right[data-lens="tools"] :is(.cols, #sheet, #rests-line, .listnote, .notes, .foot) { display: none; }
 .right:not([data-lens="tools"]) :is(#incident, #answer, .sheethead, .check, .drill, .sweep, .ask) { display: none; }
 
-/* Tools: the spill, what Relate ran, the list's settings, the drill, the basin sweep and Ask. */
+/* Tools: the spill, what Relate ran, the list's settings, the call log, the basin sweep and Ask. */
 .incident { padding: 8px var(--px) 20px; background: none; border: 0; }
 #answer { display: block; padding: 4px var(--px) 20px; border: 0; font: var(--small); }
 #answer p { margin: 0 0 4px; font: var(--small); }
@@ -1836,7 +1844,7 @@ button:active, .btn:active, summary:active { transform: translateY(1px); }
     </section>
     <section class="lens" id="lens-tools" aria-label="Tools">
       <p class="lens-head">Tools</p>
-      <p class="lens-sub">The spill, what Relate ran, the list's settings, the drill, the basin sweep and Ask.</p>
+      <p class="lens-sub">The spill, what Relate ran, the list's settings, the call log, the basin sweep and Ask.</p>
       <p class="lens-sub"><a href="anygraph.html">Other graphs</a>: the list, Remove one, Supporting records, Notice chain, Source check and Past records on Relate's crates, Neo4j's npm packages, FDA predicate lineage, or a graph.json of your own.</p>
       <p class="lens-sub"><a href="nc.html">Every river in North Carolina</a>: the same call list on a statewide graph of 36,362 river segments, with the row where a river leaves the state.</p>
     </section>
@@ -1878,18 +1886,21 @@ button:active, .btn:active, summary:active { transform: translateY(1px); }
       <div id="checkout" role="status"></div>
     </form>
     <details class="drill" id="drill">
-      <summary>Communication drill <span id="drill-sum"></span></summary>
+      <summary>Call log <span id="drill-sum"></span></summary>
       <div class="drill-body">
-        <p class="small">A tracker for who has acknowledged the current message. Nothing is sent from this page. Each system closes only on its own acknowledgment, so a seller's does not close the systems that buy water from it, and a new revision of the message reopens everyone.
+        <p class="small">A log of who was called and who has acknowledged the current message. Nothing is sent from this page. Each system closes only on its own acknowledgment, so a seller's does not close the systems that buy water from it, and a new revision of the message reopens everyone.
           Cape Fear Public Utility Authority's <a id="drill-swpp" target="_blank" rel="noopener">source water protection plan</a> (2023) sets "Development of a communication tree for the Cape Fear River" as a performance metric (Goal 3, p. 7).</p>
         <p id="drill-line" aria-live="polite"></p>
         <div class="drill-actions">
-          <button class="btn" id="drill-start" type="button">Start a drill on this list</button>
+          <button class="btn" id="drill-start" type="button">Start a call log on this list</button>
           <button class="bt" id="drill-revise" type="button" hidden>New revision</button>
           <button class="bt" id="drill-export" type="button" hidden>Export JSON</button>
-          <button class="bt" id="drill-link" type="button" hidden>Copy drill link</button>
+          <button class="bt" id="drill-csv" type="button" hidden>Download CSV</button>
+          <button class="bt" id="drill-handoff" type="button" hidden>Copy handoff</button>
+          <button class="bt" id="drill-link" type="button" hidden>Copy log link</button>
           <label class="bt" for="drill-import">Import JSON</label><input type="file" id="drill-import" accept="application/json,.json" class="sr">
-          <button class="bt" id="drill-end" type="button" hidden>End drill</button>
+          <button class="bt" id="drill-end" type="button" hidden>End call log</button>
+          <span class="copy-status" id="drill-status" role="status"></span>
         </div>
       </div>
     </details>

@@ -118,8 +118,8 @@ test("drill link: a full 77-row drill fits under 2,000 characters and comes back
   const strip = (f) => ({ ...f, note: undefined, attempts: f.attempts.map(({ at, ...a }) => a) }); // a link keeps each revision's time, not each reply's
   assert.deepEqual(strip({ ...y, attempts: [...y.attempts].sort((p, q) => p.n - q.n || p.pwsid.localeCompare(q.pwsid) || p.status.localeCompare(q.status)) }), strip(x));
   assert.equal(y.drill.label, SAMPLE_LABEL);
-  for (const bad of ["", "%%%", btoa("[]"), btoa(JSON.stringify({ v: 2, r: [{ at: "t", i: "NC1", s: "2" }] }))]) assert.throws(() => unpackDrill(bad), /Not a drill link/);
+  for (const bad of ["", "%%%", btoa("[]"), btoa(JSON.stringify({ v: 2, r: [{ at: "t", i: "NC1", s: "2" }] }))]) assert.throws(() => unpackDrill(bad), /Not a call log link/);
   const e = await open();
-  await assert.rejects(importDrill(e, unpackDrill(packDrill({ ...x, drill: { ...x.drill, query: "set_intake_closed" } }))), /Not a drill file/);
+  await assert.rejects(importDrill(e, unpackDrill(packDrill({ ...x, drill: { ...x.drill, query: "set_intake_closed" } }))), /Not a call log file/);
   assert.equal(await drillNodes(e), 0);
 });

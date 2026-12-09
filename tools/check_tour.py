@@ -530,7 +530,7 @@ def main():
             page.goto(base + "?start=NC0026123001")
             skip_to_done()
             page.click("#drill summary")
-            page.wait_for_function("/No drill open/.test(document.getElementById('drill-line').textContent)", timeout=10000)
+            page.wait_for_function("/No call log open/.test(document.getElementById('drill-line').textContent)", timeout=10000)
             page.click("#drill-start")
             page.wait_for_function(f"{drill}?.open === 77", timeout=10000)
             check(page.locator("#sheet .drillctl").count() == 77, f"drill: 77 rows get Called and Acknowledged ({page.locator('#sheet .drillctl').count()})")
@@ -557,8 +557,15 @@ def main():
             exported = _json.load(open(path))
             check(exported["format"] == "first-call.drill/v1" and len(exported["revisions"]) == 2 and len(exported["attempts"]) == 3,
                   f"drill: export has 2 revisions and 3 attempts ({len(exported['revisions'])}, {len(exported['attempts'])})")
+            # The call log's CSV (wave 13, U-C4): the 77 rows on screen, revision 2's one acknowledgment.
+            with page.expect_download() as dl:
+                page.click("#drill-csv")
+            csv = open(dl.value.path(), newline="").read().split("\r\n")
+            check(csv[0].startswith("Revision,No.,Buyer no.,System,PWSID") and len(csv) == 79
+                  and sum(l.endswith(",reached") for l in csv) == 1 and sum(l.endswith(",not called") for l in csv) == 76,
+                  f"call log: the CSV has a header, 77 rows and one reached ({len(csv)} lines)")
             page.click("#drill-end")
-            page.wait_for_function("/No drill open/.test(document.getElementById('drill-line').textContent)", timeout=10000)
+            page.wait_for_function("/No call log open/.test(document.getElementById('drill-line').textContent)", timeout=10000)
             check(page.locator("#sheet .drillctl").count() == 0, "drill: ending it removes the row buttons")
             page.set_input_files("#drill-import", path)
             page.wait_for_function(f"{drill}?.revision === 2 && {drill}.open === 76", timeout=10000)

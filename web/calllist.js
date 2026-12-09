@@ -328,6 +328,19 @@ export function nearNames(utilities, text) {
   return scored.filter(([d]) => d === best).slice(0, 3).map(([, u]) => ({ pwsid: u.pwsid, name: u.name }));
 }
 
+// ROWPATH: a row's path as a graph pattern, read off row.path ([start, ...segs, intake, ...sales]); no engine call.
+// start is the start node's label ("Outfall ASHEBORO WWTP"), or null for a pin, whose path begins at its Seg.
+// The {n} is the FLOWS_TO hops of the statement's own shortest path: segs minus one.
+export function rowPattern(path, salesDeep, start, name = (p) => p) {
+  const sales = path.slice(-(salesDeep + 1)); // river system first, then each buyer down to this one
+  const intake = path.at(-(salesDeep + 2));
+  const hops = path.length - salesDeep - 4;
+  return (start ? `(${start})-[:DISCHARGES_TO]->(:Seg)` : "(Pin :Seg)")
+    + (hops > 0 ? `-[:FLOWS_TO]->{${hops}}(:Seg)` : "")
+    + `<-[:DRAWS_FROM]-(Intake ${intake.split("-").at(-1)})<-[:OPERATES]-(${name(sales[0])})`
+    + sales.slice(1).map((p) => `<-[:BUYS_FROM]-(${name(p)})`).join("");
+}
+
 // reach_check_row is the path the call list shows for that row: the page's proof and the agent's.
 export async function reachCheck(db, startId, pwsid, includeEmergency = false, template = "reach_check_row") {
   const found = await fetchRows(db, template, { start_id: startId, pwsid, include_emergency: includeEmergency });

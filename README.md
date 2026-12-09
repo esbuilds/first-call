@@ -4,7 +4,7 @@
 
 Rivers and water sales, walked as one Relate graph.
 
-For the duty officer after a discharge into a river: every water system downstream and every system that buys from them, in arrival order.
+For the duty officer after a discharge into a river: each system downstream, in the order the river reaches its intake, then its buyers.
 
 Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
@@ -100,7 +100,7 @@ More in [the page in detail](docs/page.md).
 |---|---|---|
 | Relate and connected context (30) | [How Relate is used](#how-relate-is-used). Plan shows each operator's `PROFILE` fields. [Without one sale record](https://esbuilds.github.io/first-call/?start=NC0026123001&cut=NC0351070%3ENC0343045), the list is 61 systems. | the full call list command in [Explore the store with Relate](docs/relate.md#explore-the-store-with-relate) prints `77 systems, 1,322,885 people`; `.venv/bin/pytest -q tests/pipeline/test_strike.py` |
 | Functionality and completeness (25) | [Setup and run](#setup-and-run). The hosted page or `make demo`, no install or key, online or off. A plain-Python walk agrees with the Cypher on all 759 outfalls. | `.venv/bin/pytest -q tests/pipeline/test_oracle.py` |
-| Usefulness (20) | 77 systems in arrival order with river km, hours, people served and an SDWIS contact, on a Print call sheet. [Five DEQ notices, replayed](docs/numbers.md#five-deq-notices-replayed): every system they name is on the list. | `.venv/bin/pytest -q tests/pipeline/test_notices.py` |
+| Usefulness (20) | 77 systems, intakes in arrival order, with river km, hours, people served and SDWIS contacts, on a Print call sheet. [Five DEQ notices, replayed](docs/numbers.md#five-deq-notices-replayed): every system they name is on the list. | `.venv/bin/pytest -q tests/pipeline/test_notices.py` |
 | Documentation and reproducibility (15) | [The numbers](docs/numbers.md) maps every figure to its query and its test; every command here and in `docs/` runs in the test suite. [Rebuild and test](docs/relate.md#rebuild-and-test) rebuilds the store from public data. | `.venv/bin/pytest -q tests/pipeline/test_readme_commands.py` |
 | Creativity (10) | A 50-mile circle holds 2 of the 10 notice systems; the river walk finds all ten. A sample handoff plays a two-shift exercise, written to the graph in the tab. | `node --test tests/web/calllist.test.mjs` |
 | AI and agentic capabilities (not scored on its own) | [The agent](docs/agent.md): every system an answer names is marked "path" or "no path in the graph". | `node --test tests/web/agent.test.mjs` |

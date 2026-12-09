@@ -1,4 +1,4 @@
-// Communication drill: a tracker for who has acknowledged the current message. Nothing is sent from here.
+// The call log (was "Communication drill"; renamed wave 13, U-C4): a tracker for who has acknowledged the current message. Nothing is sent from here.
 //
 // Graph: (:Drill)-[:HAS]->(:Revision {n}), (:Revision)-[:SUPERSEDES]->(:Revision) for each new message,
 // (:Attempt {status: 'called' | 'acknowledged'})-[:FOR_REVISION]->(:Revision) and -[:TO]->(:Utility).
@@ -134,8 +134,8 @@ export async function drillInfo(db) {
 
 /** Starts a drill on a call list. query: one of the call-list statement names; params: the ones it ran with. */
 export async function startDrill(db, { label, query, params, at = new Date().toISOString() }) {
-  if (!LIST_QUERIES.has(query)) throw new Error(`a drill runs on a call list, not ${query}`);
-  if (await drillInfo(db)) throw new Error("a drill is already open; end it first");
+  if (!LIST_QUERIES.has(query)) throw new Error(`a call log runs on a call list, not ${query}`);
+  if (await drillInfo(db)) throw new Error("a call log is already open; end it first");
   await run(db, Q.drill_start, { label, query, params: JSON.stringify(params), at });
 }
 
@@ -199,7 +199,7 @@ export async function exportDrill(db) {
   const { label, query, params, started } = rows[0];
   return {
     format: FORMAT,
-    note: "A communication drill tracker from First Call. Nothing was sent from the page.",
+    note: "A call log from First Call. Nothing was sent from the page.",
     drill: { label, query, params: JSON.parse(params), started },
     revisions: rows.map((r) => ({ n: r.n, at: r.at, supersedes: r.supersedes })),
     attempts: rows.flatMap((r) => r.attempts.filter(Boolean).map((a) => ({ n: r.n, ...a })))
@@ -227,10 +227,10 @@ export function unpackDrill(s) {
   try {
     p = JSON.parse(unb64url(String(s)));
   } catch {
-    throw new Error("Not a drill link: it does not decode.");
+    throw new Error("Not a call log link: it does not decode.");
   }
   const ok = (v) => typeof v?.i === "string" && typeof v.s === "string" && v.i.length === 9 * v.s.length && /^[1-3]*$/.test(v.s);
-  if (p?.v !== 2 || !Array.isArray(p.r) || !p.r.every(ok)) throw new Error("Not a drill link.");
+  if (p?.v !== 2 || !Array.isArray(p.r) || !p.r.every(ok)) throw new Error("Not a call log link.");
   const { label, query, params, started } = p;
   return {
     format: FORMAT,
@@ -267,15 +267,15 @@ export function drillFileProblem(x) {
 /** Replaces any open drill with the one in the file. Throws with the reason when the file is not a drill export. */
 export async function importDrill(db, x) {
   const why = drillFileProblem(x);
-  if (why) throw new Error(`Not a drill file: ${why}.`);
+  if (why) throw new Error(`Not a call log file: ${why}.`);
   const known = new Set((await db.query("UNWIND $p AS p MATCH (u:Utility {pwsid: p}) RETURN u.pwsid AS pwsid", { p: [...new Set(x.attempts.map((a) => a.pwsid))] })).rows.map((r) => r.pwsid));
   const missing = x.attempts.filter((a) => !known.has(a.pwsid)).map((a) => a.pwsid);
-  if (missing.length) throw new Error(`Not a drill file for this graph: no system ${missing[0]}.`);
+  if (missing.length) throw new Error(`Not a call log file for this graph: no system ${missing[0]}.`);
   // The file's params must run the call-list statement it names, or open now would fail on every load.
   try {
     await db.query(db.queries[x.drill.query], withSales(x.drill.params));
   } catch (err) {
-    throw new Error(`Not a drill file for this page: its call list does not run (${err.message}).`);
+    throw new Error(`Not a call log file for this page: its call list does not run (${err.message}).`);
   }
   const prev = await exportDrill(db);
   try {
@@ -296,4 +296,49 @@ async function writeDrill(db, x) {
   const seen = new Set();
   const atts = x.attempts.filter((a) => { const k = `${a.n}:${a.pwsid}:${a.status}`; return !seen.has(k) && seen.add(k); });
   await run(db, Q.drill_import_attempts, { rows: atts.map(({ n, pwsid, status, at }) => ({ n, pwsid, status, at })) });
+}
+
+// ---------------------------------------------------------------- the log as CSV and as a shift handoff (wave 13, U-C4)
+// Both read the export (the graph's own record) and the list in its on-screen order. Neither sends anything.
+// rows: [{no: "3" or "3.10", pwsid, name, phone}]. A status counts on the current revision only, as "open now" does.
+function logged(file, rows) {
+  const rev = Math.max(...file.revisions.map((r) => r.n)), at = new Map();
+  for (const a of file.attempts) if (a.n === rev) at.set(`${a.pwsid}:${a.status}`, a.at);
+  return { rev, rows: rows.map((r) => ({ ...r, called: at.get(`${r.pwsid}:called`) ?? null, acknowledged: at.get(`${r.pwsid}:acknowledged`) ?? null })) };
+}
+const stateOf = (r) => (r.acknowledged ? "reached" : r.called ? "called, not reached" : "not called");
+// A file's times are untrusted: a cell a spreadsheet would run as a formula is kept as text.
+const cell = (v) => {
+  let s = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+// "3.10" as two whole numbers, so a spreadsheet can't read it as 3.1 (Copy list does the same).
+export const LOG_COLUMNS = ["Revision", "No.", "Buyer no.", "System", "PWSID", "Phone (SDWIS contact)", "Called at", "Acknowledged at", "Status"];
+/** The log as CSV (RFC 4180, CRLF), one line per system on the list. */
+export function logCsv(file, rows) {
+  const { rev, rows: rs } = logged(file, rows);
+  const lines = rs.map((r) => [rev, ...`${r.no}`.split(".").concat("").slice(0, 2), r.name, r.pwsid, r.phone, r.called, r.acknowledged, stateOf(r)]);
+  return [LOG_COLUMNS, ...lines].map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+/** The handoff to the next shift, in plain words: who was reached, who was called and not reached, who is left. */
+export function handoffText(file, rows, { now = new Date(), timeZone } = {}) {
+  const { rev, rows: rs } = logged(file, rows);
+  const t = (v) => {
+    const d = new Date(v);
+    return isNaN(d) ? String(v) : d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone });
+  };
+  const line = (r, when = "") => `  ${r.no}  ${r.name}  ${r.phone || "no number on file"}${when && `  ${when}`}`;
+  const group = (head, list, when) => [`${head} (${list.length}):`, ...(list.length ? list.map((r) => line(r, when?.(r))) : ["  none"]), ""];
+  const reached = rs.filter((r) => r.acknowledged), left = rs.filter((r) => !r.acknowledged);
+  return [
+    `Call log handoff, ${t(now)}: ${file.drill.label}, message revision ${rev}.`,
+    `${left.length} of ${rs.length} systems have not acknowledged it.`,
+    "",
+    ...group("Reached, acknowledged", reached, (r) => `acknowledged ${t(r.acknowledged)}`),
+    ...group("Called, not reached", left.filter((r) => r.called), (r) => `called ${t(r.called)}`),
+    ...group("Not called yet", left.filter((r) => !r.called)),
+    left.length ? `First open system on the list: ${left[0].no} ${left[0].name}.` : "Every system on the list has acknowledged.",
+    "Numbers are SDWIS administrative contacts, not duty lines. Nothing was sent from First Call; this log holds what the caller marked.",
+  ].join("\n") + "\n";
 }

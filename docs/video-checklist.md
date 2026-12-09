@@ -64,7 +64,7 @@ Ready: `build-2026-12-01/film-out/beat1-release-16x9.png` (2000x1126), a render 
 
 1. `.venv/bin/pytest -q` and `npm test` on the commit being filmed. All pass.
 2. `make film` (step 2) asserts each beat's on-screen numbers before it keeps the clip. A number that moved fails the run; then this table, the voice and the README follow the page.
-3. Clear any drill (End drill) and untick **Include emergency connections**.
+3. Clear any call log (End call log) and untick **Include emergency connections**.
 4. Read the voice against the timing sheet `make film` writes; land between 1:52 and 1:58.
 
 ## Cut from earlier scripts

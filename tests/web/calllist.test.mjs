@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { openDb } from "../../web/db.js";
-import { clockAt, callList, callListOne, callListMany, restsOn, salesOnList, strikeAll, nearNames, STORM_MAX, findUtility, reachCheck, upstreamOf, upstreamCount, sweepRow, sweepAll, radiusContrast, traceDown, traceStep, toFixedEven, riverSegments, pinOffset, EMPTY_MESSAGE, MISSING_KM_WARN } from "../../web/calllist.js";
+import { clockAt, callList, callListOne, callListMany, restsOn, salesOnList, strikeAll, nearNames, STORM_MAX, findUtility, reachCheck, rowPattern, upstreamOf, upstreamCount, sweepRow, sweepAll, radiusContrast, traceDown, traceStep, toFixedEven, riverSegments, pinOffset, EMPTY_MESSAGE, MISSING_KM_WARN } from "../../web/calllist.js";
 
 const ASHEBORO = "NC0026123001";
 const RALEIGH = "NC0392010";
@@ -666,4 +666,29 @@ test("Holly Springs (NC0392050): 51,947 people served, one sale from Harnett Reg
 test("callListOne rows carry ownSource: Asheboro's 67 buyers, 61 buy all their water and 6 also have their own source", async () => {
   const buyers = (await callListOne(db, ASHEBORO)).rows.filter((r) => r.kind === "buyer");
   assert.deepEqual([buyers.length, buyers.filter((r) => r.ownSource === false).length, buyers.filter((r) => r.ownSource === true).length], [67, 61, 6]);
+});
+
+// ROWPATH: the open row's pattern line. The {n} and every relationship are checked hop by hop against graph.json,
+// not against the function's own arithmetic.
+test("rowPattern: Asheboro rows read as the graph's own relationships, with the real FLOWS_TO count", async () => {
+  const graph = JSON.parse(read("web/data/graph.json"));
+  const has = new Set(Object.entries(graph.rels).flatMap(([t, rs]) => rs.map((r) => `${r.a}|${t}|${r.b}`)));
+  const names = new Map((await callListOne(db, ASHEBORO)).rows.map((r) => [r.pwsid, r.name]));
+  const name = (p) => names.get(p) ?? p;
+  const line = async (pwsid) => {
+    const r = await reachCheck(db, ASHEBORO, pwsid);
+    const segs = r.path.slice(1, -(r.salesDeep + 2)), intake = r.path.at(-(r.salesDeep + 2)), sales = r.path.slice(-(r.salesDeep + 1));
+    const hops = [[ASHEBORO, "DISCHARGES_TO", segs[0]], ...segs.slice(1).map((s, i) => [segs[i], "FLOWS_TO", s]),
+      [intake, "DRAWS_FROM", segs.at(-1)], [sales[0], "OPERATES", intake], ...sales.slice(1).map((b, i) => [b, "BUYS_FROM", sales[i]])];
+    for (const h of hops) assert.ok(has.has(h.join("|")), `no ${h.join(" ")} in graph.json`);
+    const out = rowPattern(r.path, r.salesDeep, "Outfall ASHEBORO WWTP", name);
+    assert.equal(out.match(/FLOWS_TO\]->\{(\d+)\}/)[1], String(segs.length - 1));
+    assert.equal(out.match(/BUYS_FROM/g)?.length ?? 0, r.salesDeep);
+    return out;
+  };
+  assert.equal(await line("NC0353130"), "(Outfall ASHEBORO WWTP)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{21}(:Seg)<-[:DRAWS_FROM]-(Intake S01)<-[:OPERATES]-(PILGRIM'S PRIDE WATER SYSTEM)");
+  assert.equal(await line("NC0319050"), "(Outfall ASHEBORO WWTP)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{30}(:Seg)<-[:DRAWS_FROM]-(Intake S01)<-[:OPERATES]-(SANFORD, CITY OF)<-[:BUYS_FROM]-(CHATHAM CO-ASBURY)<-[:BUYS_FROM]-(CHATHAM CO-SW CHATHAM)");
+  assert.equal(await line("NC0392050"), "(Outfall ASHEBORO WWTP)-[:DISCHARGES_TO]->(:Seg)-[:FLOWS_TO]->{34}(:Seg)<-[:DRAWS_FROM]-(Intake S01)<-[:OPERATES]-(HARNETT REGIONAL WATER)<-[:BUYS_FROM]-(HOLLY SPRINGS, TOWN OF)");
+  // A pin starts at its own Seg; an intake on that Seg has no FLOWS_TO hop.
+  assert.equal(rowPattern(["pin", "s1", "X-RW1", "U1"], 0, null), "(Pin :Seg)<-[:DRAWS_FROM]-(Intake RW1)<-[:OPERATES]-(U1)");
 });
