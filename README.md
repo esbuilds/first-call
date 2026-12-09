@@ -4,7 +4,7 @@
 
 Rivers and water sales, walked as one Relate graph.
 
-For the duty officer with one hour to call downstream: each system downstream, in the order the river reaches its intake, and each system that buys from them.
+For the duty officer who has to call downstream: each system downstream, in the order the river reaches its intake, and each system that buys from them.
 
 Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
