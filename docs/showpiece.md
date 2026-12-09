@@ -176,7 +176,7 @@ only toggle, a struck sale or a URL that opens a row).
 - `tools/check_arrive.py` (Playwright, every host but the local server aborted) reads the page: every tag's hour
   equals its row's Hours cell, the readout equals the headline and the Cypher bar's row count, the canvas is
   --map-water at each intake and at five buyers' points, the veil elsewhere, the tags sit on the discs the run drew,
-  28 requests, no long task in the run, nothing on the page moving or resizing while it plays, Replay, a wheel zoom,
+  29 requests, no long task in the run, nothing on the page moving or resizing while it plays, Replay, a wheel zoom,
   a resize after and during the run, reduced motion, the 390 strip, a 6x slower CPU, and Outfall 002.
 - Captures for the gallery, the README and the video come from `tools/gallery.py` (gallery 1 is `?arrive=hold`),
   `tools/gifs.py` (`g0-route`, opening on the lit frame) and `tools/showpiece_capture.py`.

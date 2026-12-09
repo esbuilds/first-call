@@ -182,7 +182,7 @@ test("Upstream from a tap: click only, upstream_of in the drawer, and the copy g
 
 test("Basin sweep: sweep.json loads only after the first call list, the terms are defined, and the run is a click", () => {
   const app = read("web/app.js");
-  const boot = app.slice(app.indexOf("[db, nc, rivers, intakes, utilities] = await Promise.all(["), app.indexOf("outfalls = (await db.query"));
+  const boot = app.slice(app.indexOf("let db, nc, rivers, intakes, utilities, outfalls, place, intakeById;"), app.indexOf("outfalls = (await db.query"));
   assert.ok(boot.length > 0 && !boot.includes("sweep"), "sweep.json must not load with the graph");
   assert.equal(app.match(/getJson\("data\/sweep\.json"\)/g).length, 1);
   assert.ok(/interactiveMs = [^\n]*\n\s*loadSweep\(\);/.test(app), "sweep.json loads once the first call list is interactive");

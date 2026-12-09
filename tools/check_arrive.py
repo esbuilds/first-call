@@ -10,7 +10,7 @@ on by default the route needs ?arrive=1 (or hold, or still); every URL here carr
   readout's numbers are the headline's, its row count the Cypher bar's, "11 of the 67" have no map point; on the run
   canvas each intake disc is --map-water, five buyers' discs are drawn, five points off the route are the veil; the
   base canvas is still the overlay pane's, and the run canvas is not in it.
-- 1440, Asheboro played: run to done under 4.2 s, no long task over 50 ms, 28 requests; the headline said 77 when the
+- 1440, Asheboro played: run to done under 4.2 s, no long task over 50 ms, 29 requests (wave 14 adds first-rows.json); the headline said 77 when the
   run began; every 200 ms the list keeps its 77 rows, #caption, #map and #sheet keep their boxes and the map its
   layer count; Replay runs it again; a wheel zoom during the run ends it and leaves no tag.
 - A resize that puts the route's ends off the plate, after the run and mid-run: refitted, shown finished, every row
@@ -201,7 +201,7 @@ def main():
             ms = log["t1"] - log["t0"]
             check(ms < 4200 and log["end"] == "done", f"1440 Asheboro: run to done in {ms:.0f} ms (ended {log['end']}, path {page.evaluate('document.body.dataset.arrivePath')})")
             check(not [x for x in log["long"] if x > 50], f"1440 Asheboro: no long task over 50 ms during the run ({log['long']})")
-            check(len(reqs) == 28, f"1440 Asheboro: {len(reqs)} requests in one load")
+            check(len(reqs) == 29, f"1440 Asheboro: {len(reqs)} requests in one load")
             check("77" in numbers(log["caption"]), "1440 Asheboro: the headline said 77 when the run began")
             s = log["samples"]
             check(len(s) >= 15 and all(x == s[0] for x in s) and s[0]["rows"] == 77,

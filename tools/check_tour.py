@@ -640,7 +640,7 @@ def main():
             page.goto(base + "?start=NC0026123001")
             skip_story(page, 30000)
             page.wait_for_function("document.body.dataset.stage === 'done'", timeout=60000)
-            check(page.inner_text("#rests-line") == "63 of 67 buyer rows rest on a sale record nothing else backs up. Open a row to see which.",
+            check(page.inner_text("#rests-line") == "63 of 67 buyer rows rest on a sale record nothing else backs up: each is on the list through that one sale, so if the sale has stopped, that buyer drops off. Open a row to see which.",
                   f"rests on: the line under the list ({page.inner_text('#rests-line')!r})")
             walk = page.evaluate("[document.getElementById('qwalk').hidden, document.getElementById('qwalk').textContent, document.getElementById('wral').href]")
             check(not walk[0] and walk[1].startswith("From the raw files, the river part of this walk is 307 joins"), f"walk: the drawer's joins line shows for Asheboro's call list ({walk[:2]!r})")

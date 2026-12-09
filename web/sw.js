@@ -20,7 +20,7 @@ const FILES = [
   "agent/panel.js", "agent/replay.js", "agent/tools.js",
   "tree.js", // who tells whom (wave 7 E), imported on the first open of #tree
   "time.js", "time-worker.js", "data/snapshots.json", // as EPA's records stood (wave 7 C), loaded on its press
-  "data/claims.json", "data/divide.json", "data/graph.json", "data/intakes.geojson", "data/nc.geojson", "data/prompt.md", "data/queries.json",
+  "data/claims.json", "data/divide.json", "data/first-rows.json", "data/graph.json", "data/intakes.geojson", "data/nc.geojson", "data/prompt.md", "data/queries.json",
   "data/rivers.geojson", "data/runs/index.json", "data/sweep.json", "data/utilities.json", "data/zones.json",
   "vendor/fonts/archivo-latin-wdth-wght.woff2", "vendor/fonts/jetbrains-mono-latin-wght.woff2",
   "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js",

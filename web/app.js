@@ -144,7 +144,7 @@ function renderRests() {
   $("proof-rests").hidden = true;
   line.hidden = !r?.buyers;
   if (!r?.buyers) return;
-  line.innerHTML = `${num("rests_on", `${int(r.resting)} of ${int(r.buyers)}`, "Show rests_on")} buyer rows rest on a sale record nothing else backs up. Open a row to see which.`;
+  line.innerHTML = `${num("rests_on", `${int(r.resting)} of ${int(r.buyers)}`, "Show rests_on")} buyer rows rest on a sale record nothing else backs up: each is on the list through that one sale, so if the sale has stopped, that buyer drops off. Open a row to see which.`;
 }
 // V1: take each sale record away in turn. call_list_cut once per sale record between two systems on the
 // list, live in this tab. Ticks stay in call-list order (never sorted); a tick's height is the systems that
@@ -404,13 +404,205 @@ function renderAnswer() {
     : `Your browser's answer differs from the saved one: saved ${int(saved.systems)} systems, this browser ${int(cl.systems)}`;
 }
 
+// ---------------------------------------------------------------- call sheet
+// Wave 14 PAINT: this section sits above the load so the default list's rows can draw before the engine answers
+// (paintProvisional, called between the small files and openDb). Its consts are read only once they are defined here.
+const isAsheboro = () => view?.start === ASHEBORO;
+const isChemours = () => view?.start === CHEMOURS;
+const isGreensboro = () => view?.kind === "pin" && view.lat === GREENSBORO.lat && view.lon === GREENSBORO.lon;
+const isCoats = () => view?.kind === "pin" && view.lat === COATS.lat && view.lon === COATS.lon;
+
+// A warning's reason names lock pools, lake or reservoir km with no velocity, or both.
+const POOL = /lock pools/, LAKE = /km of lake or reservoir/;
+const warnWhy = (r) => [POOL.test(r.reason) && "lock pools", LAKE.test(r.reason) && "lakes"].filter(Boolean).join(", ");
+function clockCell(r) {
+  // Short cell plus a kind tag; the full reason stays in the cell's title and aria-label.
+  // The space before each tag keeps the text "no estimate, tidal" when the tag prints inline.
+  // With the flow clock on, the hours are the clock_at hours for this system's intake (same path).
+  if (r.clock === "refused") return num("river", `no estimate, <span class="ktag">tidal</span>`, r.reason);
+  const at = flowAt?.get(r.pwsid)?.hoursAt;
+  const q = flowAt ? (typeof view.start === "string" ? "clock_at" : "clock_at_seg") : "river";
+  if (flowAt && at == null) return num(q, `no flow estimate`, "a timed reach on this path has no USGS gauge downstream or upstream of it");
+  const h = toFixedEven(flowAt ? at : r.hours, 0);
+  const cell = r.clock === "warning" ? num(q, `at least ${h} h <span class="ktag">${esc(warnWhy(r))}</span>`, r.reason)
+    : num(q, `${h} h`, `${h} hours at ${flowAt ? FLOW_LABEL[$("flow").value] : "mean annual flow"}`);
+  return flowAt ? `<span class="flowh">${cell}</span>` : cell;
+}
+// A reason line shows under the first row of each kind (tidal, or a warning's "lock pools" /
+// "lakes") whose clock cell doesn't already say it; every other reason is the clock cell's title.
+// Warning cells name their kind, so in practice only the first tidal row keeps a visible line.
+const kindOf = (r) => (r.clock === "refused" ? "tidal" : warnWhy(r));
+function showsWhy(r, rank) {
+  if (r.clock === "ok" || (r.clock === "warning" && warnWhy(r))) return false;
+  return !view.river.slice(0, rank - 1).some((p) => p.clock === r.clock && kindOf(p) === kindOf(r));
+}
+const peopleCell = (r, q) => (r.people == null ? `<span class="na">not reported</span>` : num(q, int(r.people)));
+// Public administrative contact (SDWIS). Shared numbers repeat across systems; that is expected.
+// Wave 11: the number dials on a phone (tel:, the extension after a pause); the text is SDWIS's as before.
+const telHref = (r) => {
+  const d = String(r.phone).replace(/\D/g, "");
+  return `tel:${d.length === 10 ? `+1${d}` : d}${r.phoneExt ? `,${String(r.phoneExt).replace(/\D/g, "")}` : ""}`;
+};
+const sdwisCell = (r) => (r.phone
+  ? `<a class="phone" href="${telHref(r)}"><span class="calllbl">Call</span> ${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</a>`
+  : `<span class="na">no number on file</span>`);
+// Wave 13 (J7 step 8, U-C5): your numbers, from a contact sheet you loaded (web/contacts.js on a press). Read here from this
+// browser's storage with no import, so a stored number paints on the first list; never sent, never in the graph.
+const mineFor = (pwsid) => (mine && Object.hasOwn(mine.rows, pwsid) ? mine.rows[pwsid] : null);
+const mineText = (m) => `${m.phone}${m.ext ? ` ext ${m.ext}` : ""}`;
+const confirmedOn = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US",
+  { month: "short", day: "numeric", ...(iso.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" }) }).replace(/ /g, " ");
+const mineTag = (m) => `yours${m.name ? `, ${m.name}` : ""}${m.confirmed ? `, confirmed ${confirmedOn(m.confirmed)}` : ""}`;
+// One cell either way (the row's grid places it by position). A row with no number of yours is as it was; the column's
+// header says yours come first.
+const phoneCell = (r) => {
+  const m = mineFor(r.pwsid);
+  if (!m) return sdwisCell(r);
+  const sd = r.phone ? `<a class="sd" href="${telHref(r)}">SDWIS ${esc(r.phone)}${r.phoneExt ? ` ext ${esc(r.phoneExt)}` : ""}</a>` : `<span class="sd">SDWIS: no number on file</span>`;
+  return `<span class="phone mine"><a class="yn" href="${telHref({ phone: m.phone, phoneExt: m.ext })}"><span class="calllbl">Call</span> ${esc(mineText(m))}</a><span class="yline"><small class="ytag">${esc(mineTag(m))}</small> ${sd}</span></span>`;
+};
+// Plain text for Copy list, packets and the handoff: yours first.
+const callText = (r) => {
+  const m = mineFor(r.pwsid), sd = r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : "";
+  return m ? `${mineText(m)} (${mineTag(m)})${sd ? `; SDWIS ${sd}` : ""}` : sd;
+};
+
+// A river row shows its name and numbers; the intake name moves to the name's tooltip, and the
+// buyers sit in a collapsed list behind a "+N buyers" toggle that counts as rows arrive.
+function riverItem(r, rank) {
+  const intake = intakeById.get(r.path.at(-2));
+  // The space before each <small> keeps a printed row readable: print makes <small> inline ("NAME buys from ...").
+  const note = r.pwsid === INTERNATIONAL_PAPER && isAsheboro() ? ` <small>named in the notice as International Paper Co.</small>`
+    : view.kind === "storm" ? ` <small>nearest starting point: ${esc(outfallById.get(r.source)?.name ?? r.source)}; reached from ${r.sources} of the ${view.start.ids.length}</small>` : "";
+  const why = showsWhy(r, rank) ? `<div class="why clock-${r.clock}">${num("river", esc(r.reason))}</div>` : "";
+  const title = r.clock === "ok" ? "" : ` title="${esc(r.reason)}"`;
+  const id = `buyers-${r.pwsid}`;
+  const li = document.createElement("li");
+  li.className = "sys arrive";
+  li.dataset.pwsid = r.pwsid;
+  li.innerHTML = `<div class="rowline" tabindex="0"><span class="rank">${rank}</span>
+    <div class="who"><b${intake ? ` title="intake: ${esc(intake.name)}"` : ""}>${esc(r.name)}</b>${note}
+    <button class="bt" data-buyers aria-expanded="false" aria-controls="${id}" hidden></button>
+    <button class="bt" data-whatif>What if this intake closed?</button></div>
+    ${num("river", km1(r.riverKm))}<span class="clock-${r.clock}"${title}>${clockCell(r)}</span>${peopleCell(r, "river")}${phoneCell(r)}</div>${why}
+    <ul class="buyers" id="${id}" hidden></ul>`;
+  return li;
+}
+
+// Expand or collapse one river system's buyers, or all of them.
+function setGroup(btn, open) {
+  btn.setAttribute("aria-expanded", String(open));
+  $(btn.getAttribute("aria-controls")).hidden = !open;
+}
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-buyers]");
+  if (btn) setGroup(btn, btn.getAttribute("aria-expanded") !== "true");
+  if (e.target.closest("#expandall")) {
+    const open = $("expandall").getAttribute("aria-expanded") !== "true";
+    $("expandall").setAttribute("aria-expanded", String(open));
+    $("expandall").textContent = open ? "Collapse all" : "Expand all";
+    $("sheet").querySelectorAll("[data-buyers]").forEach((b) => setGroup(b, open));
+  }
+});
+
+function buyerItem(r, sellerName) {
+  const li = document.createElement("li");
+  li.dataset.pwsid = r.pwsid;
+  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname"><span class="brank"></span> ${esc(r.name)} <small>buys from ${esc(sellerName)}${typeof r.ownSource === "boolean" ? `<span class="own">; ${r.ownSource ? "also has its own source" : "buys all its water"}</span>` : ""}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
+  return li;
+}
+
+function appendRow(r, rank) {
+  if ($("sheet").querySelector(`[data-pwsid="${r.pwsid}"]`)) return;
+  if (r.kind === "intake") {
+    $("sheet").append(riverItem(r, rank));
+    return;
+  }
+  const parent = $("sheet").querySelector(`[data-pwsid="${r.via}"]`);
+  let ul = parent.querySelector(":scope > ul.buyers");
+  if (!ul) {
+    ul = document.createElement("ul");
+    ul.className = "buyers";
+    parent.append(ul);
+  }
+  ul.append(buyerItem(r, view.names.get(r.via)));
+  // The toggle counts every buyer under its river system, nested ones included.
+  const sys = parent.closest(".sys");
+  // Wave 13 (cold judge 7): one numbering on screen, on paper and in Copy list. A buyer is numbered under its river system
+  // (3.1, 3.2, ...) in sheet order, nested buyers included, renumbered as rows arrive.
+  const sysNo = sys.querySelector(".rank").textContent;
+  sys.querySelectorAll(".buyers li").forEach((li, i) => (li.querySelector(":scope > .buyer .brank").textContent = `${sysNo}.${i + 1}`));
+  const n = sys.querySelectorAll(".buyers li").length;
+  const btn = sys.querySelector("[data-buyers]");
+  btn.textContent = `+${n} buyer${n === 1 ? "" : "s"}`;
+  btn.hidden = false;
+  if (n === 1 && $("expandall").getAttribute("aria-expanded") === "true") setGroup(btn, true); // a group that appears after "Expand all"
+  $("expandall").hidden = false;
+}
+
+// Wave 14 PAINT: the default list's rows, drawn from data/first-rows.json before the engine answers. They go through
+// appendRow and renderPackets, the live list's own renderers, with view set only while they draw. The sheet is busy and
+// its controls are inert until the live list arrives: show() keeps these rows when its list is the same (JSON-equal) and
+// replaces them otherwise. A live failure leaves them inert, with the saved-answer status already saying so.
+const listCl = () => (view?.cut && view.cutCl ? view.cutCl : view?.cl);
+const rowLi = (pwsid) => $("sheet").querySelector(`[data-pwsid="${pwsid}"]`);
+function setInert(on) {
+  document.querySelectorAll(PROVISIONAL_INERT.join(",")).forEach((el) => { el.inert = on; });
+}
+function paintProvisional(doc) {
+  const rows = doc.rows;
+  provisional = { json: JSON.stringify(rows) };
+  view = { start: doc.start, kind: "outfall", river: rows.filter((r) => r.kind === "intake"), names: new Map(rows.map((r) => [r.pwsid, r.name])), cl: { rows } };
+  try {
+    view.river.forEach((r, i) => appendRow(r, i + 1));
+    rows.filter((r) => r.kind === "buyer").forEach((b) => appendRow(b));
+    renderPackets(); // "Copy its buyers (n)", as the finished list has it
+  } finally {
+    view = null; // nothing reads view until the live list sets it; the row clicks check it
+  }
+  $("sheet").setAttribute("aria-busy", "true");
+  setInert(true);
+}
+// The live list is in. show() keeps the provisional rows when it is the same list and clears them otherwise.
+function endProvisional() {
+  if (!provisional) return;
+  provisional = null;
+  $("sheet").removeAttribute("aria-busy");
+  setInert(false);
+}
+
 // ---------------------------------------------------------------- load
 // A failed load replaces the loading line with what failed, then stops the page.
-let db, nc, rivers, intakes, utilities, outfalls;
+// Wave 14 PAINT: the default list's rows (data/first-rows.json) are drawn before the engine answers, so the small files
+// come in first and paintProvisional runs between them and openDb. view, flowAt and the number book are declared up
+// here for that reason; the rows read them.
+let view = null, flowAt = null;
+const PROVISIONAL_INERT = ["#sheet", "#listtools", "#bynumber", ".sheethead", "#check", "#drill", ".qview", "#holds", "#time", "#second", "#sample-drill"];
+let provisional = null; // { json } of the rows on screen, or null (see paintProvisional)
+const NUMBERS_KEY = "first-call.numbers";
+let mine = (() => {
+  try {
+    const x = JSON.parse(localStorage.getItem(NUMBERS_KEY) ?? "null");
+    return x?.format === "first-call.numbers/v1" && x.rows && typeof x.rows === "object" ? x : null;
+  } catch {
+    return null;
+  }
+})();
+let db, nc, rivers, intakes, utilities, outfalls, place, intakeById;
 try {
-  [db, nc, rivers, intakes, utilities] = await Promise.all([
-    openDb(), getJson("data/nc.geojson"), getJson("data/rivers.geojson"), getJson("data/intakes.geojson"), getJson("data/utilities.json"),
+  const dbP = openDb();
+  dbP.catch(() => {}); // a failure is awaited below, where it is reported
+  // Only the default start with no ?cut= and no story to play: the finished list is what the page shows then.
+  const firstP = savedFirst && !SLOW && !new URLSearchParams(location.search).has("cut")
+    ? getJson("data/first-rows.json").catch(() => null) : Promise.resolve(null);
+  let firstRows;
+  [nc, rivers, intakes, utilities, firstRows] = await Promise.all([
+    getJson("data/nc.geojson"), getJson("data/rivers.geojson"), getJson("data/intakes.geojson"), getJson("data/utilities.json"), firstP,
   ]);
+  place = new Map(utilities.filter((u) => u.lat != null).map((u) => [u.pwsid, [u.lat, u.lon]]));
+  intakeById = new Map(intakes.features.map((f) => [f.properties.id, f.properties]));
+  if (firstRows) paintProvisional(firstRows);
+  db = await dbP;
   outfalls = (await db.query(db.queries.outfall_picker)).rows;
 } catch (err) {
   $("loading").textContent = /^Could not load /.test(err.message) ? err.message : `Could not open the graph in this tab: ${err.message}`;
@@ -429,8 +621,6 @@ const permitTag = (npdes) => (terminated.has(npdes) ? `, permit terminated ${ter
 const segs = riverSegments(rivers);
 const segGeom = new Map(rivers.features.map((f) => [f.properties.id, f.geometry.coordinates]));
 const segIndex = buildSegIndex(rivers);
-const place = new Map(utilities.filter((u) => u.lat != null).map((u) => [u.pwsid, [u.lat, u.lon]]));
-const intakeById = new Map(intakes.features.map((f) => [f.properties.id, f.properties]));
 const map = createMap($("map"), { nc, rivers, intakes });
 // Wave 13: the engine names its own version for the first screen's proof line (a statement in this tab, no request).
 // The store's node and relationship counts are graph.json's own, as the footer reads them (db.counts).
@@ -823,149 +1013,6 @@ function schedule(cl, startSeg, startIndex) {
   return [...reaches.values()].sort((x, y) => x.a - y.a);
 }
 
-// ---------------------------------------------------------------- call sheet
-const isAsheboro = () => view?.start === ASHEBORO;
-const isChemours = () => view?.start === CHEMOURS;
-const isGreensboro = () => view?.kind === "pin" && view.lat === GREENSBORO.lat && view.lon === GREENSBORO.lon;
-const isCoats = () => view?.kind === "pin" && view.lat === COATS.lat && view.lon === COATS.lon;
-
-// A warning's reason names lock pools, lake or reservoir km with no velocity, or both.
-const POOL = /lock pools/, LAKE = /km of lake or reservoir/;
-const warnWhy = (r) => [POOL.test(r.reason) && "lock pools", LAKE.test(r.reason) && "lakes"].filter(Boolean).join(", ");
-function clockCell(r) {
-  // Short cell plus a kind tag; the full reason stays in the cell's title and aria-label.
-  // The space before each tag keeps the text "no estimate, tidal" when the tag prints inline.
-  // With the flow clock on, the hours are the clock_at hours for this system's intake (same path).
-  if (r.clock === "refused") return num("river", `no estimate, <span class="ktag">tidal</span>`, r.reason);
-  const at = flowAt?.get(r.pwsid)?.hoursAt;
-  const q = flowAt ? (typeof view.start === "string" ? "clock_at" : "clock_at_seg") : "river";
-  if (flowAt && at == null) return num(q, `no flow estimate`, "a timed reach on this path has no USGS gauge downstream or upstream of it");
-  const h = toFixedEven(flowAt ? at : r.hours, 0);
-  const cell = r.clock === "warning" ? num(q, `at least ${h} h <span class="ktag">${esc(warnWhy(r))}</span>`, r.reason)
-    : num(q, `${h} h`, `${h} hours at ${flowAt ? FLOW_LABEL[$("flow").value] : "mean annual flow"}`);
-  return flowAt ? `<span class="flowh">${cell}</span>` : cell;
-}
-// A reason line shows under the first row of each kind (tidal, or a warning's "lock pools" /
-// "lakes") whose clock cell doesn't already say it; every other reason is the clock cell's title.
-// Warning cells name their kind, so in practice only the first tidal row keeps a visible line.
-const kindOf = (r) => (r.clock === "refused" ? "tidal" : warnWhy(r));
-function showsWhy(r, rank) {
-  if (r.clock === "ok" || (r.clock === "warning" && warnWhy(r))) return false;
-  return !view.river.slice(0, rank - 1).some((p) => p.clock === r.clock && kindOf(p) === kindOf(r));
-}
-const peopleCell = (r, q) => (r.people == null ? `<span class="na">not reported</span>` : num(q, int(r.people)));
-// Public administrative contact (SDWIS). Shared numbers repeat across systems; that is expected.
-// Wave 11: the number dials on a phone (tel:, the extension after a pause); the text is SDWIS's as before.
-const telHref = (r) => {
-  const d = String(r.phone).replace(/\D/g, "");
-  return `tel:${d.length === 10 ? `+1${d}` : d}${r.phoneExt ? `,${String(r.phoneExt).replace(/\D/g, "")}` : ""}`;
-};
-const sdwisCell = (r) => (r.phone
-  ? `<a class="phone" href="${telHref(r)}"><span class="calllbl">Call</span> ${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</a>`
-  : `<span class="na">no number on file</span>`);
-// Wave 13 (J7 step 8, U-C5): your numbers, from a contact sheet you loaded (web/contacts.js on a press). Read here from this
-// browser's storage with no import, so a stored number paints on the first list; never sent, never in the graph.
-const NUMBERS_KEY = "first-call.numbers";
-let mine = (() => {
-  try {
-    const x = JSON.parse(localStorage.getItem(NUMBERS_KEY) ?? "null");
-    return x?.format === "first-call.numbers/v1" && x.rows && typeof x.rows === "object" ? x : null;
-  } catch {
-    return null;
-  }
-})();
-const mineFor = (pwsid) => (mine && Object.hasOwn(mine.rows, pwsid) ? mine.rows[pwsid] : null);
-const mineText = (m) => `${m.phone}${m.ext ? ` ext ${m.ext}` : ""}`;
-const confirmedOn = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US",
-  { month: "short", day: "numeric", ...(iso.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" }) }).replace(/ /g, "\u00a0");
-const mineTag = (m) => `yours${m.name ? `, ${m.name}` : ""}${m.confirmed ? `, confirmed ${confirmedOn(m.confirmed)}` : ""}`;
-// One cell either way (the row's grid places it by position). A row with no number of yours is as it was; the column's
-// header says yours come first.
-const phoneCell = (r) => {
-  const m = mineFor(r.pwsid);
-  if (!m) return sdwisCell(r);
-  const sd = r.phone ? `<a class="sd" href="${telHref(r)}">SDWIS ${esc(r.phone)}${r.phoneExt ? ` ext ${esc(r.phoneExt)}` : ""}</a>` : `<span class="sd">SDWIS: no number on file</span>`;
-  return `<span class="phone mine"><a class="yn" href="${telHref({ phone: m.phone, phoneExt: m.ext })}"><span class="calllbl">Call</span> ${esc(mineText(m))}</a><span class="yline"><small class="ytag">${esc(mineTag(m))}</small> ${sd}</span></span>`;
-};
-// Plain text for Copy list, packets and the handoff: yours first.
-const callText = (r) => {
-  const m = mineFor(r.pwsid), sd = r.phone ? `${r.phone}${r.phoneExt ? ` ext ${r.phoneExt}` : ""}` : "";
-  return m ? `${mineText(m)} (${mineTag(m)})${sd ? `; SDWIS ${sd}` : ""}` : sd;
-};
-
-// A river row shows its name and numbers; the intake name moves to the name's tooltip, and the
-// buyers sit in a collapsed list behind a "+N buyers" toggle that counts as rows arrive.
-function riverItem(r, rank) {
-  const intake = intakeById.get(r.path.at(-2));
-  // The space before each <small> keeps a printed row readable: print makes <small> inline ("NAME buys from ...").
-  const note = r.pwsid === INTERNATIONAL_PAPER && isAsheboro() ? ` <small>named in the notice as International Paper Co.</small>`
-    : view.kind === "storm" ? ` <small>nearest starting point: ${esc(outfallById.get(r.source)?.name ?? r.source)}; reached from ${r.sources} of the ${view.start.ids.length}</small>` : "";
-  const why = showsWhy(r, rank) ? `<div class="why clock-${r.clock}">${num("river", esc(r.reason))}</div>` : "";
-  const title = r.clock === "ok" ? "" : ` title="${esc(r.reason)}"`;
-  const id = `buyers-${r.pwsid}`;
-  const li = document.createElement("li");
-  li.className = "sys arrive";
-  li.dataset.pwsid = r.pwsid;
-  li.innerHTML = `<div class="rowline" tabindex="0"><span class="rank">${rank}</span>
-    <div class="who"><b${intake ? ` title="intake: ${esc(intake.name)}"` : ""}>${esc(r.name)}</b>${note}
-    <button class="bt" data-buyers aria-expanded="false" aria-controls="${id}" hidden></button>
-    <button class="bt" data-whatif>What if this intake closed?</button></div>
-    ${num("river", km1(r.riverKm))}<span class="clock-${r.clock}"${title}>${clockCell(r)}</span>${peopleCell(r, "river")}${phoneCell(r)}</div>${why}
-    <ul class="buyers" id="${id}" hidden></ul>`;
-  return li;
-}
-
-// Expand or collapse one river system's buyers, or all of them.
-function setGroup(btn, open) {
-  btn.setAttribute("aria-expanded", String(open));
-  $(btn.getAttribute("aria-controls")).hidden = !open;
-}
-document.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-buyers]");
-  if (btn) setGroup(btn, btn.getAttribute("aria-expanded") !== "true");
-  if (e.target.closest("#expandall")) {
-    const open = $("expandall").getAttribute("aria-expanded") !== "true";
-    $("expandall").setAttribute("aria-expanded", String(open));
-    $("expandall").textContent = open ? "Collapse all" : "Expand all";
-    $("sheet").querySelectorAll("[data-buyers]").forEach((b) => setGroup(b, open));
-  }
-});
-
-function buyerItem(r, sellerName) {
-  const li = document.createElement("li");
-  li.dataset.pwsid = r.pwsid;
-  li.innerHTML = `<div class="buyer arrive" tabindex="0"><span class="bname"><span class="brank"></span> ${esc(r.name)} <small>buys from ${esc(sellerName)}${typeof r.ownSource === "boolean" ? `<span class="own">; ${r.ownSource ? "also has its own source" : "buys all its water"}</span>` : ""}${place.has(r.pwsid) ? "" : "; no EPA service area, not drawn"}</small></span>${peopleCell(r, "river")}${phoneCell(r)}</div>`;
-  return li;
-}
-
-function appendRow(r, rank) {
-  if ($("sheet").querySelector(`[data-pwsid="${r.pwsid}"]`)) return;
-  if (r.kind === "intake") {
-    $("sheet").append(riverItem(r, rank));
-    return;
-  }
-  const parent = $("sheet").querySelector(`[data-pwsid="${r.via}"]`);
-  let ul = parent.querySelector(":scope > ul.buyers");
-  if (!ul) {
-    ul = document.createElement("ul");
-    ul.className = "buyers";
-    parent.append(ul);
-  }
-  ul.append(buyerItem(r, view.names.get(r.via)));
-  // The toggle counts every buyer under its river system, nested ones included.
-  const sys = parent.closest(".sys");
-  // Wave 13 (cold judge 7): one numbering on screen, on paper and in Copy list. A buyer is numbered under its river system
-  // (3.1, 3.2, ...) in sheet order, nested buyers included, renumbered as rows arrive.
-  const sysNo = sys.querySelector(".rank").textContent;
-  sys.querySelectorAll(".buyers li").forEach((li, i) => (li.querySelector(":scope > .buyer .brank").textContent = `${sysNo}.${i + 1}`));
-  const n = sys.querySelectorAll(".buyers li").length;
-  const btn = sys.querySelector("[data-buyers]");
-  btn.textContent = `+${n} buyer${n === 1 ? "" : "s"}`;
-  btn.hidden = false;
-  if (n === 1 && $("expandall").getAttribute("aria-expanded") === "true") setGroup(btn, true); // a group that appears after "Expand all"
-  $("expandall").hidden = false;
-}
-
 // ---------------------------------------------------------------- captions and notes
 const beats = (on) => `<ol class="beats">${[["circle", "Within a radius"], ["river", "Down the river"], ["pipe", "Through water sales"]]
   .filter(([k]) => k !== "circle" || view.rc).map(([k, label]) => `<li class="${k}" data-on="${k === on}">${label}</li>`).join("")}</ol>`;
@@ -1227,7 +1274,6 @@ const FLOW_LABEL = { "2026-07-10": "the flows USGS recorded from July 10, 2026",
 // Wave 11: the column header names the hours' basis; the print header gives it in full.
 const FLOW_SHORT = { "2026-07-10": "flows from July 10, 2026", "2026-11-24": "November 24's flow", live: "today's flow" };
 const hoursBasis = (full) => (!flowAt ? "mean annual flow" : full ? ($("flow").value === "live" ? liveLabel() : FLOW_LABEL[$("flow").value]) : FLOW_SHORT[$("flow").value]);
-let flowAt = null;
 // "live": today's USGS flow and the NWS forecast (web/nwps.js), fetched once per load, written into this tab's
 // graph as readings from today while picked and cleared when another option is picked.
 let live = null;
@@ -1327,7 +1373,6 @@ async function showGaugeMarks(date) {
 $("flow").addEventListener("change", () => applyFlow());
 
 // ---------------------------------------------------------------- showing a start
-let view = null;
 let gen = 0;
 let skip = false;
 
@@ -1398,10 +1443,14 @@ async function show(start, { animate = SLOW, at, reveal = false } = {}) {
 
   map.clear();
   drawStart();
-  $("sheet").innerHTML = "";
+  // Wave 14 PAINT: the provisional rows stand when the live list is the same list (its rows JSON-equal the file's).
+  const kept = !!provisional && provisional.json === JSON.stringify(cl.rows);
+  endProvisional();
+  if (!kept) $("sheet").innerHTML = "";
   if (byNumber) setByNumber(false); // By number belongs to the list it was opened on
   $("checkout").innerHTML = ""; // a Check a system answer belongs to the start and toggle it was run with
   renderHead();
+  if (kept) $("expandall").hidden = !$("sheet").querySelector(".buyers li"); // kept rows append no buyer, so renderHead's hide would stick
   renderNotes();
   showQuery(rc ? "radius_contrast" : riverQuery());
   document.body.dataset.stage = "start";
@@ -2518,11 +2567,16 @@ function startStorm(box) {
 // Outfall picker: non-stormwater outfalls, searched by facility name or permit ID.
 const find = $("find"), list = $("matches");
 let matches = [], active = -1;
+// Active individual permits first; stormwater (NCG, NCS) and terminated permits after. Every match stays, and each
+// group keeps the order the search gave it (a stable split), so the label marks where the second group starts.
+const afterActive = (o) => /^NC[GS]/.test(o.npdes_id ?? "") || terminated.has(o.npdes_id);
 function renderMatches() {
+  matches = [...matches.filter((o) => !afterActive(o)), ...matches.filter(afterActive)];
+  const split = matches.findIndex(afterActive);
   list.hidden = !find.value.trim();
   find.setAttribute("aria-expanded", String(!list.hidden));
   list.innerHTML = matches.length
-    ? matches.map((o, i) => `<li role="option" id="m${i}" data-id="${esc(o.id)}" aria-selected="${i === active}">${esc(o.name)}<small>${esc((o.town ? `${o.town} · ` : "") + o.id + permitTag(o.npdes_id))}</small></li>`).join("")
+    ? matches.map((o, i) => `${i === split && split > 0 ? `<li class="group" role="presentation">Terminated or stormwater permits</li>` : ""}<li role="option" id="m${i}" data-id="${esc(o.id)}" aria-selected="${i === active}">${esc(o.name)}<small>${esc((o.town ? `${o.town} · ` : "") + o.id + permitTag(o.npdes_id))}</small></li>`).join("")
     : `<li class="none" role="option" aria-disabled="true">No outfall matches. Try a town or a permit ID like NC0026123.</li>`;
   find.setAttribute("aria-activedescendant", active >= 0 ? `m${active}` : "");
 }
@@ -2842,7 +2896,6 @@ document.addEventListener("click", async (e) => {
 // ---------------------------------------------------------------- print and copy (wave 11)
 // The printed sheet opens with what a caller needs on paper: the start, the incident, the totals, the data date, the
 // hours' basis, where it came from and when, and what the numbers are. Filled before every print, from the page itself.
-const listCl = () => (view?.cut && view.cutCl ? view.cutCl : view?.cl);
 function fillPrintHead() {
   if (!view) return;
   const inc = $("incident"), h2 = !inc.hidden && inc.querySelector("h2")?.textContent;
@@ -2892,7 +2945,6 @@ async function copyText(text) {
     t.remove();
   }
 }
-const rowLi = (pwsid) => $("sheet").querySelector(`[data-pwsid="${pwsid}"]`);
 const listNo = (pwsid) => rowLi(pwsid)?.querySelector(":scope > .rowline .rank, :scope > .buyer .brank")?.textContent ?? "";
 const telText = (phone, ext) => (phone ? `${phone}${ext ? ` ext ${ext}` : ""}` : "no number on file");
 const sheetAt = () => new Map([...$("sheet").querySelectorAll("[data-pwsid]")].map((li, i) => [li.dataset.pwsid, i]));
@@ -3293,7 +3345,7 @@ if (traceParam()) reopenTrace(traceParam());
 
 // ---------------------------------------------------------------- check every number (wave 5 N)
 // The link in "Relate ran this" shows the closed panel; its code and expected values load on the first press of
-// "Run the checks" (web/claims.js, data/claims.json), so a cold load stays 28 requests. sw.js keeps both.
+// "Run the checks" (web/claims.js, data/claims.json), so a cold load stays 29 requests. sw.js keeps both.
 $("claims-open").addEventListener("click", () => {
   const panel = $("claims");
   panel.hidden = false;
