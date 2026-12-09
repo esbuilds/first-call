@@ -287,8 +287,8 @@ Two ways to look at the store with nothing but the `relate` CLI (install line ab
 **Query it from its URL.** `--load` fetches the store into memory, read-only, and runs the statement. This one is the river walk: the ten systems with an intake below the Asheboro outfall.
 
 ```sh
-STORE=https://raw.githubusercontent.com/esbuilds/first-call/0db7edde38ced3ebf9c492fb2ebbb135aab2b774/store/first-call.rl
-curl -sL "$STORE" | shasum -a 256   # sha256sum on Linux; should print a2735e1b25f29d7eaa47c0cc4514fd75e5c621dacd7dcc87ad378bcd0f82ac29
+STORE=https://raw.githubusercontent.com/esbuilds/first-call/ebc5a25d51a0e6b8b64a4be8dfd8ffd570fc391a/store/first-call.rl
+curl -sL "$STORE" | shasum -a 256   # sha256sum on Linux; should print ad7ce5e62c424458053ae5ade94fa8bc488fee5741a8606f7ed7c10b99279cf7
 relate --load "$STORE" --mode table -c "MATCH (o:Outfall {id: 'NC0026123001'})-[:DISCHARGES_TO]->(s0:Seg)
 MATCH (s:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(u:Utility)
 MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)

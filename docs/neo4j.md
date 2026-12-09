@@ -168,7 +168,7 @@ NEO4J_PASSWORD=anything tools/neo4j/serve.sh
 Without a clone, with the Relate CLI installed (the install line is at the top of this page):
 
 ```sh
-STORE=https://raw.githubusercontent.com/esbuilds/first-call/0db7edde38ced3ebf9c492fb2ebbb135aab2b774/store/first-call.rl
+STORE=https://raw.githubusercontent.com/esbuilds/first-call/ebc5a25d51a0e6b8b64a4be8dfd8ffd570fc391a/store/first-call.rl
 RELATE_AUTH=neo4j:anything relate serve --database :memory: --load "$STORE" --read-only --bolt 7687 --ws-allow-origin https://esbuilds.github.io
 ```
 

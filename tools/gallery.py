@@ -166,6 +166,13 @@ def f_plan_fields(pg):
     qscroll(pg, "Frontier declined")
 
 
+def f_bynumber(pg):
+    """Gallery 8 (Dec 8 night): By number, one line per listed number, the tab row at the top of the frame."""
+    pg.click("#by-number")
+    pg.wait_for_selector("#bynumber:not([hidden]) .bn-head")
+    top(pg, ".lenses")
+
+
 def f_board(pg):
     pg.evaluate("document.querySelector('#two-agents').scrollIntoView({block: 'start'})")
 
@@ -175,7 +182,7 @@ def f_none(pg):
 
 
 # The Devpost set. Its three GIFs are from tools/gifs.py (g5-handoff, g1-river, g4-fixes); the stills below are the
-# other eleven, by file name. Each frame:
+# other eleven, by file name, plus two frames kept for reshoots (13, the dropped diesel still; 16-reported). Each frame:
 #   q       the page and query ("" is the main page); wait: a stage name for the main page, else a JS condition
 #   step    what is pressed; it may return another page (a fresh context) to photograph instead
 #   want    the key line: on screen and inside the 1440 x 960 frame, or nothing is saved
@@ -204,6 +211,7 @@ FRAMES = {
     # Dec 8: run live (only EPA and USGS let through), not the recorded fallback; the Dec 7 shot was offline
     "02": dict(q=ASH, step=f_second_live, live=AGENCIES, want="139 of 139 hops match EPA and USGS records"),
     "10": dict(q=ASH, step=f_plan_fields, want="Frontier declined: full-enumeration"),
+    "17-bynumber": dict(q=ASH, step=f_bynumber, want="45 numbers reach all 77 systems."),
     "13-board": dict(q="eval.html", wait="js:" + JS_EVAL, step=f_board, want="57 of 57"),
     "03": dict(q=ASH, step=f_holds, want="143 of them are enough to give the same 77 systems",
                inframe_text=["Each deletion runs in a transaction"]),
@@ -266,7 +274,7 @@ def main():
                 ok = (base, *fr.get("live", ()))
                 ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith(ok) else r.abort())  # one parameter: with two, Playwright passes the request as the second
             pg = ctx.new_page()
-            pg.goto(arrive0(here + fr["q"]))
+            pg.goto(here + fr["q"] if fr.get("pdf") else arrive0(here + fr["q"]))  # the sheet prints its URL: keep it the plain link
             wait = fr.get("wait", "done")
             pg.wait_for_function(wait[3:] if wait.startswith("js:") else f"document.body.dataset.stage === '{wait}'", timeout=90000)
             path = os.path.join(a.out, f"{n}.png")
