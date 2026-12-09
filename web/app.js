@@ -1063,7 +1063,7 @@ function captionDone() {
   const split = isAsheboro() ? `The river walk finds ${num("river", view.river.length)} systems with intakes below the outfall, and the systems that buy from them add ${num("river", int(added))} more. ` : "";
   setCaption("done", `${playHead()}
     <div class="counter"><span class="big">${num("river", int(cl.systems))}</span><span class="unit">systems</span>
-    <span class="big">${num("river", int(cl.people))}</span><span class="unit">people served<button class="star" aria-expanded="false" aria-controls="capnote" aria-label="How people served are counted">*</button></span></div>
+    <span class="big">${num("river", int(cl.people))}</span><span class="unit">people served<button class="star" aria-expanded="false" aria-controls="capnote" aria-label="How people served are counted">*</button><span class="srcnote">summed from each system's reported population (SDWIS)</span></span></div>
     <p class="line">${line}</p>${added ? splitBar(view.river.length, added) : ""}
     <p class="small" id="capnote" hidden>${split}People served is the summed population served, as reported by each system (SDWIS); where two systems count the same people, the sum counts them twice. <sup>*</sup>Counting only the ${view.river.length === 1 ? "river system" : `${int(view.river.length)} river systems`} and the direct buyers whose every ${$("emergency").checked ? "" : "permanent "}seller is ${view.river.length === 1 ? "that system" : "one of those river systems"}:
     ${num("river", int(cl.systemsConservative))} systems, ${num("river", int(cl.peopleConservative))} people.

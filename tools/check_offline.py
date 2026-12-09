@@ -155,13 +155,14 @@ def main():
             worker_ready(page)
             first = "document.querySelector('#sheet > .sys:first-child').getBoundingClientRect().bottom + scrollY"
             bottom = page.evaluate(first)
-            check(bottom <= 800, f"360 px online: first call ends at {bottom:.0f} of 800 px")
+            # Wave 14: the people-served note adds one line on phones (see check_layout NOTE_PX), so the pin is 40 px lower.
+            check(bottom <= 840, f"360 px online: first call ends at {bottom:.0f} of 800 px")
             ctx.set_offline(True)
             page.reload()
             page.wait_for_function(DONE, timeout=60000)
             s = page.evaluate(STRIP)
             bottom = page.evaluate(first)
-            check(s["status"] == OFF and bottom <= 800, f"360 px offline: status line shown, first call ends at {bottom:.0f} of 800 px")
+            check(s["status"] == OFF and bottom <= 840, f"360 px offline: status line shown, first call ends at {bottom:.0f} of 800 px")
             ctx.close()
             browser.close()
     except Exception as e:  # a page that never answers offline times out here

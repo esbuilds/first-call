@@ -4,7 +4,7 @@
 
 Rivers and water sales, walked as one Relate graph.
 
-For the duty officer after a discharge into a river: each system downstream, in the order the river reaches its intake, then its buyers.
+For the duty officer with one hour to call downstream: each system downstream, in the order the river reaches its intake, and each system that buys from them.
 
 Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
@@ -38,7 +38,7 @@ Asheboro: 10 of 10 notice systems; 77 systems, 1,322,885 people
 
 ## Use case
 
-After a discharge into a river, a duty officer has to work out which water systems to call. Holly Springs buys water from Harnett Regional Water, which draws from the Cape Fear 174.4 river km below the Asheboro outfall. A river map alone does not show it, and the sales table alone does not tie it to the outfall. First Call finds towns like it.
+After an upset at an outfall, a duty officer must work out which systems to call. Holly Springs buys from Harnett Regional Water, which draws from the Cape Fear 174.4 river km below the Asheboro outfall. A river map alone does not show it, and the sales table alone does not tie it to the outfall. It finds towns like it.
 
 Which relationships matter: one Cypher statement, `call_list_one`, walks the river from the outfall (`FLOWS_TO`), then the water sales up to three deep (`BUYS_FROM`), and returns the path behind every row.
 
