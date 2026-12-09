@@ -158,3 +158,18 @@ test("drill: a file that is not a drill export is refused before anything change
   assert.deepEqual(await exportDrill(db), good);
   await endDrill(db);
 });
+
+test("Log this call (B4): one Called entry for the row's system, with its time, in the open call log; a second press changes nothing", async () => {
+  const d = await open();
+  await startDrill(d, ASHEBORO_LIST);
+  const at = "2026-12-09T14:32:00.000Z";
+  await mark(d, SANFORD, "called", true, at);
+  await mark(d, SANFORD, "called", true, "2026-12-09T14:40:00.000Z");
+  const file = await exportDrill(d);
+  const entries = file.attempts.filter((a) => a.pwsid === SANFORD);
+  assert.equal(entries.length, 1, "one entry for the system");
+  assert.equal(entries[0].status, "called");
+  assert.equal(entries[0].at, at, "the first press keeps its time");
+  assert.equal(file.attempts.length, 1, "no other system is written");
+  await endDrill(d);
+});

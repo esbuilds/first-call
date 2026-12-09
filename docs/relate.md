@@ -54,6 +54,21 @@ The earlier two-query walk (river rows, then buyers, joined in code) stays in `p
 - **Why delete in a transaction, not a parameter.** On relate-wasm 1.5.0 a `WHERE` after `ALL SHORTEST` filters the paths after they are picked, so a cut on one side of a braid finds no route round it; the filters that check during the search run past 20 s once a target can't be reached. The slow in-search filter was reported as #1253 and fixed in #1270, released in relate-wasm 1.6.0 ([below](#reported-upstream)); a `WHERE` after a selector filtering afterwards is the language's rule, on 1.5.0 as on 1.6.0.
 - **Checked.** `node --test tests/web/holds.test.mjs` checks Asheboro against a plain walk of `graph.json` (`HOLDS_SAMPLE=1` adds 20 more outfalls, about two minutes). `/usr/bin/python3 tools/check_holds.py` checks every number on screen against a Node run, for Asheboro, the Coats pin and the tour's storm box.
 
+### Why call_list_one is written this way
+
+`call_list_one` runs the river walk as `MATCH p = ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s)` and the sales chain as `(u)<-[:BUYS_FROM]-{0,3}(b:Utility)`, with the availability test inside the pattern. Relate's PROFILE marks two of its expands "Frontier declined: full-enumeration". The river expand is the `ALL SHORTEST` with its path bound (`p =`), and the sales expand is the chain whose rows the statement collects per utility. The frontier rung is the engine's fast path for a variable-length pattern; that gate says the clause needs every path enumerated, not only whether one exists, so the expand runs on the walker instead. The bounds `{0,200}` and `{0,3}` are the caps the lists were sealed with, and the path binding is what adds up kilometres and hours along each river. We did not time unbounded forms, so this page does not claim they are slower. The note reports which engine path served these clauses.
+
+We tried three rewrites in relate-wasm 1.6.0 on 2026-12-09, from Asheboro (NC0026123001), with the same 77 rows row for row, and none was faster or cleaner in PROFILE:
+
+| Statement | Median time | Operators | Db hits | Declines |
+|---|---:|---:|---:|---|
+| Today (`call_list_one`) | 26 ms (11 runs) | 17 | 601 | both expands |
+| Availability test moved to a WHERE on the chain's relationships | 43 ms (3 runs) | 17 | 1,021 | both expands |
+| Walk from the outfall's reach first, `ALL SHORTEST` only for reached intake and segment pairs | not finished: one run passed 3 minutes and was stopped | | | |
+| Sales chain as `ALL SHORTEST` from each root to the utility set | 23 to 28 ms (11 runs) | 17 | 443 | both expands |
+
+The third was the one that anchors the walk first, and it did not return in three minutes. The last one cut db hits by about a quarter and had the same speed; its rows matched on Asheboro and Outfall 002 only, and it still declines both expands, so it was not taken. Those numbers come from one machine and one engine version; a later relate-wasm may move them.
+
 ### Reported upstream
 
 Where Relate got in the way, the repro went to [relatedb/relate](https://github.com/relatedb/relate): 4 issues filed Dec 1 to Dec 3; three of them led to fixes, merged Dec 3 and Dec 4. Status checked on 2026-12-05.

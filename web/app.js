@@ -481,7 +481,14 @@ function clearQuery(note) {
   $("qparams").textContent = "";
   $("qtext").textContent = note;
   $("qwalk").hidden = true;
+  $("qbound").hidden = true;
   renderQueryTabs();
+}
+// The {0,200} bound in call_list_one's river walk, explained with this list's own rows: each intake row's path is
+// [outfall, the walk's segments, intake], so the walk has path.length - 3 FLOWS_TO hops. Null when there is no walk.
+function longestRiverWalk(rows) {
+  const hops = rows.filter((r) => r.kind === "intake").map((r) => r.path.length - 3);
+  return hops.length ? Math.max(...hops) : null;
 }
 function showQuery(name, flash = false) {
   const run = runs.get(name);
@@ -496,6 +503,10 @@ function showQuery(name, flash = false) {
   // Measured from data/raw by the flat arm's join rule; tests/pipeline/test_walk_joins.py pins the 307.
   $("qwalk").hidden = !(isAsheboro() && ["call_list_one", "call_list_cut"].includes(name));
   $("qwalk").textContent = "From the raw files, the river part of this walk is 307 joins (one flowline's end to the next one's start) out to the last intake on the list. Here it is one pattern.";
+  // The bound line reads this list's own rows, so it shows only for the outfall's list as it stands (no struck sale).
+  const longest = name === "call_list_one" && view?.kind === "outfall" && !view.cut ? longestRiverWalk(view.cl.rows) : null;
+  $("qbound").hidden = longest == null;
+  if (longest != null) $("qbound").textContent = `{0,200} is a safety bound. This list's longest river walk is ${longest} ${longest === 1 ? "segment" : "segments"}.`;
   renderQueryTabs();
   if (flash) {
     $("cypher").open = true;
@@ -562,7 +573,7 @@ async function showPlan() {
   }
   if (shownQuery !== name) return; // another statement was shown while this one ran
   const lines = planLines(r.plan);
-  $("qplan").innerHTML = `<p class="phead">PROFILE ${esc(name)} · ${esc(r.plan.schema)} · ${lines.length} operators · ${int(r.rows.length)} rows · ${r.ms.toFixed(1)} ms</p>${planHead(r)}${lines.join("")}`;
+  $("qplan").innerHTML = `<p class="phead">PROFILE ${esc(name)} · ${esc(r.plan.schema)} · ${lines.length} operators · ${int(r.rows.length)} rows · ${r.ms.toFixed(1)} ms</p>${planHead(r)}${lines.join("")}${pf?.PLAN_NOTE ?? ""}`;
   window.__firstCall.plan = { name, schema: r.plan.schema, operators: lines.length, root: r.plan.root.operator, rows: r.rows.length };
 }
 // The engine's own split and the legend for its grey lines (plan-fields.js), under each Plan header.
@@ -850,7 +861,7 @@ const telHref = (r) => {
   return `tel:${d.length === 10 ? `+1${d}` : d}${r.phoneExt ? `,${String(r.phoneExt).replace(/\D/g, "")}` : ""}`;
 };
 const sdwisCell = (r) => (r.phone
-  ? `<a class="phone" href="${telHref(r)}">${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</a>`
+  ? `<a class="phone" href="${telHref(r)}"><span class="calllbl">Call</span> ${esc(r.phone)}${r.phoneExt ? ` <small>ext ${esc(r.phoneExt)}</small>` : ""}</a>`
   : `<span class="na">no number on file</span>`);
 // Wave 13 (J7 step 8, U-C5): your numbers, from a contact sheet you loaded (web/contacts.js on a press). Read here from this
 // browser's storage with no import, so a stored number paints on the first list; never sent, never in the graph.
@@ -874,7 +885,7 @@ const phoneCell = (r) => {
   const m = mineFor(r.pwsid);
   if (!m) return sdwisCell(r);
   const sd = r.phone ? `<a class="sd" href="${telHref(r)}">SDWIS ${esc(r.phone)}${r.phoneExt ? ` ext ${esc(r.phoneExt)}` : ""}</a>` : `<span class="sd">SDWIS: no number on file</span>`;
-  return `<span class="phone mine"><a class="yn" href="${telHref({ phone: m.phone, phoneExt: m.ext })}">${esc(mineText(m))}</a><span class="yline"><small class="ytag">${esc(mineTag(m))}</small> ${sd}</span></span>`;
+  return `<span class="phone mine"><a class="yn" href="${telHref({ phone: m.phone, phoneExt: m.ext })}"><span class="calllbl">Call</span> ${esc(mineText(m))}</a><span class="yline"><small class="ytag">${esc(mineTag(m))}</small> ${sd}</span></span>`;
 };
 // Plain text for Copy list, packets and the handoff: yours first.
 const callText = (r) => {
@@ -1585,7 +1596,7 @@ function trailSteps(r) {
 }
 // One path at a time: a new one replaces the last, in the sheet or in the check box. Given a system
 // {pwsid, name}, the path ends in that system's "What's upstream of this tap?" button.
-const clearTrail = () => document.querySelectorAll(".rowpat, .trail, .rests, [data-upstream], .upstream, .upcount").forEach((t) => t.remove());
+const clearTrail = () => document.querySelectorAll(".rowpat, .trail, .rests, [data-upstream], .upstream, .upcount, .logrow").forEach((t) => t.remove());
 // ROWPATH: the same path as one graph pattern, above the steps. It wraps at each relationship, never sideways.
 const startNode = (r) => (view.kind === "pin" ? null
   : view.kind === "storm" ? `Outfall ${outfallById.get(r.path[0]).name}`
@@ -1634,8 +1645,9 @@ function showTrail(host, steps, sys = null) {
   const strikeBtn = (s) => (s.cut && view.kind !== "storm" ? ` <button type="button" class="bt strike" data-cut="${esc(s.cut)}">without this sale</button>` : "");
   ol.innerHTML = steps.map((s) => (typeof s === "string" ? `<li>${esc(s)}</li>` : `<li>${esc(s.text)}${strikeBtn(s)}${s.source?.receipt ? receiptHtml(s.source.receipt)
     : s.source ? `<p class="small source">Source for this sale: <a href="${esc(s.source.url)}" target="_blank" rel="noopener">${esc(s.source.label)}</a>: "${esc(s.source.quote)}"</p>` : ""}</li>`)).join("");
-  if (sys) host.append(patternEl(sys));
+  // B2: the plain path first; the monospace pattern line sits under it.
   host.append(ol);
+  if (sys) host.append(patternEl(sys));
   // W7 step 7: each sale in the utility's own published words (web/receipts.js reads data/receipts.json on the first open row).
   const sales = steps.map((s, i) => [ol.children[i], s.cut]).filter(([, cut]) => cut);
   if (sales.length) import("./receipts.js").then((m) => m.ownWords(sales)).catch(() => {});
@@ -1659,6 +1671,7 @@ async function explainRow(li) {
   showTrail(li, trailSteps(row), row);
   const rp = restsPanel(r.pwsid);
   if (rp) li.querySelector(":scope > .trail").after(rp);
+  li.querySelector(":scope > .trail").after(logRow(r));
   showQuery(query, true);
   // Wave 12 (polish 4): the drawer opens with the row and takes room; bring the row's path and receipt into view.
   // ROWPATH: the pattern line adds height on a phone, so the row's own name line wins when both don't fit.
@@ -1667,6 +1680,33 @@ async function explainRow(li) {
     li.querySelector(":scope > .rowline, :scope > .buyer")?.scrollIntoView({ block: "nearest" });
   });
 }
+// B4: "Log this call" on the open row. It writes the same Called mark as the list's own button, and starts the call
+// log on this list when none is open, so there is no extra step. The confirmation sits on the row.
+const logRow = (r) => {
+  const div = document.createElement("div");
+  div.className = "logrow";
+  div.innerHTML = `<button type="button" class="bt logcall" data-logcall="${esc(r.pwsid)}">Log this call</button><span class="logged" role="status"></span>`;
+  return div;
+};
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-logcall]");
+  if (!b) return;
+  const out = b.parentElement.querySelector(".logged"), pwsid = b.dataset.logcall, query = riverQuery();
+  out.textContent = "";
+  if (drill && !drillOnView()) {
+    out.textContent = "Open the list this call log was started on first.";
+    return;
+  }
+  const already = !!drill && !!(await statuses(db)).get(pwsid)?.has("called");
+  let wrote = false;
+  await drillWrite(async () => {
+    if (!drill) await startDrill(db, { label: drillLabel(), query, params: runs.get(query).params });
+    if (!already) await mark(db, pwsid, "called", true);
+    wrote = true;
+  });
+  if (!wrote) return;
+  out.textContent = already ? "Already logged in this call log" : `Logged ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+});
 $("sheet").addEventListener("click", (e) => {
   if (e.target.closest("button, a, .upstream")) return; // numbers, toggles and the upstream panel keep their own jobs
   const li = e.target.closest("#sheet [data-pwsid]");
@@ -2044,7 +2084,6 @@ document.addEventListener("click", (e) => {
 const DRILL_KEY = "first-call.drill";
 // CFPUA source water protection plan, 5/5/2023, Goal 3, printed page 7 (checked 2026-11-25). Set here, not in
 // index.html, which names no other host (tests/web/pages.test.mjs).
-$("drill-swpp").href = "https://www.deq.nc.gov/swppcape-fear-public-utility-authority/open";
 $("wral").href = WRAL_URL;
 let drill = null; // drillInfo(db), or null when no drill is open
 const drillLabel = () => `${$("incident").querySelector("h2")?.textContent ?? "this call list"}${$("emergency").checked ? ", with emergency connections" : ""}`;

@@ -616,13 +616,13 @@ def main():
             page.set_input_files("#yn-load", f"{d}/sheet.csv")
             page.wait_for_function("/Loaded 1 numbers? of yours/.test(document.getElementById('yn-status').textContent)", timeout=10000)
             first = "#sheet > .sys:first-child > .rowline"
-            check(page.inner_text(f"{first} .yn") == "(919) 555-0142" and "yours, Night desk, confirmed Dec 8" in page.inner_text(f"{first} .ytag").replace("\xa0", " ")
+            check(page.inner_text(f"{first} .yn").endswith("(919) 555-0142") and "yours, Night desk, confirmed Dec 8" in page.inner_text(f"{first} .ytag").replace("\xa0", " ")
                   and page.inner_text(f"{first} .sd").startswith("SDWIS ("), "your numbers: row 1 shows yours first, marked yours, with SDWIS's under it")
             check(page.locator("#sheet .phone.mine").count() == 1 and page.locator("#sheet a.phone").count() == 76,
                   f"your numbers: the other 76 rows keep their SDWIS cell as before ({page.locator('#sheet a.phone').count()})")
             page.reload()
             skip_to_done()
-            check(page.inner_text(f"{first} .yn") == "(919) 555-0142", "your numbers: a reload keeps them (this browser's storage)")
+            check(page.inner_text(f"{first} .yn").endswith("(919) 555-0142"), "your numbers: a reload keeps them (this browser's storage)")
             page.click("#yournums summary")
             page.click("#yn-forget")
             page.wait_for_function("document.querySelectorAll('#sheet .phone.mine').length === 0", timeout=10000)

@@ -92,14 +92,15 @@ test("on a phone the contact moves under the name: five columns that fit 390 px,
   assert.ok(m[1].includes(".buyer > :nth-child(3) { grid-column: 1 / -1;"), "a buyer's contact does not move under its name");
 });
 
-test("on screen the phone comes first: rank, number, name, then the figures, at 1440 and on a phone, and row 1 is labelled the first call", () => {
+test("on screen the name comes first, then the labelled number, then the figures, at 1440 and on a phone, and row 1 is labelled the first call", () => {
   const html = read("web/index.html");
   const screen = html.slice(html.indexOf("/* ===== The chart sheet"));
-  // The name column keeps 130 px (wave 7 H); narrower panes switch to the two-line rows by container query.
-  assert.ok(screen.includes(".cols, .sys > .rowline { grid-template-columns: 22px 118px minmax(130px, 1fr) 50px 88px 64px; }"), "the screen grid does not put the phone second");
-  for (const [k, area] of [[6, "1 / 2"], [2, "1 / 3"], [5, "1 / 6"]]) assert.ok(screen.includes(`.rowline > :nth-child(${k}) { grid-area: ${area}; }`), `cell ${k} is not at ${area}`);
+  // B5: the name is the 1fr column, the number second (its "Call" label is in the markup); narrower panes switch to the two-line rows by container query.
+  assert.ok(screen.includes(".cols, .sys > .rowline { grid-template-columns: 22px minmax(130px, 1fr) 138px 50px 88px 64px; }"), "the screen grid does not put the name first");
+  for (const [k, area] of [[2, "1 / 2"], [6, "1 / 3"], [5, "1 / 6"]]) assert.ok(screen.includes(`.rowline > :nth-child(${k}) { grid-area: ${area}; }`), `cell ${k} is not at ${area}`);
   const phone = screen.match(/@media screen and \(max-width: 560px\) \{([\s\S]*?)\n\}/);
-  assert.ok(phone && phone[1].includes(".rowline > :nth-child(6) { grid-area: 1 / 2 / 2 / -1; }") && phone[1].includes(".rowline > :nth-child(2) { grid-area: 2 / 2; }"), "on a phone the number is not on the first line");
+  assert.ok(phone && phone[1].includes(".rowline > :nth-child(2) { grid-area: 1 / 2 / 2 / -1; }") && phone[1].includes(".rowline > :nth-child(6) { grid-area: 3 / 2 / 4 / -1; }"), "on a phone the name is not on the first line, or the number is not on its own line");
+  assert.ok(read("web/app.js").includes('<span class="calllbl">Call</span>'), "the number has no visible Call label");
 });
 
 test("the print sheet's People column holds a seven-character figure at print size, so it cannot run into the phone", () => {

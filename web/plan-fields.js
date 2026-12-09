@@ -40,6 +40,8 @@ export function phaseSplit(t) {
 
 // Quoted from Relate's CLI spec, docs/api/cli/spec.md (PROFILE), at tag v1.6.0, the engine in this tab (checked 2026-12-08).
 export const SPEC_AT = "v1.6.0";
+// One line under the operators, beside the full-enumeration notes it explains. Link: docs/relate.md's section on call_list_one.
+export const PLAN_NOTE = `<p class="pnote">Rewrites that anchor the walk first did not measure faster in relate-wasm 1.6.0; see <a href="https://github.com/esbuilds/first-call/blob/main/docs/relate.md#why-call_list_one-is-written-this-way">docs/relate.md</a>.</p>`;
 export const LEGEND = `<details class="olegend"><summary>Grey lines are PROFILE's own fields, as relate-wasm returns them. What they mean</summary>`
   + `<p>From Relate's CLI spec (docs/api/cli/spec.md, PROFILE, at ${SPEC_AT}, the version in this tab):</p><ul>`
   + `<li>Kernel names "the traversal rung that actually served a MATCH clause": ${w("chain")} "the unrolled fixed-k kernel", ${w("hub-star")} "the hub candidate intersection", ${w("frontier-nfa")} "the frontier-NFA rung", ${w("shortest-route")} "the layered shortest-path search answered at least one of the clause's SHORTEST evaluations", or ${w("walker")} "the per-row walker, every gate's decline".</li>`

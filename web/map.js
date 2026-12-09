@@ -348,11 +348,13 @@ export function createMap(el, { nc, rivers, intakes }) {
     });
     arriveSpans = me.marks.map((m) => m.getElement().firstChild);
 
-    // The readout: the count steps with the rows (aria-hidden while it counts); the sentence is final from the start.
+    // The readout: the total is final from the first frame (screen readers get it at once); the running count is a
+    // small line under it, aria-hidden, and it reads its final form once the last system is reached.
     me.read = L.control({ position: "bottomleft" });
     me.read.onAdd = () => {
       const d = L.DomUtil.create("div", "arrive-read");
-      d.innerHTML = `<p class="n" aria-hidden="true"></p><p class="s">${esc(arrivalSentence(plan))}</p>`
+      d.innerHTML = `<p class="n">${plan.total.systems} ${systemWord(plan.total.systems)}<br>${plan.total.people.toLocaleString("en-US")} people served</p>`
+        + `<p class="r" aria-hidden="true"></p><p class="s">${esc(arrivalSentence(plan))}</p>`
         + (plan.unplaced ? `<p class="q">${plan.unplaced} of the ${plan.total.buyers} have no map point. They are counted here and listed.</p>` : "")
         + (reduce ? "" : `<button type="button" data-arrive-replay>Replay the route</button>`);
       L.DomEvent.disableClickPropagation(d);
@@ -361,13 +363,13 @@ export function createMap(el, { nc, rivers, intakes }) {
       return d;
     };
     me.read.addTo(map);
-    const count = me.read.getContainer().querySelector(".n");
+    const running = me.read.getContainer().querySelector(".r"), all = plan.total.systems;
     let step = -2;
     const showCount = (k) => {
       if (k === step) return;
       step = k;
-      const s = plan.steps[k] ?? { systems: 0, people: 0 };
-      count.innerHTML = `${s.systems} systems<br>${s.people.toLocaleString("en-US")} people served`;
+      const s = plan.steps[k] ?? { systems: 0 };
+      running.textContent = s.systems === all ? `The water reaches all ${all}.` : `The water reaches ${s.systems} of ${all}.`;
     };
     relabel(); // once, before the first frame, with the tags and the readout in place
     const finish = (path) => { // the finished frame: canvas clear, every tag, the final count
@@ -836,12 +838,17 @@ export function arrivalPlan(rows, { lead = 300, run = 2500, placed = null } = {}
     ms: Math.max(lead + run, ...sales.map((s) => s.t1)) + 340 };
 }
 
+/** "1 system", "77 systems" (the route's own count words). */
+export const systemWord = (n) => (n === 1 ? "system" : "systems");
+
 /** The readout's sentence. short: the arrival line's "through water sales" ending. */
 export function arrivalSentence(p, short = false) {
   const f = p.firstText?.replace(/ h$/, " hours"), n = p.total.river;
   const head = f == null ? `${n} on the river, on a tidal reach with no hour estimate.`
     : f.startsWith("at least") ? `${n} on the river, the first ${f} downstream.` : `${n} on the river, first at ${f}.`;
-  return p.total.buyers ? `${head} ${p.total.buyers} more ${short ? "through water sales" : "buy water from them"}.` : head;
+  if (!p.total.buyers) return head;
+  if (short) return `${head} ${p.total.buyers === 1 ? "One more" : `${p.total.buyers} more`} through water sales.`;
+  return `${head} ${p.total.buyers === 1 ? "One more buys" : `${p.total.buyers} more buy`} water from them.`;
 }
 
 /** The arrival line as an SVG string: the river pulled straight, a disc at each river row's km with its hour above,
@@ -901,7 +908,7 @@ export function arrivalLine(rows, { width, height, progress = 1 } = {}) {
     + (split < X1 ? `<line x1="${f(split)}" y1="${Y}" x2="${X1}" y2="${Y}" stroke="#e9f1f7" stroke-width="2.4" stroke-dasharray="2 5"/>` : "")
     + `</g><rect x="${X0 - 5}" y="${Y - 5}" width="10" height="10" transform="rotate(45 ${X0} ${Y})" fill="#e9f1f7" stroke="#131c24" stroke-width="1.5"/>`
     + (zero ? `<text x="${X0 - 6}" y="${Y - 13}">0 h</text>` : "") + stops.join("")
-    + `<text class="n" x="16" y="${height - 34 - up}">${p.total.systems} systems, ${p.total.people.toLocaleString("en-US")} people served</text>`
+    + `<text class="n" x="16" y="${height - 34 - up}">${p.total.systems} ${systemWord(p.total.systems)}, ${p.total.people.toLocaleString("en-US")} people served</text>`
     + said.map((line, k) => `<text class="s" x="16" y="${height - 16 - up + 18 * k}">${esc(line)}</text>`).join("") + "</svg>";
 }
 
@@ -923,6 +930,7 @@ function arriveStyle() {
 ${Object.entries(SIDES).map(([k, v]) => `.arrive-tag[data-side="${k}"] { transform: translate(${v}); }`).join("\n")}
 .leaflet-bottom.leaflet-left .arrive-read { margin: 0 0 22px 24px; max-width: 330px; color: #fff; }
 .arrive-read .n { font: 500 27px/1.12 var(--serif); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.005em; margin: 0 0 7px; }
+.arrive-read .r { font: 400 13px/1.4 Archivo, system-ui, sans-serif; margin: 0 0 6px; opacity: 0.86; font-variant-numeric: tabular-nums; }
 .arrive-read .s { font: 400 13px/1.4 Archivo, system-ui, sans-serif; margin: 0 0 4px; }
 .arrive-read .q { font: 400 12px/1.4 Archivo, system-ui, sans-serif; margin: 0 0 10px; opacity: 0.86; }
 .arrive-read button { position: relative; font: 600 12.5px/1 Archivo, system-ui, sans-serif; color: #fff; background: none; cursor: pointer;

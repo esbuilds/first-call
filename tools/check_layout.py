@@ -10,7 +10,7 @@ if Playwright's own browser is not installed.
 What it checks, on the Asheboro call list (77 systems, every buyer list open):
 - 390 px and 360 px wide: the page does not scroll sideways, no two cells of a row overlap,
   and every row still shows its SDWIS contact.
-- 1440 px wide: the six columns are 22, 118 (the phone), name, 50, 88 and 64 px on one line, and
+- 1440 px wide: the six columns are 22, name, 138 (the phone with its Call label), 50, 88 and 64 px on one line, and
   one load makes 28 requests, all to this server (the README's per-load count).
 - 390, 360, 1024, 1100 and 1440 px: the finished map keeps the outfall in view.
 - 390 and 360 px: the answer strip and the headline, then a short map strip (100 to 200 px), then the first call,
@@ -364,11 +364,11 @@ def main():
             tracks = page.evaluate("getComputedStyle(document.querySelector('.sys > .rowline')).gridTemplateColumns").split()
             boxes = page.evaluate("[...document.querySelector('.sys > .rowline').children].map((k) => { const b = k.getBoundingClientRect(); return [b.left, b.top]; })")
             lefts, tops = [b[0] for b in boxes], [b[1] for b in boxes]
-            fixed = tracks[:2] + tracks[3:]
-            check(len(tracks) == 6 and fixed == ["22px", "118px", "50px", "88px", "64px"], f"1440 px: columns {' '.join(tracks)}")
-            # Phone first on screen: rank, phone, name, river km, hours, people (cells 1, 6, 2, 3, 4, 5 of the markup).
-            seen = [lefts[i] for i in (0, 5, 1, 2, 3, 4)]
-            check(seen == sorted(set(seen)) and max(tops) - min(tops) < 16, "1440 px: the six cells of a row sit on one line: rank, phone, name, km, hours, people")
+            fixed = [tracks[0]] + tracks[2:]  # the name is the 1fr column (B5: name first, phone second)
+            check(len(tracks) == 6 and fixed == ["22px", "138px", "50px", "88px", "64px"], f"1440 px: columns {' '.join(tracks)}")
+            # Name first on screen: rank, name, phone, river km, hours, people (cells 1, 2, 6, 3, 4, 5 of the markup).
+            seen = [lefts[i] for i in (0, 1, 5, 2, 3, 4)]
+            check(seen == sorted(set(seen)) and max(tops) - min(tops) < 16, "1440 px: the six cells of a row sit on one line: rank, name, phone, km, hours, people")
             check(page.evaluate("document.documentElement.scrollWidth") <= 1440, "1440 px: no sideways scroll")
             check(start_in_view(page), "1440 px: the finished map keeps the outfall in view")
             # A permit ICIS marks terminated is tagged in the picker (terminated_permits, read on first focus).
