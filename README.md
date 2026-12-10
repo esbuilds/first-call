@@ -8,7 +8,7 @@ For the duty officer who has to call downstream: each system downstream, in the 
 
 Relate, Neo4j's embedded graph database, runs the graph in your browser tab.
 
-[Open the page](https://esbuilds.github.io/first-call/), [the judges page](https://esbuilds.github.io/first-call/judges.html), [five minutes](#setup-and-run), [the video](https://youtu.be/65ZBJbbVR98), [each criterion](#where-each-criterion-is-answered), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
+[Open the page](https://esbuilds.github.io/first-call/), [the judges page](https://esbuilds.github.io/first-call/judges.html), [five minutes](#setup-and-run), [the video](https://youtu.be/Exg6y6BjqQE), [each criterion](#where-each-criterion-is-answered), [the same tools on any graph](#the-same-tools-on-any-graph), [how Relate is used](#how-relate-is-used).
 
 ![First Call with Holly Springs' row and its path open](docs/img/first-call.png)
 
