@@ -60,7 +60,7 @@ Five minutes on the hosted page:
 
 More starts: [Outfall 002 under a 2019 NC consent order](https://esbuilds.github.io/first-call/?start=NC0003573002) (14), [a pin near Lillington](https://esbuilds.github.io/first-call/?start=pin:35.405,-78.81) (33), [Greensboro's Nov 16 diesel spill](https://esbuilds.github.io/first-call/?start=pin:36.08587,-79.79704) (78), [the Coats sewer overflow of Nov 22](https://esbuilds.github.io/first-call/?start=pin:35.40662,-78.68063) (33) and [storm mode over the upper basin](https://esbuilds.github.io/first-call/?start=box:35.5,-80.3,36.4,-78.8) (29 major outfalls at once, 94 systems).
 
-No clone, with Relate's CLI (`curl -sSfL https://relatedb.ai/install.sh | bash`, then `export PATH="$HOME/.local/bin:$PATH"`):
+No clone, with Relate's CLI, tested on 1.6.0 (`curl -sSfL https://relatedb.ai/install.sh | bash`, then `export PATH="$HOME/.local/bin:$PATH"`):
 
 ```sh
 relate --load https://raw.githubusercontent.com/esbuilds/first-call/main/store/first-call.rl --mode table -c "MATCH (:Outfall {id: 'NC0026123001'})-[:DISCHARGES_TO]->(s0:Seg) MATCH (s:Seg)<-[:DRAWS_FROM]-(:Intake)<-[:OPERATES]-(u:Utility) MATCH ALL SHORTEST (s0)-[:FLOWS_TO]->{0,200}(s) MATCH sales = (u)<-[:BUYS_FROM]-{0,3}(b:Utility) WHERE all(r IN relationships(sales) WHERE r.availability = 'P') AND all(x IN nodes(sales)[1..-1] WHERE x.active) AND (size(relationships(sales)) = 0 OR b.active) WITH DISTINCT b RETURN count(b) AS systems, sum(b.population) AS people"
@@ -82,7 +82,7 @@ claude mcp add --scope user first-call -- relate serve --database :memory: --loa
 
 From a clone you need `git`, `make`, `python3` 3.9 or later and a browser. Nothing gets installed, no key is needed, and only the live checks reach outside your machine.
 
-Ask, in the Tools tab, is optional: paste an Anthropic API key (model `claude-sonnet-5-5`). The key is never stored and goes only to api.anthropic.com. With no key, Ask replays 7 answers recorded with `claude-opus-5-5` on Nov 28, 2026. Over MCP, your own Claude client answers.
+Ask, in the Tools tab, is optional: paste an Anthropic API key (model `claude-sonnet-5-5`). The key is never stored and goes only to api.anthropic.com. With no key, Ask replays 7 answers recorded with `claude-opus-5-5` on Nov 28, 2026.
 
 ```sh
 git clone https://github.com/esbuilds/first-call.git first-call
